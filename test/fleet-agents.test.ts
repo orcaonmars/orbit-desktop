@@ -64,8 +64,8 @@ describe('one agent task from start to end', () => {
   });
 
   it.each([
-    ['version', 'speaks another version'], ['signed-out', 'needs you to sign in'], ['crash-start', 'stopped unexpectedly'], ['huge', 'sent more than Orbit accepts'],
-    ['broken', 'sent a message Orbit can’t read'], ['flood', 'sent more than Orbit accepts'], ['limit', 'reached its own limit'],
+    ['version', 'speaks another version'], ['signed-out', 'needs you to sign in'], ['crash-start', 'stopped unexpectedly'], ['huge', 'sent more than Pagoda accepts'],
+    ['broken', 'sent a message Pagoda can’t read'], ['flood', 'sent more than Pagoda accepts'], ['limit', 'reached its own limit'],
   ])('ends plainly when the agent is unusable (%s)', async (mode, message) => {
     await start(mode);
     await ended('needs-attention');
@@ -102,7 +102,7 @@ describe('one agent task from start to end', () => {
     const path = join(data, 'fleet', 'tasks', id + '.json');
     await until(async () => expect(JSON.parse(await readFile(path, 'utf8')).approval).toBeTruthy());
     const saved = JSON.parse(await readFile(path, 'utf8'));
-    // What a sudden end of Orbit leaves on disk.
+    // What a sudden end of Pagoda leaves on disk.
     expect(sanitizeTask(saved)).toMatchObject({ status: 'needs-attention', provider: 'agent', autonomy: 'review' });
     expect(sanitizeTask(saved)!.approval).toBeUndefined();
     expect(sanitizeTask({ ...saved, agent: undefined })).toBeUndefined();
@@ -111,7 +111,7 @@ describe('one agent task from start to end', () => {
     expect(alive(pid)).toBe(false);
     await new Promise(done => setTimeout(done, 1500));
     expect(task().approval).toBeUndefined();
-    expect(task()).toMatchObject({ status: 'paused', healthNote: 'Orbit closed while this task was running. Resume to continue.' });
+    expect(task()).toMatchObject({ status: 'paused', healthNote: 'Pagoda closed while this task was running. Resume to continue.' });
     expect(await logged('start')).toHaveLength(1);
   });
 

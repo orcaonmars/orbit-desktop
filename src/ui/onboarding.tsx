@@ -76,7 +76,7 @@ export async function findLocalServers(probe: (kind: LocalProviderKind) => Promi
   return found.filter(server => server.count > 0);
 }
 
-/** A made-up answer, so a person can see what Orbit does before choosing a model. It asks none and says so. */
+/** A made-up answer, so a person can see what Pagoda does before choosing a model. It asks none and says so. */
 function Example() {
   return <details className="onboard-example">
     <summary>{uiText(en.setup_example_see)}</summary>

@@ -75,7 +75,7 @@ it('keeps pause and resume in different places, and shows the last three complet
     next: '', steps: ['Oldest', 'Second', 'Third', 'Latest'], message: '' };
   const panel = (changes: Partial<DriveView>) => renderToStaticMarkup(createElement(DrivePanel, { view: { ...view, ...changes } }));
   const pill = (state: DriveView['state']) => renderToStaticMarkup(createElement(DrivePill, { view: { ...view, state } }));
-  expect(pill('planning')).toMatch(/Orbit is using your PC.*>Pause<.*Stop.*Esc Esc/);
+  expect(pill('planning')).toMatch(/Pagoda is using your PC.*>Pause<.*Stop.*Esc Esc/);
   // Every button keeps its place, and a click meant for Pause or Stop can't resume.
   expect(pill('paused')).toMatch(/Paused.*aria-disabled="true">Pause<.*Stop.*Esc Esc/);
   expect(pill('paused')).not.toMatch(/resume/i);

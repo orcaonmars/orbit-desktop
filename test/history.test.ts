@@ -30,7 +30,7 @@ it.each(['{"threads": [', 'not json {', '[]', '42', 'null', '{"threads":{}}', '{
     const result = decodeHistory(raw);
     expect(result).toEqual({ data: defaultData(), hadSavedData: false,
       problem: { unreadable: true, skippedChats: 0, settingsReset: false } });
-    expect(historyNotice(result.problem)).toBe("Orbit couldn’t read your saved history, so it started fresh. A copy of the old file is kept on this PC.");
+    expect(historyNotice(result.problem)).toBe("Pagoda couldn’t read your saved history, so it started fresh. A copy of the old file is kept on this PC.");
   });
 
 it.each([{ messages: null }, { messages: [{ role: 'user', text: 'No id' }] }, { steps: 'not a list' },
@@ -215,7 +215,7 @@ it('uses the exact singular, plural, combined and session-only notices', () => {
     [historyNotice({ skippedChats: 1, settingsReset: true }), "1 saved chat couldn’t be read and was left out, and some settings were reset. A copy is kept on this PC."],
     [historyNotice({ skippedChats: 2, settingsReset: false }), "2 saved chats couldn’t be read and were left out. A copy is kept on this PC."],
     [historyNotice({ skippedChats: 2, settingsReset: true }), "2 saved chats couldn’t be read and were left out, and some settings were reset. A copy is kept on this PC."],
-    [historyNotice(undefined, true), "Orbit couldn’t open your saved history, so this session won’t be saved. Close Orbit and open it again."],
+    [historyNotice(undefined, true), "Pagoda couldn’t open your saved history, so this session won’t be saved. Close Pagoda and open it again."],
   ];
   for (const [actual, expected] of notices) {
     expect(actual).toBe(expected);

@@ -22,7 +22,7 @@ describe('RiskList', () => {
     const html = renderToStaticMarkup(<RiskList risks={['Deletes files', 'Uses the network']}/>);
     expect(html).toContain('role="note" aria-label="Why this command is risky"');
     expect(html).toContain('<strong>Can’t be undone</strong>');
-    expect(html).toContain('Orbit asks twice before it runs this command.');
+    expect(html).toContain('Pagoda asks twice before it runs this command.');
     expect(html).toContain('<li>Deletes files</li><li>Uses the network</li>');
   });
 });

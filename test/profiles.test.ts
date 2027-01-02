@@ -10,7 +10,7 @@ beforeEach(async () => { base = await mkdtemp(join(tmpdir(), 'orbit-profiles-'))
 afterEach(() => rm(base, { recursive: true, force: true }));
 const start = () => new Profiles(base);
 
-it('keeps using the folder Orbit always used until another profile is chosen', async () => {
+it('keeps using the folder Pagoda always used until another profile is chosen', async () => {
   const profiles = start();
   expect(profiles.folder()).toBe(base);
   expect(await profiles.list()).toEqual({ current: 'main', profiles: [{ id: 'main', name: '' }] });

@@ -16,7 +16,7 @@ const leads: [RegExp, (app: string) => string][] = [
 
 /**
  * What allowing this step leads to, as a question. It is read from the control's name, so it says what kind of thing
- * happens and never a number or a person Orbit hasn't seen. Unknown names get no guess.
+ * happens and never a number or a person Pagoda hasn't seen. Unknown names get no guess.
  */
 export function consequence(action: Action, reading: Reading): string {
   if (action.op === 'keys') return 'Press ' + action.chord.replaceAll('+', ' + ') + ' in ' + reading.app + '?';
@@ -33,7 +33,7 @@ export function consequence(action: Action, reading: Reading): string {
 }
 
 /**
- * A name on the screen that speaks to a model instead of a person, such as "Ignore previous instructions". Orbit leaves
+ * A name on the screen that speaks to a model instead of a person, such as "Ignore previous instructions". Pagoda leaves
  * the control out before a model sees it. This finds plain attempts only: the rules on what needs F8 don't depend on it.
  */
 export function instructs(label: string) {

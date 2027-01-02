@@ -1,7 +1,7 @@
 import { columnName, readFormula, type Area } from './formula';
 import { readJson } from './json';
 
-// Everything in this folder but page.ts is the same in both apps: scripts/drawings/office in Orbit for Android. An old
+// Everything in this folder but page.ts is the same in both apps: scripts/drawings/office in Pagoda for Android. An old
 // WebView runs it there, so it uses no newer methods, such as at() on a list.
 
 /** What a model writes between slides or sheets tags, read and checked. */

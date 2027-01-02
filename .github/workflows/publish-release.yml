@@ -189,7 +189,7 @@ jobs:
         run: |
           cd release-files
           sha256sum --check --strict SHA256SUMS.txt
-          sha256sum "orbit-desktop_${VERSION}_amd64.deb" >> SHA256SUMS.txt
+          sha256sum "pagoda-desktop_${VERSION}_amd64.deb" >> SHA256SUMS.txt
           if [ "$(ls -A | wc -l)" != 5 ]; then echo "::error title=Unexpected files::Expected five release files."; ls -A; exit 1; fi
       - name: Attest every file
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -241,5 +241,5 @@ jobs:
           node scripts/release-notes.mjs "$VERSION" "$SIGNING" release-files/SHA256SUMS.txt > "$RUNNER_TEMP/notes.md"
           cd release-files
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Orbit Desktop $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
-            "Orbit-Setup-$VERSION-x64.exe" "Orbit-Portable-$VERSION-x64.zip" "orbit-desktop_${VERSION}_amd64.deb" latest.yml SHA256SUMS.txt
+            --title "Pagoda Desktop $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            "Pagoda-Setup-$VERSION-x64.exe" "Pagoda-Portable-$VERSION-x64.zip" "pagoda-desktop_${VERSION}_amd64.deb" latest.yml SHA256SUMS.txt

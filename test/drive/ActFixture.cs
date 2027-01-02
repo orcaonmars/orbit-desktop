@@ -55,7 +55,7 @@ internal static partial class Drive {
         TestLists();
         Exception failure = null;
         var place = new Point(SystemInformation.VirtualScreen.Right + 200, SystemInformation.VirtualScreen.Bottom + 200);
-        using (var form = new QuietForm { Text = "Orbit action test", StartPosition = FormStartPosition.Manual, Location = place, ClientSize = new Size(600, 400), ShowInTaskbar = false }) {
+        using (var form = new QuietForm { Text = "Pagoda action test", StartPosition = FormStartPosition.Manual, Location = place, ClientSize = new Size(600, 400), ShowInTaskbar = false }) {
             int pressed = 0;
             var button = new Button { Text = "Next page", Location = new Point(10, 10), Width = 120 };
             button.Click += delegate { pressed++; };

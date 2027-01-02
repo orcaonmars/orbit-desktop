@@ -30,7 +30,7 @@ export async function checkFuses(app) {
 /** Writes app.asar and returns the header hash that Electron compares with the copy kept in the app itself. */
 export async function packApp(source, resources) {
   const archive = join(resources, 'app.asar');
-  // Windows can't start a program inside the archive, so Orbit's helpers go to app.asar.unpacked.
+  // Windows can't start a program inside the archive, so Pagoda's helpers go to app.asar.unpacked.
   await asar.createPackageWithOptions(source, archive, { unpack: '*.exe' });
   return headerHash(archive);
 }

@@ -3,12 +3,12 @@
  * Kept free of Node and React imports so the main process, the renderer and the tests can all use it.
  */
 
-/** The note stored on a reply that Orbit restarted after a silent stretch. */
+/** The note stored on a reply that Pagoda restarted after a silent stretch. */
 export function restartNote(stallSeconds: number): string {
-  return `No reply for ${stallSeconds} seconds. Orbit is asking the model to continue.`;
+  return `No reply for ${stallSeconds} seconds. Pagoda is asking the model to continue.`;
 }
 
-/** How many times one user message may be retried after a stall before Orbit stops. */
+/** How many times one user message may be retried after a stall before Pagoda stops. */
 export const stallRetries = 2;
 /** The first wait before a retry; each later retry waits twice as long. */
 export const retryBaseMs = 30_000;
@@ -36,7 +36,7 @@ export interface ReplyFacts {
   /** False when a hosted service answers and the owner has not agreed to resend there. */
   resend?: boolean;
   status?: 'streaming' | 'done' | 'cancelled' | 'error';
-  /** Silent replies that Orbit restarted for this reply. */
+  /** Silent replies that Pagoda restarted for this reply. */
   restarts?: number;
   /** Automatic continuations this reply triggered. */
   continuation?: number;
@@ -50,7 +50,7 @@ export interface ReplyFacts {
   resumed?: boolean;
   /** The stored error text, shown as the detail when the reply failed. */
   error?: string;
-  /** Seconds until Orbit retries a reply it restarted. */
+  /** Seconds until Pagoda retries a reply it restarted. */
   retryInSeconds?: number;
   /** The silence limit in seconds, so the detail can say it plainly. */
   stallSeconds: number;
@@ -73,13 +73,13 @@ export function replyWatch(facts: ReplyFacts): WatchView | undefined {
     if (facts.resend === false) return;
     if (facts.retryInSeconds) return view('Restarted', 'Retrying in ' + facts.retryInSeconds + ' s.');
     if (facts.resumed) return view('Restarted', 'Continuing your interrupted reply.');
-    if (restarts > 0) return view('Restarted', `Silent for ${facts.stallSeconds} seconds, so Orbit restarted it.`);
-    return view('Watching', `Orbit restarts this reply if it goes silent for ${facts.stallSeconds} seconds.`);
+    if (restarts > 0) return view('Restarted', `Silent for ${facts.stallSeconds} seconds, so Pagoda restarted it.`);
+    return view('Watching', `Pagoda restarts this reply if it goes silent for ${facts.stallSeconds} seconds.`);
   }
   if (facts.budgetReached) return view('Needs you', 'Time budget reached. Resume for another run.');
   if (facts.status === 'error' && facts.error === restartNote(facts.stallSeconds)) {
     const wait = facts.retryInSeconds ? ` Retrying in ${facts.retryInSeconds} s.` : '';
-    return view('Restarted', `Silent for ${facts.stallSeconds} seconds, so Orbit restarted it.${wait}`);
+    return view('Restarted', `Silent for ${facts.stallSeconds} seconds, so Pagoda restarted it.${wait}`);
   }
   if (facts.status === 'error') return view('Needs you', facts.error ?? 'The reply stopped with an error. Send a message to try again.');
   // A stopped reply says so below its text, next to Continue.

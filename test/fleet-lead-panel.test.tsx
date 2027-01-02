@@ -52,7 +52,7 @@ it('offers Undo only for applied work that Git accounts for, and says when it wa
   expect(html).toContain(`id="${help}">Undo takes this work out of your branch again.`);
   expect(render(run({ ...applied, canUndo: true }), false, true)).toContain('aria-disabled="true"');
   const unknown = render(run(applied));
-  expect(unknown).toContain('Orbit can’t undo this: Git doesn’t show how this work got into your branch.');
+  expect(unknown).toContain('Pagoda can’t undo this: Git doesn’t show how this work got into your branch.');
   expect(unknown).not.toContain('>Undo<');
   const undone = render(run({ ...applied, undone: 'd'.repeat(40) }));
   expect(undone).toMatch(/role="status">Undone\. A new commit on your branch took this work out\..*Undone in commit <code>d{12}<\/code>/s);
@@ -69,7 +69,7 @@ it('lists files that later commits changed too under their own label, in both la
   expect(shown()).toContain('后续提交也更改了这些文件。');
 });
 
-it('names each paid request that Orbit may send twice, right before Continue', () => {
+it('names each paid request that Pagoda may send twice, right before Continue', () => {
   const unfinished = [{ kind: 'review' as const, provider: 'openai' as const, model: 'gpt-5-mini', task: 2 }];
   const html = render(run({ phase: 'interrupted', unfinished }));
   expect(html).toMatch(/bill them a second time\..*Reviews · Task 2 · OpenAI · <bdi>.*Continue<\/button>/s);
@@ -84,7 +84,7 @@ it('names each paid request that Orbit may send twice, right before Continue', (
 it('names a paid worker that was between replies, with what it already cost, right before Continue', () => {
   const use = { kind: 'work' as const, provider: 'openai' as const, model: 'gpt-5-mini', idle: true as const };
   const html = render(run({ phase: 'interrupted', unfinished: [{ ...use, task: 1, paid: { micros: 5_000 } }, { ...use, task: 2, paid: { micros: 0, unknown: true } }] }));
-  expect(html).toMatch(/already paid for when Orbit closed.*Continuing costs more.*Task 1 .*US\$0\.0050 already spent.*Task 2 .*Already spent: unknown.*Continue<\/button>/s);
+  expect(html).toMatch(/already paid for when Pagoda closed.*Continuing costs more.*Task 1 .*US\$0\.0050 already spent.*Task 2 .*Already spent: unknown.*Continue<\/button>/s);
   expect(html).toContain('another worker goes on, or starts again');
   expect(html).not.toContain('bill them a second time');
   const both = render(run({ phase: 'interrupted', unfinished: [{ ...use, idle: undefined, task: 1, paid: { micros: 5_000, unknown: true } }, { ...use, task: 2, paid: { micros: 20_000 } }] }));
@@ -305,18 +305,18 @@ it('shows why a chosen version could not join, and offers the choice again even 
   expect(render(value)).not.toContain('Choose a version for task 1');
   value.tasks[0].note = 'Unable to create a lock file.';
   expect(render(value)).toMatch(/Unable to create a lock file\..*Choose a version for task 1/s);
-  // While Orbit tries again by itself there is nothing to choose.
+  // While Pagoda tries again by itself there is nothing to choose.
   expect(render({ ...value, tasks: value.tasks.map(task => task.entry ? { ...task, entry: { ...task.entry, saving: true as const } } : task) })).not.toContain('Choose a version for task 1');
-  const paused = render({ ...value, phase: 'interrupted', problem: 'Orbit couldn’t add the chosen version.' });
+  const paused = render({ ...value, phase: 'interrupted', problem: 'Pagoda couldn’t add the chosen version.' });
   expect(paused).toContain('This run is paused.');
-  expect(paused).toContain('Orbit couldn’t add the chosen version.');
-  expect(paused).not.toContain('Orbit closed during this run');
+  expect(paused).toContain('Pagoda couldn’t add the chosen version.');
+  expect(paused).not.toContain('Pagoda closed during this run');
 });
 
 it('offers a pull request only for finished work, and says where published work is', async () => {
   const done = { phase: 'ready' as const, revision: undefined, branch: 'orbit/lead-12345678', candidate: 'b'.repeat(40) };
   const pull = { repo: 'museum/receipts', head: 'museum/receipts', branch: 'orbit/lead-12345678', commit: 'b'.repeat(40), url: 'https://github.com/museum/receipts/pull/7' };
-  expect(render(run(done))).toMatch(/Orbit shows everything that would be pushed first\..*Prepare a pull request…/s);
+  expect(render(run(done))).toMatch(/Pagoda shows everything that would be pushed first\..*Prepare a pull request…/s);
   for (const phase of leadPhases.filter(item => item !== 'ready')) expect(render(run({ phase }))).not.toContain('Prepare a pull request');
   const there = render(run({ ...done, pull, issue: { repo: 'museum/receipts', number: 12, title: 'Totals are wrong' } }));
   expect(there).toMatch(/From issue <bdi>museum\/receipts#12<\/bdi>.*On GitHub in museum\/receipts:.*Open pull request #7/s);

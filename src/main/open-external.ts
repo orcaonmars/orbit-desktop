@@ -1,7 +1,7 @@
 import { shell } from 'electron';
 import { crashMailAddress } from './crash-report';
 
-/** An address Orbit may hand to the default browser: http or https, with no user name or password in it. */
+/** An address Pagoda may hand to the default browser: http or https, with no user name or password in it. */
 export function webAddress(value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 8192) return undefined;
   let url: URL;
@@ -17,19 +17,19 @@ export async function openWebPage(value: unknown): Promise<void> {
   await shell.openExternal(address);
 }
 
-/** Accept report text only. Orbit sets the recipient and subject, and the owner reviews the draft. */
+/** Accept report text only. Pagoda sets the recipient and subject, and the owner reviews the draft. */
 export async function openCrashMail(report: string): Promise<void> {
   await shell.openExternal(crashMailAddress(report));
 }
 
-/** Where Orbit's privacy page lives. Fixed here, so no page, model or phone can choose it. */
+/** Where Pagoda's privacy page lives. Fixed here, so no page, model or phone can choose it. */
 export const privacyPage = 'https://github.com/orcaonmars/orbit-desktop/blob/main/PRIVACY.md';
 
 export async function openPrivacyPage(): Promise<void> {
   await openWebPage(privacyPage);
 }
 
-/** Orbit's own downloads. Fixed here like the privacy page. */
+/** Pagoda's own downloads. Fixed here like the privacy page. */
 export const releasesPage = 'https://github.com/orcaonmars/orbit-desktop/releases/latest';
 
 export async function openReleasesPage(): Promise<void> {

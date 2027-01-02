@@ -3,7 +3,7 @@ import { checkReplySize } from './response-reader';
 import type { CodexStatus, ToolCall } from '../shared';
 import { installedCli, runCli, stopped, type InstalledCli } from './installed-cli';
 
-const unavailable = 'Install the Codex CLI and restart Orbit, then sign in from Settings.';
+const unavailable = 'Install the Codex CLI and restart Pagoda, then sign in from Settings.';
 const signIn = 'Sign in with ChatGPT in Settings before using this model.';
 const failed = 'The Codex CLI could not finish this reply. Check your sign-in, model and plan limits.';
 const unreadable = 'The Codex CLI sent an unreadable reply. Update the CLI and try again.';
@@ -56,7 +56,7 @@ export async function streamCodex(model: string, turns: object[], signal: AbortS
   const active = AbortSignal.any([signal, shutdown.signal]);
   if (await codexSignIn(cli, active) !== 'signed-in') throw new Error(signIn);
   // Exec's tool events describe operations already started, not approval requests.
-  // Don't grant the CLI a workspace or native executors. Instead ask for one Orbit
+  // Don't grant the CLI a workspace or native executors. Instead ask for one Pagoda
   // proposal and return it to the same validator/permission gates as other providers.
   const args = ['exec', '--json', '--ephemeral', '--ignore-user-config', '--skip-git-repo-check',
     '--sandbox', 'read-only', '-c', 'features.shell_tool=false', '-c', 'features.apps=false',
@@ -66,10 +66,10 @@ export async function streamCodex(model: string, turns: object[], signal: AbortS
     args.push('--model', model);
   }
   const input = [
-    'Answer the latest user message in the following Orbit conversation. Do not use built-in tools or access this computer.',
+    'Answer the latest user message in the following Pagoda conversation. Do not use built-in tools or access this computer.',
     system,
     tools.length ? 'For an action, return exactly one fenced orbit-tool JSON block with keys name and arguments (an object). '
-      + 'Orbit validates and approves it separately. Wait for its result. Allowed tools: ' + JSON.stringify(tools.map(t => t.function))
+      + 'Pagoda validates and approves it separately. Wait for its result. Allowed tools: ' + JSON.stringify(tools.map(t => t.function))
       : 'Reply with text only. No tools are available.',
     JSON.stringify(turns),
   ].filter(Boolean).join('\n\n');
@@ -100,7 +100,7 @@ export async function streamCodex(model: string, turns: object[], signal: AbortS
     const item = value.item;
     if (!item || typeof item.type !== 'string') throw new Error(unreadable);
     if (['command_execution', 'file_change', 'mcp_tool_call', 'web_search', 'collab_tool_call'].includes(item.type)) {
-      throw new Error('The CLI tried to use its own tools. Only Orbit tool proposals are supported.');
+      throw new Error('The CLI tried to use its own tools. Only Pagoda tool proposals are supported.');
     }
     if (item.type !== 'agent_message') return;
     if (value.type !== 'item.completed' && (tools.length || value.type !== 'item.updated')) return;

@@ -80,7 +80,7 @@ export const defaultUiStack = '"Schibsted Grotesk", "Segoe UI Variable Text", "S
 export const defaultCodeStack = '"Commit Mono", "Cascadia Code", "Cascadia Mono", Consolas, monospace';
 export const fontNameLimit = 64;
 
-/** A font family name Orbit will quote into CSS: letters, digits, single spaces and hyphens, at most 64 characters. */
+/** A font family name Pagoda will quote into CSS: letters, digits, single spaces and hyphens, at most 64 characters. */
 export function sanitizeFontName(input: unknown): string | undefined {
   if (typeof input !== 'string' || input.length > 256) return undefined;
   const name = input.replace(/^ +| +$/g, '').replace(/ +/g, ' ');

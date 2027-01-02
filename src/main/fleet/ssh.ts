@@ -33,7 +33,7 @@ export function serverPath(value: unknown): string {
   return path;
 }
 
-/** A server saved with a task. Anything unusual in it means that it isn't one Orbit saved. */
+/** A server saved with a task. Anything unusual in it means that it isn't one Pagoda saved. */
 export function savedServer(value: unknown): FleetServer | undefined {
   const { host, path, id } = (value ?? {}) as Partial<FleetServer>;
   if (typeof host !== 'string' || !hostPattern.test(host) || typeof path !== 'string' || !/^\/[^/]/.test(path) || !usable(path)) return;
@@ -44,7 +44,7 @@ export function savedServer(value: unknown): FleetServer | undefined {
 export const quote = (text: string) => "'" + text.replaceAll("'", `'\\''`) + "'";
 
 /**
- * The owner's own settings decide how to reach the server and which key to use. Orbit only turns off what a task has no use for:
+ * The owner's own settings decide how to reach the server and which key to use. Pagoda only turns off what a task has no use for:
  * questions, terminals, forwarding of ports and keys, and commands on this PC.
  */
 export const sshArgs = (host: string) => ['-T', ...['BatchMode=yes', 'ConnectTimeout=' + sshLimits.connectSeconds, 'ServerAliveInterval=15', 'ServerAliveCountMax=3',
@@ -56,7 +56,7 @@ export function sshProblem(said: string, host: string): string {
   if (/REMOTE HOST IDENTIFICATION HAS CHANGED/i.test(said)) return `The identity of ${host} changed since you last connected. Find out why before you use it again.`;
   if (/host key verification failed/i.test(said)) return `Your PC doesn’t know ${host} yet. Run ssh ${host} in a terminal once and check its fingerprint.`;
   if (/permission denied|too many authentication failures|no supported authentication/i.test(said)) {
-    return `${host} didn’t accept the sign-in. Orbit can’t type a password or passphrase, so ssh ${host} has to work in a terminal without asking for one. Adding your key to ssh-agent usually solves this.`;
+    return `${host} didn’t accept the sign-in. Pagoda can’t type a password or passphrase, so ssh ${host} has to work in a terminal without asking for one. Adding your key to ssh-agent usually solves this.`;
   }
   if (/could not resolve hostname/i.test(said)) return `Your PC can’t find ${host}. Check the name.`;
   if (/connection refused|timed out|no route to host|network is unreachable/i.test(said)) return `${host} doesn’t answer. Check that it is on and that you can reach it.`;
@@ -102,7 +102,7 @@ interface Answer { code: number; output: Buffer; truncated: boolean; ended?: 'st
 async function send({ host, body, signal, ms, limit }: Send): Promise<Answer> {
   signal?.throwIfAborted();
   const command = await findProgram('ssh') ?? (process.platform === 'win32' ? { executable: join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'OpenSSH', 'ssh.exe'), args: [] } : undefined);
-  if (!command) throw new ServerRefused('Orbit can’t find ssh on this PC. Install OpenSSH first.');
+  if (!command) throw new ServerRefused('Pagoda can’t find ssh on this PC. Install OpenSSH first.');
   const mark = randomBytes(16).toString('hex'), opening = Buffer.from('\n' + mark + '\n'), closing = '\n' + mark + ' ';
   return new Promise((resolve, reject) => {
     const child = spawn(command.executable, [...command.args, ...sshArgs(host)], { cwd: homedir(), windowsHide: true, stdio: 'pipe', env: { ...process.env, SSH_ASKPASS_REQUIRE: 'never' } });
@@ -137,7 +137,7 @@ async function send({ host, body, signal, ms, limit }: Send): Promise<Answer> {
     const read = () => {
       if (!started) {
         const at = head.indexOf(opening);
-        if (at < 0) return head.length > 256 * 1024 && fail(new ServerRefused(`${host} sent something Orbit doesn’t understand. The server needs a POSIX shell, so Windows servers don’t work.`));
+        if (at < 0) return head.length > 256 * 1024 && fail(new ServerRefused(`${host} sent something Pagoda doesn’t understand. The server needs a POSIX shell, so Windows servers don’t work.`));
         started = true;
         head = head.subarray(at + opening.length);
       }
@@ -153,7 +153,7 @@ async function send({ host, body, signal, ms, limit }: Send): Promise<Answer> {
         const output = tail.length ? Buffer.concat([head, ...(dropped ? [Buffer.from('\n[Part of the output was left out]\n')] : []), tail.subarray(0, at)]) : head.subarray(0, at);
         return settle(() => resolve({ code: Number(code[1]), output, truncated: dropped, ...(ended ? { ended } : {}) }));
       }
-      if (limit !== undefined && head.length > limit + 4096) fail(new ServerRefused('The server sent more than Orbit reads at once.'));
+      if (limit !== undefined && head.length > limit + 4096) fail(new ServerRefused('The server sent more than Pagoda reads at once.'));
     };
     child.stdout.on('data', (data: Buffer) => {
       if (settled) return;
@@ -163,7 +163,7 @@ async function send({ host, body, signal, ms, limit }: Send): Promise<Answer> {
     });
     child.stderr.on('data', (data: Buffer) => { said = (said + data.toString('utf8')).slice(-8192); });
     child.stdin.on('error', () => {});
-    child.on('error', () => fail(new ServerRefused('Orbit couldn’t start ssh on this PC.')));
+    child.on('error', () => fail(new ServerRefused('Pagoda couldn’t start ssh on this PC.')));
     child.on('close', () => fail(lost()));
     signal?.addEventListener('abort', stop, { once: true });
     const script = `{\nprintf '\\n%s\\n' '${mark}'\n(\n${body}\n)\nprintf '\\n%s %s\\n' '${mark}' "$?"\nexit 0\n}\n`;
@@ -221,7 +221,7 @@ export class ServerFolder {
     if (code) throw new ServerRefused(refusals[code] ?? refusals[71]);
     const [, id, real] = /^(\d+) ([^]*)$/.exec(output.toString('utf8')) ?? [];
     const server = savedServer({ host: name, path: real, id });
-    if (!server) throw new ServerRefused('Orbit can’t work in that folder on the server. Choose a project folder.');
+    if (!server) throw new ServerRefused('Pagoda can’t work in that folder on the server. Choose a project folder.');
     return server;
   }
 

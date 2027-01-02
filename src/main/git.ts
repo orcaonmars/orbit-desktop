@@ -153,11 +153,11 @@ async function currentBytes(directory: string, path: string) {
   for (let count = 1; count <= parts.length; count++) {
     const place = join(directory, ...parts.slice(0, count));
     if (!(await lstat(place)).isSymbolicLink()) continue;
-    if (count < parts.length) throw new Error(basename(path) + ' is inside a linked folder, so Orbit does not read it.');
+    if (count < parts.length) throw new Error(basename(path) + ' is inside a linked folder, so Pagoda does not read it.');
     return Buffer.from(await readlink(place), 'utf8');
   }
   const bytes = await readInside(directory, path);
-  if (!bytes) throw new Error(basename(path) + ' changed while Orbit was opening it.');
+  if (!bytes) throw new Error(basename(path) + ' changed while Pagoda was opening it.');
   return bytes;
 }
 
@@ -176,7 +176,7 @@ export async function gitDiff(directory: string, path: string, git = gitIn(direc
   const changes = await gitChanges(directory, git);
   const change = changes.files.find(file => file.path === path);
   if (!change) throw new Error('This file no longer has changes.');
-  if (change.secret) throw new Error('Orbit does not show files that may hold secrets.');
+  if (change.secret) throw new Error('Pagoda does not show files that may hold secrets.');
   const label = basename(path);
   const prefix = (await repository(git))?.prefix ?? '';
   let before: string | null = null;
@@ -203,7 +203,7 @@ export async function gitCommit(directory: string, message: unknown, paths: unkn
   if (chosen.length !== new Set(paths).size) throw new Error('Some chosen files no longer have changes. Check the list and try again.');
   if (chosen.some(file => file.state === 'conflicted')) throw new Error('Resolve the merge conflicts in the chosen files before committing.');
   for (const file of chosen) {
-    if (await behindLink(directory, file)) throw new Error(basename(file.path) + ' is inside a linked folder that leads outside, so Orbit does not commit it.');
+    if (await behindLink(directory, file)) throw new Error(basename(file.path) + ' is inside a linked folder that leads outside, so Pagoda does not commit it.');
   }
   // Literal pathspecs, so a file name is never read as a glob or an option.
   const specs = chosen.flatMap(file => [file.path, ...(file.from ? [file.from] : [])]).map(path => ':(literal)' + path);
@@ -246,7 +246,7 @@ export async function gitReviewDiff(directory: string, git = gitIn(directory)): 
       // No commit yet: every file is new.
       created.push(...tracked);
     }
-    for (const file of tracked) if (await behindLink(directory, file)) throw new Error('The files changed while Orbit was reading them. Try again.');
+    for (const file of tracked) if (await behindLink(directory, file)) throw new Error('The files changed while Pagoda was reading them. Try again.');
   }
   for (const file of created) {
     let content: string;
@@ -268,7 +268,7 @@ export async function gitReviewDiff(directory: string, git = gitIn(directory)): 
 
 export interface BranchReviewDiff extends ReviewDiff { branch: string; base: string; commits: number }
 
-/** The branch Orbit reviews against: the remote's default branch, or a usual name for one. */
+/** The branch Pagoda reviews against: the remote's default branch, or a usual name for one. */
 async function reviewBase(git: Run, current: string): Promise<string | undefined> {
   const candidates: string[] = [];
   try { candidates.push((await git(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])).trim()); } catch { /* no remote default */ }

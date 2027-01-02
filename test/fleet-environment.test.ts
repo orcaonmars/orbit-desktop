@@ -27,11 +27,11 @@ describe('what the owner can save for a project', () => {
   });
   it.each([
     ['two commands on one line', { setup: ['npm.cmd ci; npm.cmd test'] }, 'own line'],
-    ['a command that Orbit asks about', { setup: ['git push --force'] }, 'by itself'],
+    ['a command that Pagoda asks about', { setup: ['git push --force'] }, 'by itself'],
     ['a path outside the copy', { services: ['node C:\\other\\server.js'] }, 'by itself'],
     ['too many services', { services: Array.from({ length: 5 }, () => 'npm.cmd run dev') }, 'up to 4'],
     ['a secret', { variables: { API_KEY: 'x' } }, 'keys or passwords'],
-    ['a name Orbit sets', { variables: { Path: 'x' } }, 'itself'],
+    ['a name Pagoda sets', { variables: { Path: 'x' } }, 'itself'],
     ['a name twice', { variables: { Mode: 'a', MODE: 'b' } }, 'once'],
     ['a port the task doesn’t own', { variables: { NEXT: '{port+10}' } }, '{port+9}'],
     ['a line break in a value', { variables: { NOTE: 'a\nb' } }, 'one line'],

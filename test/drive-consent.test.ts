@@ -137,7 +137,7 @@ it('reads saved grants with the rest of the settings', () => {
 });
 
 it('keeps blocked apps blocked whatever was allowed', () => {
-  for (const name of ['powershell', 'windowsterminal', 'keepass', '1password', 'bitwarden', 'consent', 'logonui', 'orbit'])
+  for (const name of ['powershell', 'windowsterminal', 'keepass', '1password', 'bitwarden', 'consent', 'logonui', 'pagoda', 'orbit'])
     expect(neverDriven).toContain(name);
   for (const name of neverDriven) {
     expect(appAllowed({ app: 'Excel', exe: name + '.exe' }, { only: [name, 'Excel'], never: [] }), name).toBe(false);
@@ -205,7 +205,7 @@ it('reads and sends nothing after Cancel', async () => {
   expect(session.busy).toBe(false);
 });
 
-it('stops when another program is behind Orbit after the answer', async () => {
+it('stops when another program is behind Pagoda after the answer', async () => {
   const { port, next, run } = fixture(async () => true);
   port.read.mockResolvedValue({ app: 'Calculator', exe: 'Other.exe', controls: [] });
   expect(await run()).toContain('Drive stopped');

@@ -92,7 +92,7 @@ export function rewindBlocked(input: { streaming: boolean; steps?: readonly Tool
   return undefined;
 }
 
-/** Older files would replace work that isn't Orbit's. The chat and the files stay as they are, and the window offers a branch. */
+/** Older files would replace work that isn't Pagoda's. The chat and the files stay as they are, and the window offers a branch. */
 export interface RewindRefusal { why: 'committed' | 'edited'; files: string[] }
 
 /** What each choice would do, shown before it is made. */

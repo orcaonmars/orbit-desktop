@@ -11,7 +11,7 @@ import { network, refusal, remoteHeads, unreachable } from '../fleet/lead-pull';
 import { fullName, gh, type Repo } from '../fleet/github';
 import { commitId, type PullView } from './pulls';
 
-/** The end of a log as plain text: no terminal codes, no invisible characters and no key that Orbit recognizes. */
+/** The end of a log as plain text: no terminal codes, no invisible characters and no key that Pagoda recognizes. */
 export function cleanLog(text: string, limit: number) {
   const lines = text.replace(/\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)/g, '').replace(/\r\n?/g, '\n').split('\n')
     // gh puts the job, the step and the time in front of each line.
@@ -102,7 +102,7 @@ export async function fetchCommit(folder: string, remote: string, ref: string, c
 }
 
 /**
- * One commit with what a worker left in its copy. Git runs from Orbit's own code: the worker can't change `.git`, and its
+ * One commit with what a worker left in its copy. Git runs from Pagoda's own code: the worker can't change `.git`, and its
  * branch stays where it was. Undefined when the files are those of `head`.
  */
 export async function takeWork(root: string, { head, start, parents, message, number }: { head: string; start: string; parents: string[]; message: string; number: number }) {

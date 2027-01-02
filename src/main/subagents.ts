@@ -226,7 +226,7 @@ async function reviewAnswer(ask: Ask, task: string, reads: readonly ToolName[], 
         output = error instanceof Error ? error.message : 'The tool failed.';
       }
       const allowed = Math.min(remaining, subAgentReadLimit);
-      const marker = '\n[Read shortened by Orbit]';
+      const marker = '\n[Read shortened by Pagoda]';
       const text = allowed ? output.length <= allowed ? output : output.slice(0, Math.max(0, allowed - marker.length)) + marker.slice(0, allowed)
         : '[Read budget is used up]';
       remaining = Math.max(0, remaining - text.length);

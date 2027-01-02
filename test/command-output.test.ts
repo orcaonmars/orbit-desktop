@@ -47,15 +47,15 @@ it('keeps the end of very long output, where a build says what failed', async ()
   const total = 'first line\n'.length + 300_000 + '\nerror: the last line'.length;
   expect(done).toMatchObject({ state: 'failed', truncated: true });
   expect(done.output).toHaveLength(65_536);
-  expect(done.output).toContain('[' + done.omitted!.toLocaleString('en-US') + ' characters left out by Orbit]');
+  expect(done.output).toContain('[' + done.omitted!.toLocaleString('en-US') + ' characters left out by Pagoda]');
   expect(done.output.startsWith('first line\n')).toBe(true);
   expect(done.output.endsWith('error: the last line')).toBe(true);
   // What is on screen while it runs still stops at the limit.
   expect(emit.mock.calls.map(([text]) => text).join('')).toHaveLength(65_536);
   const sent = outputForModel(done.output, 16_000, done.omitted);
   expect(sent.endsWith('error: the last line')).toBe(true);
-  expect(sent.match(/left out by Orbit/g)).toHaveLength(1);
-  expect(sent).toContain('[' + (total - 16_000).toLocaleString('en-US') + ' characters left out by Orbit]');
+  expect(sent.match(/left out by Pagoda/g)).toHaveLength(1);
+  expect(sent).toContain('[' + (total - 16_000).toLocaleString('en-US') + ' characters left out by Pagoda]');
 });
 
 it('keeps output at the limit whole', async () => {

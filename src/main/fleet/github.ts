@@ -16,7 +16,7 @@ export interface ProjectRepos {
 }
 
 const outputLimit = 4 * 1024 * 1024;
-/** gh's own settings. A token among them goes to gh and nowhere else: Orbit never reads or saves it. */
+/** gh's own settings. A token among them goes to gh and nowhere else: Pagoda never reads or saves it. */
 const ghSettings = ['GH_CONFIG_DIR', 'XDG_CONFIG_HOME', 'XDG_STATE_HOME', 'XDG_DATA_HOME', 'GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'];
 
 /** Where gh's installers put it. An app that starts from a menu often has a shorter PATH than a terminal. */
@@ -34,7 +34,7 @@ async function findGh() {
   throw new Error('Install GitHub’s own program, gh, from cli.github.com. Then sign in with “gh auth login” in a terminal.');
 }
 
-/** One request through the owner's own gh program, with no shell and no questions. It uses gh's sign-in, which Orbit never sees. With `tail`, only the end of a long answer is kept. */
+/** One request through the owner's own gh program, with no shell and no questions. It uses gh's sign-in, which Pagoda never sees. With `tail`, only the end of a long answer is kept. */
 export async function gh(args: string[], input?: string, tail?: number) {
   const program = await findGh();
   const env = cliEnvironment();
@@ -42,7 +42,7 @@ export async function gh(args: string[], input?: string, tail?: number) {
   Object.assign(env, { GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' });
   let out = '', problem = '';
   const code = await runCli({ executable: program.executable, prefix: program.args }, args, AbortSignal.timeout(60_000), {
-    env, input, stdout: chunk => { out += chunk; if (tail) { if (out.length > tail * 2) out = out.slice(-tail); } else if (out.length > outputLimit) throw new Error('GitHub sent more than Orbit can read.'); },
+    env, input, stdout: chunk => { out += chunk; if (tail) { if (out.length > tail * 2) out = out.slice(-tail); } else if (out.length > outputLimit) throw new Error('GitHub sent more than Pagoda can read.'); },
     stderr: chunk => { problem = (problem + chunk).slice(-8000); },
   });
   if (code === 0) return tail ? out.slice(-tail) : out;
@@ -53,7 +53,7 @@ export async function gh(args: string[], input?: string, tail?: number) {
 
 export async function ghJson(args: string[]): Promise<unknown> {
   const text = await gh(args);
-  try { return JSON.parse(text); } catch { throw new Error('gh gave an answer Orbit can’t read. Update gh, then try again.'); }
+  try { return JSON.parse(text); } catch { throw new Error('gh gave an answer Pagoda can’t read. Update gh, then try again.'); }
 }
 
 /** A repository's place on its server. Any name or password in the address is left out. */
@@ -87,9 +87,9 @@ export async function projectRepos(folder: string): Promise<ProjectRepos> {
   if (!pushRemote) throw new Error('This project has no Git remote named origin. Add its GitHub repository as origin first.');
   const read = async (remote: string, push: boolean) => {
     const urls = (await git(['remote', 'get-url', '--all', ...(push ? ['--push'] : []), '--', remote])).split(/\r?\n/).filter(Boolean);
-    if (urls.length !== 1) throw new Error('The remote ' + remote + ' has more than one address. Orbit pushes to one place only.');
+    if (urls.length !== 1) throw new Error('The remote ' + remote + ' has more than one address. Pagoda pushes to one place only.');
     const repo = readRemote(urls[0]);
-    if (!repo) throw new Error('The remote ' + remote + ' isn’t a GitHub repository that Orbit can use. Its address must start with https:// or use SSH.');
+    if (!repo) throw new Error('The remote ' + remote + ' isn’t a GitHub repository that Pagoda can use. Its address must start with https:// or use SSH.');
     return repo;
   };
   const baseRemote = names.includes('upstream') ? 'upstream' : pushRemote;
@@ -104,7 +104,7 @@ const issueNumber = (value: unknown): value is number => typeof value === 'numbe
 export async function listIssues(folder: string): Promise<{ repo: string; issues: LeadIssueRow[] }> {
   const { base } = await projectRepos(folder);
   const list = await ghJson(['issue', 'list', '--repo', fullName(base), '--state', 'open', '--limit', '50', '--json', 'number,title']);
-  if (!Array.isArray(list)) throw new Error('gh gave an answer Orbit can’t read. Update gh, then try again.');
+  if (!Array.isArray(list)) throw new Error('gh gave an answer Pagoda can’t read. Update gh, then try again.');
   return { repo: shortName(base), issues: list.filter(item => issueNumber(item?.number) && typeof item.title === 'string').map(({ number, title }) => ({ number, title: plainLine(title).slice(0, 256) })) };
 }
 
@@ -113,7 +113,7 @@ export async function readIssue(folder: string, number: unknown): Promise<LeadIs
   if (!issueNumber(number)) throw new Error('Choose an issue from the list.');
   const { base } = await projectRepos(folder);
   const issue = await ghJson(['issue', 'view', String(number), '--repo', fullName(base), '--json', 'number,title,body']) as { number?: unknown; title?: unknown; body?: unknown } | null;
-  if (issue?.number !== number || typeof issue.title !== 'string' || typeof issue.body !== 'string') throw new Error('gh gave an answer Orbit can’t read. Update gh, then try again.');
+  if (issue?.number !== number || typeof issue.title !== 'string' || typeof issue.body !== 'string') throw new Error('gh gave an answer Pagoda can’t read. Update gh, then try again.');
   const title = plainLine(issue.title).slice(0, 256), whole = 'Resolve issue #' + number + ': ' + title + (/[.!?。！？]$/.test(title) ? ' ' : '. ') + plainLine(issue.body);
   const cut = whole.trim().length > planLimits.goal;
   return { repo: shortName(base), number, title, goal: whole.trim().slice(0, planLimits.goal).replace(/[\uD800-\uDBFF]$/, ''), ...(cut ? { cut } : {}) };

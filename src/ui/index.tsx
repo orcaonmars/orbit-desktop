@@ -53,7 +53,7 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
   const error = message.error && friendlyError(message.error).message;
   const watch = replyWatch({ enabled: settings.autoContinue, resend, status: message.status, restarts: message.restarts,
     continuation: message.continuation, pausedAtLimit: message.pausedAtLimit,
-    // Plain words for provider and network failures; messages Orbit wrote itself pass through unchanged.
+    // Plain words for provider and network failures; messages Pagoda wrote itself pass through unchanged.
     error,
     resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit, leftOut: message.leftOut,
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
@@ -676,7 +676,7 @@ function App() {
     const timeout = setTimeout(() => setCalled(undefined), 30_000);
     return () => clearTimeout(timeout);
   }, [called]);
-  // Orbit only calls about chats and tasks that are not on screen.
+  // Pagoda only calls about chats and tasks that are not on screen.
   useEffect(() => { void window.orbit.viewing(view === 'fleet' ? 'fleet' : view === 'thread' && active || '').catch(() => {}); }, [view, active]);
   useEffect(() => window.orbit.onNotice((target, notice) => setCalled(now => notice ?? (now && placeOf(now.target) === placeOf(target) ? undefined : now))), []);
   const openNotice = useRef<(target: NoticeTarget) => void>(() => {});
@@ -789,7 +789,7 @@ function App() {
   function keepQueue(id: string, queue: Queue) {
     setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === id ? { ...item, queued: queue.queued, queueHeld: queue.queueHeld, queuedByPhone: queue.queuedByPhone } : item) }));
   }
-  /** Orbit keeps the queue with the chat; the window shows what it says waits there. */
+  /** Pagoda keeps the queue with the chat; the window shows what it says waits there. */
   async function changeQueue(id: string, change: QueueChange, value: string) {
     const result = await window.orbit.changeQueue(id, change, value).catch(() => undefined);
     if (!result?.ok) { if (result && activeThreadRef.current === id) setStatus(result.error); return false; }
@@ -1571,7 +1571,7 @@ function App() {
     setData(previous => ({ ...previous, threads: previous.threads.filter(other => other.id !== item.id) }));
     if (activeThreadRef.current === item.id) { switchDraft(); setActive(undefined); setOpenProjectId(undefined); uploadDraft.clear(true); }
     leaving.current = { thread: item, timer: setTimeout(() => void finishDelete(), 8000) };
-    // Orbit deletes it itself when it closes before then.
+    // Pagoda deletes it itself when it closes before then.
     void window.orbit.removeOnClose(item.id);
     setToast({ text: uiText(en.toast_chat_deleted), ms: 8000, action: () => {
       if (leaving.current?.thread.id !== item.id) return;
@@ -2176,7 +2176,7 @@ function App() {
                 : message.text || message.thinking || message.status === 'cancelled' || message.status === 'error' || message.status === 'streaming'
                   ? <div key={message.id} data-message-id={message.id} tabIndex={-1} className={'assistant-row' + (message.id === lastReply ? ' last-reply' : message.toolCalls?.length ? ' step-note' : '')}
                       title={[message.model, message.provider].filter(Boolean).join(' · ') || undefined} role="article"
-                      aria-label={[message.model ?? thread?.model ?? connection?.model ?? 'Orbit', message.provider].filter(Boolean).join(', ')}>
+                      aria-label={[message.model ?? thread?.model ?? connection?.model ?? 'Pagoda', message.provider].filter(Boolean).join(', ')}>
                     <span className="assistant-marker"><Mark/>
                       {(message.model || thread?.model || connection?.model) && <small className={message.model && message.model !== (thread?.model ?? connection?.model) ? 'model-name' : 'model-name same'}>
                         {message.model ?? thread?.model ?? connection?.model}

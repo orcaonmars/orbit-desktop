@@ -14,15 +14,15 @@ const failure = (code: string, path = '/home/someone/.config/Orbit/orbit-v1.json
 describe('saveErrorMessage', () => {
   it.each([
     ['ENOSPC', 'the disk is full. Free up some space.'],
-    ['EACCES', "Orbit can’t write to its data folder. Check its permissions."],
-    ['EPERM', "Orbit can’t write to its data folder."],
-    ['EROFS', "Orbit can’t write to its data folder."],
+    ['EACCES', "Pagoda can’t write to its data folder. Check its permissions."],
+    ['EPERM', "Pagoda can’t write to its data folder."],
+    ['EROFS', "Pagoda can’t write to its data folder."],
     ['EBUSY', 'another app, such as a backup tool, is using'],
   ])('says the latest changes were not saved and why for %s', (code, reason) => {
     const message = saveErrorMessage(failure(code));
     expect(message.startsWith("Your latest changes weren’t saved because ")).toBe(true);
     expect(message).toContain(reason);
-    expect(message).toMatch(/Keep Orbit open\. It saves again with your next change\.$/);
+    expect(message).toMatch(/Keep Pagoda open\. It saves again with your next change\.$/);
   });
 
   it('reads a code from a cause or from the text', () => {
@@ -31,7 +31,7 @@ describe('saveErrorMessage', () => {
   });
 
   it('falls back to a short message for anything else', () => {
-    expect(saveErrorMessage(new Error('boom'))).toBe("Your latest changes weren’t saved. Keep Orbit open. It saves again with your next change.");
+    expect(saveErrorMessage(new Error('boom'))).toBe("Your latest changes weren’t saved. Keep Pagoda open. It saves again with your next change.");
     expect(saveErrorMessage(undefined)).toContain("weren’t saved");
   });
 
@@ -92,7 +92,7 @@ describe('Storage.write failures', () => {
     expect(JSON.parse(await readFile(join(dir, 'ordered', 'orbit-v1.json'), 'utf8')).threads[0].title).toBe('Three');
   });
 
-  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('explains a folder Orbit may not write to', async () => {
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('explains a folder Pagoda may not write to', async () => {
     const storage = new Storage(dir);
     await chmod(dir, 0o500);
     const error = await storage.write(data('Locked')).catch((caught: unknown) => caught);

@@ -35,7 +35,7 @@ it('counts folders from before the question as trusted once, and never again aft
   expect(trustOf(saved.folderTrust, guide)).toBe('read-only');
 });
 
-it('names the folder and what Orbit may do there, with one answer for each button', () => {
+it('names the folder and what Pagoda may do there, with one answer for each button', () => {
   const first = trustQuestion(guide.directory, 'first');
   expect(first.message).toBe('Trust this folder?');
   expect(first.detail.split('\n')[0]).toBe(guide.directory);

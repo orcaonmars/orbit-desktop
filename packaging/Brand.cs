@@ -28,7 +28,7 @@ internal static class Brand
         byte[] icon = File.ReadAllBytes(args[1]);
         int count = BitConverter.ToUInt16(icon, 4);
         if (BitConverter.ToUInt32(icon, 0) != 0x00010000 || count == 0 || count > 32)
-            throw new InvalidDataException("Expected an Orbit ICO.");
+            throw new InvalidDataException("Expected a Pagoda ICO.");
         byte[] group = new byte[6 + count * 14];
         Buffer.BlockCopy(icon, 0, group, 0, 6);
         IntPtr update = BeginUpdateResource(args[0], false);
@@ -42,7 +42,7 @@ internal static class Brand
                 int size = BitConverter.ToInt32(icon, item + 8);
                 int offset = BitConverter.ToInt32(icon, item + 12);
                 if (size <= 0 || offset < 6 + count * 16 || size > icon.Length - offset)
-                    throw new InvalidDataException("Invalid Orbit icon entry.");
+                    throw new InvalidDataException("Invalid Pagoda icon entry.");
                 byte[] image = new byte[size];
                 Buffer.BlockCopy(icon, offset, image, 0, size);
                 Put(update, 3, index + 1, image); // RT_ICON

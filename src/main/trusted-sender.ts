@@ -1,7 +1,7 @@
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
 
 /**
- * True only for a request from Orbit's own page in the top frame of one of the allowed windows. Child frames
+ * True only for a request from Pagoda's own page in the top frame of one of the allowed windows. Child frames
  * (such as a Canvas preview), other windows, other addresses and frames that are gone are all refused.
  */
 export function trustedSender(event: Pick<IpcMainInvokeEvent, 'sender' | 'senderFrame'>,

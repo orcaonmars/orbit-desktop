@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 
 const parts = name => resolve('src/office', name + '.ts');
-// exceljs and pptxgenjs come with code for Node: files, streams, downloads, CSV and passwords. Orbit only writes files in a
+// exceljs and pptxgenjs come with code for Node: files, streams, downloads, CSV and passwords. Pagoda only writes files in a
 // page without a network, so each of those is swapped for a small part of its own, and none of their packages is needed.
 const swaps = [
   [/^jszip$/, 'zip'],

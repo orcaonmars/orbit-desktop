@@ -27,7 +27,7 @@ function savedScope(value: unknown): DriveScope | undefined {
     ? { to, picture, acts, automatic, full: currentFull, listen, ...(currentFull && { fullPolicy }) } : undefined;
 }
 
-/** Grants that still count. Old Full grants retain their narrower ordinary/Ask permissions and require fresh Full consent. One without a scope is from an older version, so Orbit asks again. One that ends later than two hours from now was made under another clock, so it no longer counts. */
+/** Grants that still count. Old Full grants retain their narrower ordinary/Ask permissions and require fresh Full consent. One without a scope is from an older version, so Pagoda asks again. One that ends later than two hours from now was made under another clock, so it no longer counts. */
 export function liveGrants(value: unknown, now = Date.now()): DriveGrant[] {
   if (!Array.isArray(value)) return [];
   const list: DriveGrant[] = [];
@@ -56,7 +56,7 @@ export function granted(list: unknown, { exe }: App, asked: DriveScope, now = Da
     && (['picture', 'acts', 'automatic', 'full', 'listen'] as const).every(part => scope[part] || !asked[part]));
 }
 
-/** What the owner agrees to, in at most six lines. Written from Orbit's own rules, never by a model. */
+/** What the owner agrees to, in at most six lines. Written from Pagoda's own rules, never by a model. */
 export function consentPlan({ mode, goal, vision, listen, fullAuto }: DriveRequest, app: string, recipient: string): string[] {
   const live = mode === 'drive' || mode === 'ask';
   return [

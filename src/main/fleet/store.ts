@@ -26,7 +26,7 @@ export interface PoolFile {
   keys: PoolRecord[];
 }
 
-/** Saves fleet tasks and key metadata in the Orbit profile. Secrets are never written here. */
+/** Saves fleet tasks and key metadata in the Pagoda profile. Secrets are never written here. */
 export class FleetStore {
   readonly #dir: string;
   /** Files that exist but could not be read this session. They are never replaced. */
@@ -38,7 +38,7 @@ export class FleetStore {
 
   /** Throws while a saved file is waiting to be read, so an empty list cannot replace it. */
   checkReadable(name: SharedFile) {
-    if (this.#unread.has(name)) throw new Error(`Orbit could not read the saved Fleet ${sharedNames[name]}, so it left the file alone. Restart Orbit to try again.`);
+    if (this.#unread.has(name)) throw new Error(`Pagoda could not read the saved Fleet ${sharedNames[name]}, so it left the file alone. Restart Pagoda to try again.`);
   }
 
   /** Reads one shared file. A damaged file is set aside, and one that cannot be opened is locked against saving. */
@@ -250,7 +250,7 @@ function scheduleSpendCap(value: unknown): { spendCapUsd?: number } {
 /** A damaged cap never turns into no cap: it reads as already spent, so the task can't take another paid turn. */
 function spendOf(task: Partial<FleetTask>): Pick<FleetTask, 'spendCapMicros' | 'spentMicros' | 'lostMicros' | 'spendUnpriced' | 'unknownReplies'> {
   const spentMicros = count(task.spentMicros);
-  // Orbit closed during this reply, so nobody will learn what it cost.
+  // Pagoda closed during this reply, so nobody will learn what it cost.
   const unknownReplies = count(task.unknownReplies) + (task.heldMicros ? 1 : 0);
   const unknown = unknownReplies ? { unknownReplies } : {};
   if (task.spendCapMicros === undefined) return { ...(spentMicros ? { spentMicros } : {}), ...unknown };
@@ -287,7 +287,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
   const canWait = !uncertain && status !== 'done' && status !== 'stopped';
   // Tasks saved before the review flag still have the browser's introduction in the tool result.
   const turns = Array.isArray(task.turns) ? task.turns.map(sanitizeTurn).filter((turn): turn is FleetTurn => Boolean(turn)).slice(-200) : [];
-  const pageResult = (value: unknown) => typeof value === 'string' && value.includes("Web page opened in Orbit's private browser.");
+  const pageResult = (value: unknown) => typeof value === 'string' && /Web page opened in (?:Orbit|Pagoda)'s private browser\./.test(value);
   const reviewAfterPage = task.reviewAfterPage === true || pageResult(task.pendingNudge) || turns.some(turn => pageResult(turn.nudge));
   // No stored grant or body: rebuild the page review from the proposal. An uncertain read still waits for Resume.
   let readPage: string | undefined;
@@ -299,8 +299,8 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
   const resumes = !uncertain && !waiting && status === 'running';
   const interrupted = !waiting && (status === 'queued' || status === 'waiting-key');
   const note = uncertain && status !== 'stopped' ? interruptionNote : resumes
-    ? 'Orbit closed while this task was running. Continuing from its checkpoint.'
-    : interrupted ? 'Paused when Orbit closed. Resume to continue.' : undefined;
+    ? 'Pagoda closed while this task was running. Continuing from its checkpoint.'
+    : interrupted ? 'Paused when Pagoda closed. Resume to continue.' : undefined;
   return {
     id: task.id,
     title: text(task.title, 120, 'Untitled task'),

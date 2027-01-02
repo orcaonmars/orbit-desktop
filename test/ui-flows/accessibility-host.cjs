@@ -86,7 +86,7 @@ const serverTask = { ...tasks[0], id: 'fx-server', title: 'Check the tide tables
   approval: { id: 'server-1', kind: 'run_command', summary: 'Run a command on devbox', detail: 'npm test', params: { command: 'npm test' }, requestedAt: now, flags: ['server'] } };
 const agentTask = { ...tasks[0], id: 'fx-agent', title: 'Tidy the tide notes', provider: 'agent', model: 'Gemini CLI', status: 'needs-attention', health: 'healthy', turns: [], guidance: undefined, workspace: 'D:\\Orbit\\copy', spendCapMicros: 2e6,
   worktree: { root: 'D:\\Orbit\\copy', branch: 'orbit/tidy-the-tide-notes', source: 'D:\\Projects\\guide' },
-  agent: { id: 'gemini', name: 'Gemini CLI', ownBill: true, latest: 'Reading the notes', changed: { count: 1, paths: ['tides.md'] }, notes: [{ at: now, title: 'Edit .env', answer: 'refused', reason: 'Orbit skips secret files.' }] },
+  agent: { id: 'gemini', name: 'Gemini CLI', ownBill: true, latest: 'Reading the notes', changed: { count: 1, paths: ['tides.md'] }, notes: [{ at: now, title: 'Edit .env', answer: 'refused', reason: 'Pagoda skips secret files.' }] },
   approval: { id: 'agent-1', kind: 'agent', summary: 'Gemini CLI wants to run a command', detail: 'npm test', params: {}, ask: { name: 'npm test', kind: 'execute', command: 'npm test', paths: [] }, requestedAt: now, flags: ['script'] } };
 const preparedTasks = [
   { ...agentTask, id: 'fx-prepared', title: 'Serve the field guide', agent: undefined, approval: undefined, provider: 'openai', model: 'gpt-5-mini', status: 'running', environment: { setup: 'done', services: [{ command: 'npm.cmd run dev', state: 'running' }, { command: 'npm.cmd run worker', state: 'ended', exitCode: 1, output: 'Cannot find module queue' }] } },
@@ -131,7 +131,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   replace('trustFolder', () => undefined);
   replace('allowed', () => ({ ...(scene === 'read-only' && { trusted: [] }), offers: scene === 'edit-offer' ? ['fixture'] : [], grants: scene === 'allowed' || scene === 'edit-offer'
     ? ['npm run lint', 'npm test'].slice(0, scene === 'allowed' ? 1 : 2).map(command => ({ id: command, folderId: 'fixture', folder: 'D:\\Projects\\guide', command, granted: 1, used: 1 })) : [] }));
-  replace('initial', () => { if (scene === 'load-error') throw new Error('Orbit could not read its saved chats.'); if (scene === 'phone-work') setTimeout(() => send('phoneAction', 'fixture-chat', 'approved'), 500); return state; });
+  replace('initial', () => { if (scene === 'load-error') throw new Error('Pagoda could not read its saved chats.'); if (scene === 'phone-work') setTimeout(() => send('phoneAction', 'fixture-chat', 'approved'), 500); return state; });
   replace('addFile', (name, bytes) => ({ id: 'f'.repeat(32), kind: 'text', name, size: bytes.length, mime: 'text/plain', chars: bytes.length }));
   replace('removeUpload', () => undefined);
   replace('viewing', place => { if (scene === 'called' && place === 'fixture-chat') send('notice', { task: 'fx-task-1' }, { target: { task: 'fx-task-1' }, title: 'Needs you: Check the tide tables', body: 'Run `npm test`?' }); });
@@ -229,7 +229,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
   // The reply waits in the middle until the check calls finishReply, so its streaming state can be read.
   replace('send', async (id, text) => {
     const chat = thread(id), messageId = 'streamed';
-    if (scene === 'send-error') throw new Error('Orbit could not save the reply.');
+    if (scene === 'send-error') throw new Error('Pagoda could not save the reply.');
     if (scene === 'retry') send('stream', { threadId: id, messageId, watch: { restarts: 2, retryAt: Date.now() + 9e4 } });
     if (scene === 'quiet' || scene === 'retry') await new Promise(done => { release = done; });
     if (scene === 'step') {
@@ -304,7 +304,7 @@ module.exports = ({ app, state, phone, replace, send }) => {
     }
     if (name === 'drive-log') {
       const task = state.threads.find(item => item.steps?.some(step => step.status === 'pending'));
-      const output = 'Drive stopped. Check the window behind Orbit and the model. Done before that: Data · click 9; Sort · click 14; Type in control 30; down.';
+      const output = 'Drive stopped. Check the window behind Pagoda and the model. Done before that: Data · click 9; Sort · click 14; Type in control 30; down.';
       task.steps = [{ id: 'drive-1', callId: 'drive-1', name: 'drive_app', params: { goal: 'Sort the visitors by date', preview: 'no' }, status: 'approved', output, turn: 'task-user', actions: driven, instructed: true }];
       add(task, task.messages.at(-1).id, { id: 'drive-result', role: 'tool', toolId: 'drive-1', text: output });
     }

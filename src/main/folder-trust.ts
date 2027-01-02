@@ -16,7 +16,7 @@ export function folderTrusts(input: unknown): FolderTrusts {
   return Object.fromEntries(kept.slice(-limit));
 }
 
-/** Folders that tasks worked in before Orbit asked. Their owner opened them already. */
+/** Folders that tasks worked in before Pagoda asked. Their owner opened them already. */
 export function trustedBefore(threads: readonly { workspace?: string; workspaceId?: string }[]): FolderTrusts {
   return folderTrusts(Object.fromEntries(threads.filter(thread => thread.workspace && thread.workspaceId)
     .map(thread => [thread.workspaceId, { folder: thread.workspace, level: 'trusted' }])));
@@ -42,10 +42,10 @@ export function trustQuestion(directory: string, moment: TrustMoment): TrustQues
   return {
     message: nativeText('Trust this folder?'),
     detail: [directory, '',
-      nativeText('Orbit can read files here and send what a task needs to the model you chose.'),
+      nativeText('Pagoda can read files here and send what a task needs to the model you chose.'),
       nativeText('It follows the notes, commands and assistants kept in this folder, so trust only files whose source you know.'),
       nativeText('It can change files and run commands. It asks first, unless you allow otherwise.'),
-      ...(readOnly ? ['', nativeText('Read-only: Orbit reads files, leaves their instructions out and changes nothing.')] : [])].join('\n'),
+      ...(readOnly ? ['', nativeText('Read-only: Pagoda reads files, leaves their instructions out and changes nothing.')] : [])].join('\n'),
     buttons: [nativeText('Trust and continue'), ...(moment === 'first' ? [nativeText('Open read-only')] : []),
       nativeText(moment === 'again' ? 'Keep read-only' : 'Cancel')],
     levels: ['trusted', ...(moment === 'first' ? ['read-only' as const] : []), undefined],

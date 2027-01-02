@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
-/** Changes the disk once, right after Orbit has looked at a path that ends like this. */
+/** Changes the disk once, right after Pagoda has looked at a path that ends like this. */
 const swap = vi.hoisted(() => ({ after: '', run: undefined as (() => Promise<void>) | undefined }));
 vi.mock('node:fs/promises', async original => {
   const real = await original<typeof import('node:fs/promises')>();
@@ -77,7 +77,7 @@ afterEach(async () => {
 });
 
 describe('a finished plan or lead copy', () => {
-  const refused = (path: string) => 'Orbit stopped at a link that leads out of this task’s copy: ' + path;
+  const refused = (path: string) => 'Pagoda stopped at a link that leads out of this task’s copy: ' + path;
 
   it('refuses a new link to a folder outside and names it', async () => {
     const task = await copy();
@@ -210,7 +210,7 @@ describe('a separate copy', () => {
     const worktree = await separate(), far = join(worktree.root, 'src', 'far');
     await folderLink(outside, far);
     await writeFile(join(worktree.root, 'src', 'new.md'), 'new\n');
-    await expect(finishWorktree(worktree, 'Tidy', 'keep')).rejects.toThrow('Orbit stopped at a link that leads out of this task’s copy: src/far');
+    await expect(finishWorktree(worktree, 'Tidy', 'keep')).rejects.toThrow('Pagoda stopped at a link that leads out of this task’s copy: src/far');
     expect(git('rev-parse', worktree.branch)).toBe(git('rev-parse', 'main'));
     unstored();
     await rm(far);
@@ -300,7 +300,7 @@ describe('a separate copy', () => {
     const start = createWorktree(join(root, 'src'), data, randomUUID(), 'Tidy').then(({ directory: folder }) => Workspace.open(folder));
     await expect(start).rejects.toThrow();
     if (!windows) {
-      await expect(start).rejects.toThrow('Orbit stopped at a link that leads out of this task’s copy: src');
+      await expect(start).rejects.toThrow('Pagoda stopped at a link that leads out of this task’s copy: src');
       expect(git('worktree', 'list').split('\n')).toHaveLength(1);
     }
     await untouched();
@@ -397,7 +397,7 @@ describe('changes in a task folder', () => {
     await unlink(place);
     await writeFile(place, 'new\n');
     later();
-    await expect(gitDiff(root, 'src/new.md')).rejects.toThrow('changed while Orbit was opening it');
+    await expect(gitDiff(root, 'src/new.md')).rejects.toThrow('changed while Pagoda was opening it');
   });
 
   it('does not send what Git read while a folder turned into a link', async () => {
@@ -409,6 +409,6 @@ describe('changes in a task folder', () => {
     };
     const text = await gitReviewDiff(root, late).then(review => review.text, (error: Error) => error.message);
     expect(text).not.toContain(secret);
-    expect(text).toContain('changed while Orbit was reading them');
+    expect(text).toContain('changed while Pagoda was reading them');
   });
 });

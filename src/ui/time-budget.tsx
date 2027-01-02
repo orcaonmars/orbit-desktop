@@ -5,7 +5,7 @@ import { fleetLimits } from '../fleet-types';
 import { maxBudgetMinutes } from '../time-budget';
 import { ErrorNote } from './error-note';
 
-/** A calm message when the field holds a value Orbit cannot use. Empty means no limit. */
+/** A calm message when the field holds a value Pagoda cannot use. Empty means no limit. */
 export function budgetHoursProblem(value: string): string | undefined {
   if (!value.trim()) return undefined;
   const hours = Number(value);

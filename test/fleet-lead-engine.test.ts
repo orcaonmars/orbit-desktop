@@ -11,7 +11,7 @@ vi.mock('electron', () => ({ safeStorage: {} }));
 const disk = vi.hoisted(() => ({ delay: 0, saves: 0, held: (_save: number, _text: string): boolean => false,
   /** Runs with each saved text before it replaces the last one. */
   before: undefined as ((text: string) => void | Promise<void>) | undefined }));
-/** Runs before Orbit checks whether an accepted result can join the others. */
+/** Runs before Pagoda checks whether an accepted result can join the others. */
 const joins = vi.hoisted(() => ({ before: undefined as (() => void | Promise<void>) | undefined }));
 vi.mock('node:fs/promises', async original => {
   const real = await original<typeof import('node:fs/promises')>();
@@ -57,7 +57,7 @@ const isWhole = (messages: LeadMessage[]) => messages[0].content.startsWith('You
 const agreeWhole: Ask = () => ({ text: '{"accept":true,"reason":"The parts fit."}', costMicros: 0 });
 let whole = agreeWhole;
 
-/** One Orbit process: its own Fleet and lead, sharing only the data folder with the next one. */
+/** One Pagoda process: its own Fleet and lead, sharing only the data folder with the next one. */
 async function boot(work: Work, ask: Ask, provider: 'lmstudio' | 'openai' = 'lmstudio', now = Date.now, checks?: (directory: string) => Promise<CheckRunner>, facts?: (use: LeadModel) => LeadFacts, elsewhere?: () => Promise<unknown>) {
   const pool = new KeyPool();
   if (provider === 'openai') for (const key of ['a', 'b', 'c']) pool.add({ provider, secretFingerprint: fingerprintOf(key), mask: '••••' + key, label: key });
@@ -66,7 +66,7 @@ async function boot(work: Work, ask: Ask, provider: 'lmstudio' | 'openai' = 'lms
   const approve = vi.fn();
   // Nothing here asks a program that happens to run on this PC.
   const known = leadFacts(async () => { throw new Error('offline'); });
-  const engine = new LeadEngine({ fleet, directory: data, approve, facts: async use => facts?.(use) ?? known(use), free: async () => free, picture: bytes => { if (String(bytes) === 'broken') throw new Error('Orbit can’t read this screenshot.'); return Buffer.from('small ' + bytes); }, ...(checks ? { checks } : {}), ...(elsewhere ? { elsewhere } : {}), changed: () => {}, now: () => now(),
+  const engine = new LeadEngine({ fleet, directory: data, approve, facts: async use => facts?.(use) ?? known(use), free: async () => free, picture: bytes => { if (String(bytes) === 'broken') throw new Error('Pagoda can’t read this screenshot.'); return Buffer.from('small ' + bytes); }, ...(checks ? { checks } : {}), ...(elsewhere ? { elsewhere } : {}), changed: () => {}, now: () => now(),
     ask: async (use, messages) => { (isWhole(messages) ? wholes : asked).push(messages); return (isWhole(messages) ? whole : ask)(messages, use); } });
   await engine.load();
   fleet.start(5);
@@ -258,7 +258,7 @@ it('refuses a result with a link that leads outside, sends none of it to a revie
   expect(git('ls-tree', '-r', '--name-only', env.run().branch!, 'src').split('\n')).toEqual(['src/new.md', 'src/notes.md']);
   expect(roots).toHaveLength(2);
   expect(existsSync(roots[0])).toBe(false);
-  expect(env.run().log.find(entry => entry.kind === 'worker-failed')?.detail).toBe('Orbit stopped at a link that leads out of this task’s copy: src/far');
+  expect(env.run().log.find(entry => entry.kind === 'worker-failed')?.detail).toBe('Pagoda stopped at a link that leads out of this task’s copy: src/far');
   await env.engine.dismiss();
   expect(await readFile(join(outside, 'private.md'), 'utf8')).toBe('made-up private text\n');
 }, 60_000);
@@ -628,7 +628,7 @@ it('waits for the owner after a restart mid-run, then continues from the accepte
   expect(git('rev-parse', second.run().branch + '~1')).toBe(kept);
 }, 60_000);
 
-it('recovers accepted work when Orbit closed between moving the ref and saving it, and refuses a ref it did not move', async () => {
+it('recovers accepted work when Pagoda closed between moving the ref and saving it, and refuses a ref it did not move', async () => {
   const first = await boot(async request => {
     if (request.task.title.startsWith('Add')) return write(request, 'new.md', 'column\n');
     await new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(new Error('closed'))));
@@ -650,7 +650,7 @@ it('recovers accepted work when Orbit closed between moving the ref and saving i
 
   git('update-ref', 'refs/orbit/lead/' + saved.run.id, git('rev-parse', 'main'));
   const third = await boot(async () => {}, () => ({ text: accept }));
-  expect(third.run()).toMatchObject({ phase: 'failed', problem: expect.stringMatching(/changed outside Orbit/) });
+  expect(third.run()).toMatchObject({ phase: 'failed', problem: expect.stringMatching(/changed outside Pagoda/) });
 }, 60_000);
 
 it('keeps an interrupted run whose project cannot be read at startup, and continues once it can', async () => {
@@ -823,7 +823,7 @@ it('sends a finished task back, moves the candidate branch and keeps the result 
   await expect(env.engine.sendBack(1, 'More.', false, 'owner')).rejects.toThrow(/open in a folder/);
   git('commit', '--quiet', '--allow-empty', '-m', 'Mine');
   git('checkout', '--quiet', 'main');
-  await expect(env.engine.sendBack(1, 'More.', false, 'owner')).rejects.toThrow(/changed outside Orbit/);
+  await expect(env.engine.sendBack(1, 'More.', false, 'owner')).rejects.toThrow(/changed outside Pagoda/);
   expect(git('rev-parse', 'main')).toBe(env.run().commit);
 }, 90_000);
 
@@ -851,7 +851,7 @@ it('sends a comment on a line to the task that changed the file, and names the p
   expect(env.run().log.filter(entry => entry.by === 'phone').map(entry => entry.kind)).toEqual(['sent-back', 'applied']);
 }, 60_000);
 
-it('continues a change to a finished result after Orbit restarts', async () => {
+it('continues a change to a finished result after Pagoda restarts', async () => {
   let hang = false;
   const work: Work = async request => {
     if (hang) await new Promise((_, no) => request.signal.addEventListener('abort', () => no(new Error('stopped')), { once: true }));
@@ -873,7 +873,7 @@ it('continues a change to a finished result after Orbit restarts', async () => {
   expect(git('show', next.run().branch + ':src/new.md')).toBe('total');
   await quit(next);
 
-  // Orbit closed after it moved the branch and before it saved that.
+  // Pagoda closed after it moved the branch and before it saved that.
   const path = join(data, 'fleet-lead.json');
   const saved = JSON.parse(await readFile(path, 'utf8'));
   saved.run.phase = 'running';
@@ -995,7 +995,7 @@ it('lets a capped worker hand over to a cheaper model with what it had left', as
   expect(git('diff', '--name-only', 'main', env.run().branch!).split('\n')).toEqual(['src/a1.md', 'src/a2.md', 'test/new.md']);
 }, 60_000);
 
-it('keeps what a capped worker reported when Orbit closes, and starts it again only after Continue', async () => {
+it('keeps what a capped worker reported when Pagoda closes, and starts it again only after Continue', async () => {
   const { work } = spender(90_000, 2);
   const env = await boot(work, pair, 'openai');
   await begin(env, hosted({ capUsd: 2, workerCapUsd: 0.1 }));
@@ -1016,7 +1016,7 @@ it('ends a paid run whose model reports no price', async () => {
   const env = await boot(async () => {}, () => ({ text: apart }), 'openai');
   await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini' }));
   await until(() => env.run().phase === 'failed');
-  expect(env.run().problem).toMatch(/no usage Orbit can price/);
+  expect(env.run().problem).toMatch(/no usage Pagoda can price/);
   expect(env.fleet.snapshot().tasks).toHaveLength(0);
 }, 60_000);
 
@@ -1107,7 +1107,7 @@ it('spends nothing on a worker that never started', async () => {
   expect(env.run().spentMicros).toBe(1_000);
 }, 60_000);
 
-it('counts a request that was under way when Orbit closed as unknown, under the model that got it', async () => {
+it('counts a request that was under way when Pagoda closed as unknown, under the model that got it', async () => {
   let release = () => {};
   const env = await boot(async request => write(request, 'new.md', 'x\n'), async (messages, use) => {
     if (isPlan(messages)) return { text: plan({ name: 'A', folder: 'src', model: 1 }, { name: 'B', folder: 'test', model: 1, after: [1] }), costMicros: 1_000 };
@@ -1225,7 +1225,7 @@ it.each([['a crash', true], ['a crash', false], ['a quit', true], ['a reply that
     await expect(next.engine.resume('owner')).rejects.toThrow(/billed a second time/);
     await new Promise(resolve => setTimeout(resolve, 60));
     expect([calls, next.asked.length]).toEqual([0, 0]);
-    // Both are unknown, and counted once however often Orbit starts.
+    // Both are unknown, and counted once however often Pagoda starts.
     expect(cost(next, 'work')).toMatchObject({ count: 2, unknown: 2 });
     expect(next.run().spentMicros).toBe(counted(next));
   }
@@ -1238,7 +1238,7 @@ it.each([['a crash', true], ['a crash', false], ['a quit', true], ['a reply that
 
 const chained = plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] });
 const paidLead: Ask = messages => ({ text: isPlan(messages) ? chained : accept, costMicros: 1_000 });
-/** Close Orbit once the first worker has ended a reply and before it sends another one. */
+/** Close Pagoda once the first worker has ended a reply and before it sends another one. */
 async function closeBetween(first: Work, { full = false, use = { provider: 'openai', model: 'gpt-5-mini' } as LeadModel, ask = paidLead, replies = 1 } = {}) {
   let ticks: { mockRestore(): void } | undefined, turns = 0;
   const hold = () => { ticks = vi.spyOn(env.fleet, 'tick').mockImplementation(() => {}); };
@@ -1290,7 +1290,7 @@ it.each([['between replies', true], ['between replies', false], ['waiting on a q
   expect(next.run().spentMicros).toBe(counted(next));
 }, 60_000);
 
-it.each([true, false])('says that the cost is unknown when a paid worker’s reply broke off before Orbit closed (Full autonomy %s)', async full => {
+it.each([true, false])('says that the cost is unknown when a paid worker’s reply broke off before Pagoda closed (Full autonomy %s)', async full => {
   const { before } = await closeBetween(async () => { throw new Error('socket hang up'); }, { full });
   for (let restart = 0; restart < 2; restart++) {
     const next = await boot(async () => {}, paidLead, 'openai');
@@ -1327,7 +1327,7 @@ it('names a paid worker in a run saved by an older version, also when that versi
   await check(saved, { micros: 0, unknown: true }, 1_000 + task.reserved);
 }, 60_000);
 
-it.each(['before its worker existed', 'before its first request'])('names no paid worker when Orbit closed %s', async when => {
+it.each(['before its worker existed', 'before its first request'])('names no paid worker when Pagoda closed %s', async when => {
   let early: string | undefined;
   disk.before = text => { if (JSON.parse(text).run?.tasks[0]?.state === 'running') early ??= text; };
   await closeBetween(async () => {}, { full: true, replies: 0 });
@@ -1357,7 +1357,7 @@ it('names a worker between replies whose model Ollama turned out to pass on', as
   expect(next.run().phase).toBe('interrupted');
 }, 60_000);
 
-it('keeps the finished work when Orbit closes before the worker for its fix sends anything', async () => {
+it('keeps the finished work when Pagoda closes before the worker for its fix sends anything', async () => {
   const reject = '{"accept":false,"reason":"No title.","findings":["src/one.md: add a title"]}';
   await closeBetweenFix(reject);
   const goals: string[] = [];
@@ -1407,7 +1407,7 @@ it.each((['between replies', 'waiting for its review'] as const).flatMap(when =>
   const [task] = saved.run.tasks, other = join(directory, 'Other');
   // Another checkout of the same project, so Git itself would agree to remove it.
   git('worktree', 'add', '--quiet', '--detach', other);
-  await writeFile(join(other, 'src', 'private.md'), 'not Orbit’s\n');
+  await writeFile(join(other, 'src', 'private.md'), 'not Pagoda’s\n');
   if (how === 'a saved path to another folder') task.root = other;
   else {
     const place = how === 'a link in place of the copy' ? task.root : join(task.root, 'src');
@@ -1428,7 +1428,7 @@ it.each((['between replies', 'waiting for its review'] as const).flatMap(when =>
   await phase(next, 'ready');
   // The task began again in a copy of its own.
   expect(goals[0]).not.toContain('Files changed so far');
-  expect(goals.join() + reviews.join()).not.toMatch(/private\.md|not Orbit/);
+  expect(goals.join() + reviews.join()).not.toMatch(/private\.md|not Pagoda/);
   expect(git('ls-tree', '--name-only', next.run().branch + ':src').split('\n')).toEqual(['notes.md', 'two.md']);
   expect(cost(next, 'work')).toMatchObject({ count: 3, micros: 15_000, unknown: 0 });
   await next.engine.dismiss();
@@ -1436,7 +1436,7 @@ it.each((['between replies', 'waiting for its review'] as const).flatMap(when =>
   expect(git('worktree', 'list')).toContain('Other');
 }, 60_000);
 
-it.each([[false, false], [true, false], [false, true]])('adds up what every worker of a task had spent when Orbit closes twice (an unknown part %s, saved by an older version %s)', async (open, older) => {
+it.each([[false, false], [true, false], [false, true]])('adds up what every worker of a task had spent when Pagoda closes twice (an unknown part %s, saved by an older version %s)', async (open, older) => {
   let turns = 0;
   await closeBetween(async request => { if (open && ++turns === 1) throw new Error('socket hang up'); return partOne(request); }, open ? {} : { replies: 3 });
   let next = await boot(async request => { vi.spyOn(next.fleet, 'tick').mockImplementation(() => {}); return partOne(request); }, paidLead, 'openai');
@@ -1459,7 +1459,7 @@ it.each([[false, false], [true, false], [false, true]])('adds up what every work
   }
 }, 60_000);
 
-it('never continues from an earlier attempt’s files when Orbit closes before the retry has its own copy', async () => {
+it('never continues from an earlier attempt’s files when Pagoda closes before the retry has its own copy', async () => {
   const cut: string[] = [];
   let bad: string | undefined;
   const env = await boot(async request => {
@@ -1546,7 +1546,7 @@ it.each(['its worker', 'the lead'])('shows an unknown cost, not a free one, when
   await begin(env, use);
   await until(() => ['ready', 'failed'].includes(env.run().phase));
   expect(cost(env, who === 'the lead' ? 'review' : 'work')!.unknown).toBeGreaterThan(0);
-  if (who === 'the lead') expect(env.run().problem).toMatch(/no usage Orbit can price/);
+  if (who === 'the lead') expect(env.run().problem).toMatch(/no usage Pagoda can price/);
   expect(env.run().spentMicros).toBe(counted(env));
   const before = env.run().costs;
   await quit(env);
@@ -1554,7 +1554,7 @@ it.each(['its worker', 'the lead'])('shows an unknown cost, not a free one, when
   expect(next.run().costs).toEqual(before);
 }, 60_000);
 
-it.each([true, false])('counts nothing for a paid worker that had sent no request when Orbit closed (written down: %s)', async known => {
+it.each([true, false])('counts nothing for a paid worker that had sent no request when Pagoda closed (written down: %s)', async known => {
   let calls = 0;
   const env = await boot(async () => { calls++; }, messages => ({ text: isPlan(messages) ? apart : accept, costMicros: 1_000 }), 'openai');
   const ticks = vi.spyOn(env.fleet, 'tick').mockImplementation(() => {});
@@ -1565,7 +1565,7 @@ it.each([true, false])('counts nothing for a paid worker that had sent no reques
   ticks.mockRestore();
   expect(calls).toBe(0);
   const saved = JSON.parse(await readFile(saveFile(), 'utf8'));
-  // An older version of Orbit wrote nothing down, so its worker may have spent its share.
+  // An older version of Pagoda wrote nothing down, so its worker may have spent its share.
   if (!known) for (const task of saved.run.tasks) delete task.bill;
   await writeFile(saveFile(), JSON.stringify(saved));
   const next = await boot(async () => {}, () => ({ text: accept }), 'openai');
@@ -1573,7 +1573,7 @@ it.each([true, false])('counts nothing for a paid worker that had sent no reques
   expect(next.run().unknownMicros).toBe(known ? undefined : heldMicros);
 }, 60_000);
 
-it.each(['its next request', 'its first request'])('keeps the cost unknown when Ollama passes a model on during %s and Orbit closes then', async when => {
+it.each(['its next request', 'its first request'])('keeps the cost unknown when Ollama passes a model on during %s and Pagoda closes then', async when => {
   const use: LeadModel = { provider: 'ollama', model: 'passed-on-' + randomUUID() };
   const away = () => noteOllama(use.model, { remote_host: 'https://ollama.com' });
   let turns = 0;
@@ -1681,7 +1681,7 @@ const gate = () => {
 };
 const savedTrip = async () => { while (!JSON.parse(await readFile(saveFile(), 'utf8')).run?.tasks[0]?.trips) await new Promise(resolve => setTimeout(resolve, 100)); };
 
-it.each(['goes on', 'closes and opens again'])('pays for a review once when only saving the result fails and Orbit %s', async how => {
+it.each(['goes on', 'closes and opens again'])('pays for a review once when only saving the result fails and Pagoda %s', async how => {
   let reviews = 0, letGo = async () => {};
   const work: Work = async request => write(request, 'new.md', 'x\n');
   const ask: Ask = async messages => {
@@ -1710,7 +1710,7 @@ it.each(['goes on', 'closes and opens again'])('pays for a review once when only
   expect(ends(last)).toEqual([[['accepted', 1]], [['accepted', 1]]]);
 }, 60_000);
 
-it.each(['goes on', 'closes and opens again'])('pays for a comparison once when only saving the kept version fails and Orbit %s', async how => {
+it.each(['goes on', 'closes and opens again'])('pays for a comparison once when only saving the kept version fails and Pagoda %s', async how => {
   let compares = 0, letGo = async () => {};
   const ask: Ask = async messages => {
     if (messages[0].content.startsWith('You compare')) { if (++compares === 1) letGo = await holdRef(env); return { text: '{"pick":2,"reason":"Best."}', costMicros: 10 }; }
@@ -1747,11 +1747,11 @@ it('reviews the next worker’s result again after a refused one, and never reus
   const good = { worker: randomUUID(), base: 'a'.repeat(40), tree: 'b'.repeat(40), result: { accept: true, reason: 'Good.' } };
   const read = (verdict: unknown) => { saved.run.tasks[0].verdict = verdict; return parseSaved(structuredClone(saved))!.run!.tasks[0].verdict; };
   expect(read(good)).toEqual(good);
-  // The last two are reviews saved before Orbit noted which files they were for.
+  // The last two are reviews saved before Pagoda noted which files they were for.
   for (const bad of [{ ...good, result: { accept: 'yes' } }, { ...good, tree: 'main' }, { ...good, base: undefined }, { ...good, tree: undefined }]) expect(read(bad)).toBeUndefined();
 }, 60_000);
 
-it.each([['goes on', true], ['closes and opens again', true], ['goes on', false], ['closes and opens again', false]])('reviews a copy again when its files changed after the review, saving failed and Orbit %s (accepted again: %s)', async (how, accepted) => {
+it.each([['goes on', true], ['closes and opens again', true], ['goes on', false], ['closes and opens again', false]])('reviews a copy again when its files changed after the review, saving failed and Pagoda %s (accepted again: %s)', async (how, accepted) => {
   const seen: string[] = [];
   let letGo = async () => {}, works = 0, copy = '';
   const work: Work = async request => {
@@ -1957,7 +1957,7 @@ it('requires PC approval after a crash between a billed-possible comparison and 
   expect(compared).toEqual([mini.model, strong.model]);
 }, 60_000);
 
-it('counts a race once when Orbit closes after the version joined and before that was saved', async () => {
+it('counts a race once when Pagoda closes after the version joined and before that was saved', async () => {
   const ask: Ask = messages => ({ text: isPlan(messages) ? raced({ race: [2] }) : accept, costMicros: 10 });
   const env = await boot(versions, ask, 'openai');
   await begin(env, hosted({ models: [mini, strong] }));
@@ -2035,7 +2035,7 @@ it('still compares versions when the comparison could not be sent because saving
   expect(env.run().log.filter(entry => entry.kind === 'race-kept').map(entry => entry.detail)).toEqual([expect.stringContaining('Best.')]);
 }, 60_000);
 
-it.each(['before', 'after'])('names a paid comparison that may be billed when Full autonomy is turned off %s Orbit closed, without asking to send it again', async when => {
+it.each(['before', 'after'])('names a paid comparison that may be billed when Full autonomy is turned off %s Pagoda closed, without asking to send it again', async when => {
   let finish: (() => void) | undefined;
   const env = await boot(versions, async messages => {
     if (messages[0].content.startsWith('You compare')) await new Promise<void>(resolve => { finish = resolve; });
@@ -2061,7 +2061,7 @@ it.each(['before', 'after'])('names a paid comparison that may be billed when Fu
   expect(next.run().phase).toBe('running');
 }, 60_000);
 
-it('doesn’t warn about a comparison the provider refused without a bill when Orbit closes during the retries', async () => {
+it('doesn’t warn about a comparison the provider refused without a bill when Pagoda closes during the retries', async () => {
   let compares = 0, letGo = async () => {}, cut = '';
   const ask: Ask = async messages => {
     if (messages[0].content.startsWith('You compare') && ++compares === 1) { letGo = await holdRef(env); throw Object.assign(new Error('Busy.'), { costMicros: 0 }); }
@@ -2103,7 +2103,7 @@ it('names a paid answer that may be billed after Full autonomy was turned off', 
   expect((next.run().unfinished ?? []).some(item => item.kind === 'answer')).toBe(false);
 }, 60_000);
 
-it.each(['compare', 'answer'])('stops asking about a paid %s that Orbit won’t send once Full autonomy is off', async kind => {
+it.each(['compare', 'answer'])('stops asking about a paid %s that Pagoda won’t send once Full autonomy is off', async kind => {
   let finish: (() => void) | undefined;
   const start = kind === 'compare' ? 'You compare' : 'You lead this work';
   const env = await boot(kind === 'compare' ? versions : async () => ({ text: 'Part one.', question: 'Which name?' }), async messages => {
@@ -2230,7 +2230,7 @@ it('names a paid plan that was cut short and sends nothing by itself', async () 
   expect(next.asked).toHaveLength(0);
 }, 60_000);
 
-it('counts a finished worker once when Orbit closes during its review, and keeps its cost marked unknown', async () => {
+it('counts a finished worker once when Pagoda closes during its review, and keeps its cost marked unknown', async () => {
   let asked = false;
   const chain = plan({ name: 'A', folder: 'src' }, { name: 'B', folder: 'test', after: [1] });
   // A's last reply arrives without a price, so what it cost is partly unknown.
@@ -2358,7 +2358,7 @@ it('lists rejected and stopped work before clearing a run, and removes only this
   await expect(env.engine.dismiss('another-run')).rejects.toThrow(/run changed/);
   expect(existsSync(closing.copies[0].root!)).toBe(true);
 
-  // A saved run that points somewhere else must not make Orbit delete it.
+  // A saved run that points somewhere else must not make Pagoda delete it.
   const branch = env.run().branch!;
   await quit(env);
   const path = join(data, 'fleet-lead.json');
@@ -2469,7 +2469,7 @@ it('runs the allowed checks on each result before it joins, and sends a failing 
   expect(env.run().checks).toMatchObject({ saved: true, auto: true });
   expect(env.run().autoChecks).toEqual(['run-build', 'run-tests']);
   expect(env.run().log.at(-1)).toMatchObject({ by: 'owner', kind: 'checks-started', detail: 'Before each result joins: run-build, run-tests' });
-  // The owner's yes is kept with the project, also after Orbit restarts.
+  // The owner's yes is kept with the project, also after Pagoda restarts.
   await quit(env);
   const later = await boot(async request => {
     goals.push(request.task.goal);
@@ -2591,7 +2591,7 @@ it('remembers a project’s checks, turns them off on request, and cleans up aft
   await finishedCheck(env);
   expect(env.run().check).toMatchObject({ state: 'stopped', steps: [{ state: 'stopped' }] });
 
-  // Orbit closes while a check runs: the saved copy is found and removed at the next start.
+  // Pagoda closes while a check runs: the saved copy is found and removed at the next start.
   await env.engine.check(['run-tests']);
   await until(() => env.run().check?.steps[0].state === 'running');
   const saved = await readFile(join(data, 'fleet-lead.json'), 'utf8');
@@ -3245,7 +3245,7 @@ it('never replaces an ignored file of the owner’s', async () => {
   expect([await readFile(join(root, 'src', 'new.md'), 'utf8'), existsSync(join(root, 'test', 'new.md')), env.run().phase]).toEqual(['ignored but mine\n', false, 'ready']);
 }, 60_000);
 
-it('needs a new review after a restart, and never applies twice when Orbit closed before saving that it had', async () => {
+it('needs a new review after a restart, and never applies twice when Pagoda closed before saving that it had', async () => {
   const env = await boot(async request => write(request, 'new.md', 'text\n'), messages => ({ text: isPlan(messages) ? apart : accept }));
   await begin(env);
   await phase(env, 'ready');
@@ -3271,12 +3271,12 @@ it('needs a new review after a restart, and never applies twice when Orbit close
   expect([third.run().phase, git('rev-parse', 'HEAD')]).toEqual(['applied', head]);
 }, 60_000);
 
-it('does not apply a candidate that someone changed outside Orbit', async () => {
+it('does not apply a candidate that someone changed outside Pagoda', async () => {
   const env = await boot(async request => write(request, 'new.md', 'text\n'), messages => ({ text: isPlan(messages) ? apart : accept }));
   await begin(env);
   await phase(env, 'ready');
   git('update-ref', 'refs/heads/' + env.run().branch, git('rev-parse', 'main'));
-  await expect(env.engine.review()).rejects.toThrow(/changed outside Orbit/);
+  await expect(env.engine.review()).rejects.toThrow(/changed outside Pagoda/);
 }, 60_000);
 
 it('stops one worker without touching the other, its files or its result', async () => {
@@ -3405,7 +3405,7 @@ it('never passes the cap for the review of the whole', async () => {
   expect(env.run().whole).toEqual({ state: 'none', reason: expect.stringContaining('spending cap') });
 });
 
-it('never sends the review of the whole twice when Orbit closes during it, and counts what it held', async () => {
+it('never sends the review of the whole twice when Pagoda closes during it, and counts what it held', async () => {
   const paid: Ask = messages => ({ text: isPlan(messages) ? apart : accept, costMicros: 10 });
   const env = await boot(twoFiles, paid, 'openai');
   whole = () => new Promise(() => {});
@@ -3651,7 +3651,7 @@ it.each([['phone', false], ['owner', true]] as const)('tries a stopped run again
   await until(() => ['ready', 'applied'].includes(env.run().phase));
 }, 120_000);
 
-it('leaves trying again to the PC when Orbit closed during a paid plan', async () => {
+it('leaves trying again to the PC when Pagoda closed during a paid plan', async () => {
   const env = await boot(async () => undefined, () => new Promise(() => {}), 'openai');
   await env.engine.start(input({ provider: 'openai', model: 'gpt-5-mini' }));
   await until(() => env.asked.length);
@@ -3776,7 +3776,7 @@ it('says which part is missing when redoing it fails, and redoes it on another t
   expect(await env.engine.review()).toMatchObject({ files: [{ path: 'src/notes.md' }, { path: 'test/notes.md' }], open: [] });
 }, 120_000);
 
-it('goes back to the finished run when Orbit closed while it took in the newer branch', async () => {
+it('goes back to the finished run when Pagoda closed while it took in the newer branch', async () => {
   const env = await clashing();
   const { candidate, id } = env.run();
   let text = '';

@@ -37,7 +37,7 @@ export function releaseNotes(template, { version, signing, checksums, log }) {
   const rows = checksums.trim().split(/\r?\n/);
   const names = rows.map(row => /^[a-f0-9]{64}  ([\w.-]+)$/.exec(row)?.[1]);
   if (names.some(name => !name)) throw new Error('The checksum list is not readable.');
-  for (const name of [`Orbit-Setup-${version}-x64.exe`, `Orbit-Portable-${version}-x64.zip`, `orbit-desktop_${version}_amd64.deb`])
+  for (const name of [`Pagoda-Setup-${version}-x64.exe`, `Pagoda-Portable-${version}-x64.zip`, `pagoda-desktop_${version}_amd64.deb`])
     if (!names.includes(name)) throw new Error('No checksum for ' + name);
   const [english, chinese] = changes(log, version);
   const values = {

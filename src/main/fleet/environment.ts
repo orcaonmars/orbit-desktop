@@ -6,7 +6,7 @@ import { PrepareError } from './fleet';
 import { checkOutput, strict } from './lead-check';
 
 const secret = /key|token|secret|password|passwd|credential|auth|session|cookie|private/i;
-/** What Orbit sets itself, what Windows needs to start a program, and names that load code into the program that starts the sandbox. */
+/** What Pagoda sets itself, what Windows needs to start a program, and names that load code into the program that starts the sandbox. */
 const reserved = /^(?:PORT|PATH|PATHEXT|TEMP|TMP|COMSPEC|OS|HOME|SYSTEM.*|WINDIR|USERPROFILE|(?:LOCAL)?APPDATA|PROGRAM.*|ORBIT_.*|PS.*|COR_.*|CORECLR_.*|COMPLUS_.*)$/i;
 const placeholder = /\{(?:port(?:\+([1-9]))?|data|task)\}/g;
 
@@ -14,7 +14,7 @@ function checkCommand(command: string, folder: string) {
   // Only the last program's exit code counts on one line, so an earlier failure would go unseen.
   if (command.replace(/'[^']*'|"[^"]*"/g, '').includes(';')) throw new Error('Write each command on its own line instead of using “;”.');
   const { blocked, risks } = reviewTaskCommand(command, folder);
-  if (blocked || risks?.length) throw new Error('Orbit can’t start “' + command.slice(0, 80) + '” by itself. ' + (blocked || risks?.join('. ')));
+  if (blocked || risks?.length) throw new Error('Pagoda can’t start “' + command.slice(0, 80) + '” by itself. ' + (blocked || risks?.join('. ')));
 }
 
 function commands(value: unknown, folder: string, max: number) {
@@ -29,14 +29,14 @@ function commands(value: unknown, folder: string, max: number) {
 export function readEnvironment(input: unknown, folder: string, platform: NodeJS.Platform = process.platform): FleetEnvironment {
   const { setup, variables, services } = (input ?? {}) as Partial<Record<keyof FleetEnvironment, unknown>>;
   const result: FleetEnvironment = { setup: commands(setup, folder, limits.setup), variables: {}, services: commands(services, folder, limits.services) };
-  if (platform !== 'win32' && (result.setup.length || result.services.length)) throw new Error('Setup commands and services run in Orbit’s Windows sandbox, so they work on Windows only.');
+  if (platform !== 'win32' && (result.setup.length || result.services.length)) throw new Error('Setup commands and services run in Pagoda’s Windows sandbox, so they work on Windows only.');
   if (!variables || typeof variables !== 'object' || Array.isArray(variables)) throw new Error('Write each variable as NAME=value.');
   const list = Object.entries(variables), names = new Set(list.map(([name]) => name.toUpperCase()));
   if (list.length > limits.variables) throw new Error('Use up to ' + limits.variables + ' variables.');
   if (names.size !== list.length) throw new Error('Name each variable once.');
   for (const [name, value] of list) {
     if (!/^[a-z_]\w{0,63}$/i.test(name) || typeof value !== 'string' || value.length > limits.value || /\p{Cc}/u.test(value)) throw new Error('Write each variable as NAME=value on one line.');
-    if (reserved.test(name)) throw new Error('Orbit or Windows sets ' + name + ' itself. Choose another name.');
+    if (reserved.test(name)) throw new Error('Pagoda or Windows sets ' + name + ' itself. Choose another name.');
     if (secret.test(name)) throw new Error('Don’t save keys or passwords here. Commands, and the model that reads their output, could see ' + name + '.');
     const left = value.replace(placeholder, '');
     if (/\{(?:port|data|task)\b/i.test(left)) throw new Error('Use {port}, {port+1} to {port+9}, {data} or {task} in ' + name + '.');
@@ -101,7 +101,7 @@ export class Environments {
     } catch (error) {
       signal.throwIfAborted();
       if (error instanceof PrepareError) throw error;
-      throw new PrepareError('Orbit couldn’t prepare this copy. ' + (error instanceof Error ? error.message : ''), { cause: error });
+      throw new PrepareError('Pagoda couldn’t prepare this copy. ' + (error instanceof Error ? error.message : ''), { cause: error });
     } finally { clearInterval(beat); }
   }
 
@@ -128,7 +128,7 @@ export class Environments {
 
   /** A list saved earlier runs without another question, so look again at what it would do. */
   #check(command: string, task: FleetTask) {
-    refuseDangers(commandDangers(command, task.workspace!), 'Orbit didn’t start “' + command.slice(0, 80) + '”.');
+    refuseDangers(commandDangers(command, task.workspace!), 'Pagoda didn’t start “' + command.slice(0, 80) + '”.');
     checkCommand(command, task.workspace!);
   }
 

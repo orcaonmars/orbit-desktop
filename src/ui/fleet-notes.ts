@@ -1,3 +1,4 @@
+import { currentName } from '../old-name';
 import * as en from './locales/en';
 import { message as uiText, translatedIssue } from './locale';
 
@@ -19,15 +20,15 @@ export const localAgentNote = (text: string, name: string) => {
   const found = AGENT_NOTES.find(value => value.replaceAll('{0}', () => name) === text);
   return found ? uiText(found, name) : text;
 };
-/** Fleet writes these notes in English. Only whole sentences Orbit wrote are translated; anything else stays verbatim. */
+/** Fleet writes these notes in English. Only whole sentences Pagoda wrote are translated; anything else stays verbatim. */
 export function localFleetNote(text: string): string {
-  const fixed = FLEET_NOTES.find(value => value === text);
+  const now = currentName(text), fixed = FLEET_NOTES.find(value => value === now);
   if (fixed) return uiText(fixed);
   const stalled = /^No reply for (\d+) seconds\. Retrying with the checkpoint\.$/.exec(text);
   if (stalled) return uiText(en.l10n_no_response_for_0_seconds_retrying_with_the_chec, stalled[1]);
   const resting = /^All keys are resting\. The next one is free in (\d+) seconds\.$/.exec(text);
   if (resting) return uiText(en.l10n_all_keys_are_resting_the_next_one_is_free_in_0_s, resting[1]);
-  const link = /^Orbit stopped at a link that leads out of this task’s copy: (.+)$/su.exec(text);
+  const link = /^(?:Orbit|Pagoda) stopped at a link that leads out of this task’s copy: (.+)$/su.exec(text);
   if (link) return uiText(en.fleet_link_outside, link[1]);
   return translatedIssue(text);
 }

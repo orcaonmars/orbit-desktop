@@ -454,7 +454,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       <ArchivedChats chats={data.threads.filter(chat => chat.archived)} unarchive={unarchive} remove={deleteChat}/>
       <section className="setting-card about-orbit" role="group" aria-labelledby="settings-about">
         <div className="section-label"><div><h2 id="settings-about">{uiText(en.about_orbit)}</h2><p>{uiText(en.answers_can_be_wrong_double_check_anything_important)}</p></div></div>
-        {data.version && <p>Orbit Desktop {data.version}</p>}
+        {data.version && <p>Pagoda Desktop {data.version}</p>}
         {data.updatable && <div className="settings-toggle">
           <label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(data.checkUpdates)} onChange={event => {
             const value = event.target.checked;

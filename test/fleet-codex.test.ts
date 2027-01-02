@@ -46,7 +46,7 @@ describe('a task for the owner’s own codex program', () => {
     expect(env).toContain('CODEX_HOME');
     expect(await sent('thread/start')).toEqual([{ cwd, approvalPolicy: 'untrusted', approvalsReviewer: 'user', sandbox: 'read-only', ephemeral: true }]);
     expect(await sent('turn/start')).toMatchObject([{ approvalPolicy: 'untrusted', approvalsReviewer: 'user', sandboxPolicy: { type: 'workspaceWrite', networkAccess: false } }]);
-    // Orbit asks for no account.
+    // Pagoda asks for no account.
     expect(await logged('method')).toEqual(['initialize', 'initialized', 'thread/start', 'turn/start']);
   });
 
@@ -78,7 +78,7 @@ describe('a task for the owner’s own codex program', () => {
     expect(task().agent).toMatchObject({ changed: { paths: ['new.md', 'notes.md'] }, notes: [{ title: 'Change notes.md, new.md', answer: 'rule' }] });
   });
 
-  it('refuses what Orbit can’t judge or doesn’t allow, and says why', async () => {
+  it('refuses what Pagoda can’t judge or doesn’t allow, and says why', async () => {
     await start('refused', { autonomy: 'auto', confirmedWorkspace: root });
     await ended('done');
     const all = await answers();
@@ -117,7 +117,7 @@ describe('a task for the owner’s own codex program', () => {
   });
 
   it.each([
-    ['signed-out', 'needs you to sign in', 0], ['old', 'Update Codex', 0], ['pinned', 'can’t ask Orbit before each step', 0],
+    ['signed-out', 'needs you to sign in', 0], ['old', 'Update Codex', 0], ['pinned', 'can’t ask Pagoda before each step', 0],
     ['free', 'did not start in the mode that asks you first', 1], ['auto', 'did not start in the mode that asks you first', 1],
     ['limit', 'reached the limit of your plan', 1], ['error', 'reported an error', 1],
   ])('ends plainly when it can’t be used (%s)', async (mode, message, starts) => {

@@ -40,7 +40,7 @@ export function pageOf(text: string, start = 1, end?: number) {
     const line = (page && '\n') + (to + 1) + ': ' + lines[to];
     if (page.length + line.length > lookLimits.text) {
       if (page) break;
-      return line.slice(0, lookLimits.text) + `\n[Line ${to + 1} is longer than Orbit can show. The rest of it is left out.]`;
+      return line.slice(0, lookLimits.text) + `\n[Line ${to + 1} is longer than Pagoda can show. The rest of it is left out.]`;
     }
     page += line;
     to++;

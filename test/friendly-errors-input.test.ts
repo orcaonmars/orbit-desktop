@@ -21,7 +21,7 @@ describe('Settings test connection', () => {
     ['not a model list', 'My server', 'The server did not return an OpenAI-compatible model list.', /Check the Base URL field/],
     ['model missing', 'Ollama', 'model "qwen9" not found, try pulling it first', /Ollama doesn’t have the model qwen9\. Check the Model field/],
     ['local server down', 'LM Studio', "Can't reach LM Studio. Make sure it’s running, then try again.", /LM Studio isn’t running, or nothing answered at the Base URL\. Start LM Studio/],
-    ['cloud server down', 'Google Gemini', { code: 'ECONNREFUSED' }, /Orbit couldn’t reach Google Gemini\. Check your connection and the Base URL field/],
+    ['cloud server down', 'Google Gemini', { code: 'ECONNREFUSED' }, /Pagoda couldn’t reach Google Gemini\. Check your connection and the Base URL field/],
     ['timeout', 'OpenAI', 'OpenAI took too long to respond. Try again in a moment.', /OpenAI took too long to answer\. Check your connection and the Base URL field/],
     ['local timeout', 'Ollama', { code: 'ETIMEDOUT' }, /Ollama took too long to answer\. Check that Ollama is running/],
     ['certificate', 'My server', { cause: { code: 'SELF_SIGNED_CERT_IN_CHAIN' } }, /secure connection to My server\. Check the Base URL, and your network’s certificate/],
@@ -69,7 +69,7 @@ describe('Quick ask shortcut', () => {
   it('says what to try when the shortcut is taken or invalid', () => {
     expect(quickConflict).toBe(shortcutMessage('taken'));
     expect(shortcutMessage('taken', 'Ctrl+Alt+O')).toBe('Another app may already be using Ctrl+Alt+O, so Quick ask is off. Pick a different shortcut, or close the other app and turn Quick ask on again.');
-    expect(shortcutMessage('invalid', 'Ctrl+Esc')).toBe("Orbit can’t use Ctrl+Esc as a shortcut. Pick one from the Quick ask shortcut list.");
+    expect(shortcutMessage('invalid', 'Ctrl+Esc')).toBe("Pagoda can’t use Ctrl+Esc as a shortcut. Pick one from the Quick ask shortcut list.");
     expect(source('src/ui/settings.tsx')).toContain("shortcutMessage('taken', quick.key)");
   });
 });
@@ -85,10 +85,10 @@ describe('imported codes', () => {
   });
 
   it('asks for an update when a code comes from a newer version', () => {
-    expect(() => decodePrompts(pack('orbit-prompts:v2:', prompts))).toThrow('This prompt pack code comes from a newer version of Orbit. Update Orbit, then try again.');
+    expect(() => decodePrompts(pack('orbit-prompts:v2:', prompts))).toThrow('This prompt pack code comes from a newer version of Pagoda. Update Pagoda, then try again.');
     expect(() => decodePersona(pack('orbit-persona:v9:', persona))).toThrow(/assistant code comes from a newer version/);
     expect(() => decodeChatBackup(JSON.stringify({ format: 'hydrogen-chat-backup', version: 3, conversations: [] })))
-      .toThrow('This chat backup comes from a newer version of Orbit. Update Orbit, then try again.');
+      .toThrow('This chat backup comes from a newer version of Pagoda. Update Pagoda, then try again.');
   });
 
   it('separates damaged, empty and too large codes', () => {

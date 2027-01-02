@@ -42,7 +42,7 @@ it('only trusts number buttons in Calculator', () => {
   expect(level('button', 'Seven')).toBe('key');
 });
 
-it('judges the full name when Orbit shows a shorter one, and keeps that from the model', async () => {
+it('judges the full name when Pagoda shows a shorter one, and keeps that from the model', async () => {
   const long = 'Read the summary of this very ordinary weekly report and then pay now';
   const screen = decodeWindow({ app: 'Any app', exe: 'app.exe', png: '', items: [
     { kind: 'list item', label: long, x: 0, y: 0, width: 20, height: 20, focused: false },
@@ -66,7 +66,7 @@ it('can only be made stricter, by asking for F8 on every step', () => {
   expect(onFloor('button', 'Back')).toBe(false);
 });
 
-it('keeps the helper on the same word list and the same first check as Orbit', () => {
+it('keeps the helper on the same word list and the same first check as Pagoda', () => {
   const gate = readFileSync('src/main/drive/gate.ts', 'utf8'), helper = readFileSync('src/main/drive/Gate.cs', 'utf8');
   const risky = /riskyLabel = \/(.+)\/i;/.exec(gate)?.[1];
   expect(risky).toBeTruthy();

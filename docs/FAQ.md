@@ -1,15 +1,15 @@
-# Orbit Desktop FAQ
+# Pagoda Desktop FAQ
 
 **Where do I get the Windows app?**
 
 Open the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest).
-Use Orbit-Setup for an installed copy or extract the portable ZIP.
+Use Pagoda-Setup for an installed copy or extract the portable ZIP.
 Check the file against `SHA256SUMS.txt` from the same release before running it. If the release
 notes say it isn't signed, Windows may warn, and a managed PC may block it.
 
-**Antivirus or SmartScreen flagged Orbit. Is it safe?**
+**Antivirus or SmartScreen flagged Pagoda. Is it safe?**
 
-A warning alone doesn't tell you. Orbit isn't signed yet, and Windows warns about unsigned files that few people have
+A warning alone doesn't tell you. Pagoda isn't signed yet, and Windows warns about unsigned files that few people have
 downloaded. The same warning also appears for changed copies, so check the file first:
 
 1. Get it only from the [release page](https://github.com/orcaonmars/orbit-desktop/releases/latest), never from a mirror or a message.
@@ -33,16 +33,16 @@ and can incur charges, including for a connection test.
 
 **What leaves my PC?**
 
-Orbit keeps chat history on the PC. A hosted model receives your request and the
+Pagoda keeps chat history on the PC. A hosted model receives your request and the
 context included with it. A model with a name ending in `cloud` in Ollama is hosted too:
 it runs on Ollama's servers, not on your PC. Review the destination before sharing files. If you enable
-**Provider relay**, Orbit shows the next service and the exact text before you share.
+**Provider relay**, Pagoda shows the next service and the exact text before you share.
 Choose **Cancel** to keep that text from going to the next service.
-If you choose **Switch automatically** instead, Orbit sends the chat to your next model without
+If you choose **Switch automatically** instead, Pagoda sends the chat to your next model without
 asking, together with your personal settings and memory if they are on. It never sends files,
 projects, web searches or text that looks like a password this way. It uses a model that can cost
 money only if you allow that and set a daily amount. The last reply of a day can go over it.
-[How Orbit protects your work](SECURITY.md)
+[How Pagoda protects your work](SECURITY.md)
 
 **Can I send 200 photos to any model?**
 
@@ -57,26 +57,26 @@ tasks, and approve or change the plan of a Fleet lead run. Start a lead run on t
 Approve a worker's sensitive edits there too. Applying finished work also happens on
 the PC, unless you allow it from the phone. Disconnecting does not stop a task.
 
-**Why does Orbit stop working in the background on my phone?**
+**Why does Pagoda stop working in the background on my phone?**
 
-If alerts arrive only when you open Orbit, check **Settings > Apps > Orbit > Notifications**.
-For PC alerts, keep the paired computer awake and connected. If the phone puts Orbit to sleep,
-try the settings below for Orbit alone. They can increase battery use. Names vary by software version.
+If alerts arrive only when you open Pagoda, check **Settings > Apps > Pagoda > Notifications**.
+For PC alerts, keep the paired computer awake and connected. If the phone puts Pagoda to sleep,
+try the settings below for Pagoda alone. They can increase battery use. Names vary by software version.
 
 **Samsung (One UI)**
 
 - Open [Settings > Battery > Background usage limits](https://www.samsung.com/us/support/answer/ANS10002534/).
-  Remove Orbit from **Sleeping apps** or **Deep sleeping apps** if listed.
-  In **Never auto sleeping apps**, tap **+ > Orbit > Add**. Earlier versions call this **Never sleeping apps**.
-- If the phone still pauses Orbit, choose [Settings > Apps > Orbit > Battery > Unrestricted](https://www.samsung.com/us/support/troubleshoot/TSG10001337/).
+  Remove Pagoda from **Sleeping apps** or **Deep sleeping apps** if listed.
+  In **Never auto sleeping apps**, tap **+ > Pagoda > Add**. Earlier versions call this **Never sleeping apps**.
+- If the phone still pauses Pagoda, choose [Settings > Apps > Pagoda > Battery > Unrestricted](https://www.samsung.com/us/support/troubleshoot/TSG10001337/).
 
 **Xiaomi (HyperOS)**
 
-- Turn on Orbit under [Settings > Apps > Permissions > Background autostart](https://www.mi.com/uk/support/faq/details/KA-507608/).
-- Choose [Settings > Battery > Orbit > No restrictions](https://www.mi.com/global/support/faq/details/KA-538010/).
-  On phones with **Battery saver** in app info, use **Settings > Apps > Manage apps > Orbit > Battery saver > No restrictions**.
+- Turn on Pagoda under [Settings > Apps > Permissions > Background autostart](https://www.mi.com/uk/support/faq/details/KA-507608/).
+- Choose [Settings > Battery > Pagoda > No restrictions](https://www.mi.com/global/support/faq/details/KA-538010/).
+  On phones with **Battery saver** in app info, use **Settings > Apps > Manage apps > Pagoda > Battery saver > No restrictions**.
 
-Open Orbit again after changing the settings. Android can still delay background work.
+Open Pagoda again after changing the settings. Android can still delay background work.
 
 **Can Fleet change my project without asking?**
 
@@ -87,6 +87,6 @@ automatic changes for that folder. [Fleet guide](USER-GUIDE.md#running-tasks)
 
 **Is a spending cap exact?**
 
-Not to the cent. For a model whose price Orbit knows, it sends a reply only when the most
+Not to the cent. For a model whose price Pagoda knows, it sends a reply only when the most
 that reply can cost still fits. Without a known price, or with an xAI model, the last reply can end past the cap.
 Costs are estimates, except where OpenRouter reports its own. Set a limit in your provider's account too. [Spending limits](USER-GUIDE.md#spending-limits-for-a-lead-run)

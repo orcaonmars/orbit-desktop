@@ -11,7 +11,7 @@ function read(key: string, limit: number): Choice[] {
     return Array.isArray(saved) ? saved.filter((item): item is Choice => Array.isArray(item) && item.length === 2 && item.every(part => typeof part === 'string' && part && part.length <= 256)).slice(0, limit) : [];
   } catch { return []; }
 }
-const save = (key: string, choices: Choice[]) => { try { localStorage.setItem(key, JSON.stringify(choices)); } catch { /* The list still works until Orbit closes. */ } };
+const save = (key: string, choices: Choice[]) => { try { localStorage.setItem(key, JSON.stringify(choices)); } catch { /* The list still works until Pagoda closes. */ } };
 const same = ([id, model]: Choice) => { const key = modelKey(id, model); return (other: Choice) => modelKey(...other) === key; };
 
 export const recentModels = () => read(recentKey, recentLimit);

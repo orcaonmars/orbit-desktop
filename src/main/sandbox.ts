@@ -8,8 +8,8 @@ import { checkCopy, linkedCopy } from './git-worktree';
 
 /**
  * Task commands run at Windows' low integrity level. Reads and the network work as usual, but Windows lets a low
- * program write, rename or delete only what is labeled low: the task folder and Orbit's sandbox temp folder, which
- * Orbit labels, and the few places Windows keeps for low programs. The user's other files, the registry and other
+ * program write, rename or delete only what is labeled low: the task folder and Pagoda's sandbox temp folder, which
+ * Pagoda labels, and the few places Windows keeps for low programs. The user's other files, the registry and other
  * programs can't be changed, moved or deleted by the command or anything it starts, and the project's `.git` and
  * `.orbit` keep the normal label, so they are locked too. Programs in the sandbox start and talk to each other as
  * usual, so test runners such as Vitest and Jest work. With the network off, the command and all its programs share
@@ -27,7 +27,7 @@ export interface CommandSandbox {
   temp: string; sid: string;
   /** A port of the worker's own, given to its commands as PORT. */
   port?: number;
-  /** The owner's variables for this project. They never replace one of Orbit's. */
+  /** The owner's variables for this project. They never replace one of Pagoda's. */
   variables?: Record<string, string>;
   /** The folder is a worker's own copy, so package tools keep their downloads with it too. */
   copy?: boolean;
@@ -162,7 +162,7 @@ public static class OrbitSandbox {
     IntPtr token, low, administrators, level;
     // TOKEN_ASSIGN_PRIMARY | TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_ADJUST_DEFAULT
     if (!OpenProcessToken(GetCurrentProcess(), 0x0001 | 0x0002 | 0x0008 | 0x0080, out token)) throw Failed("Open token");
-    // Administrators only ever denies, even when Orbit itself runs elevated.
+    // Administrators only ever denies, even when Pagoda itself runs elevated.
     if (!ConvertStringSidToSid("S-1-5-32-544", out administrators)) throw Failed("SID");
     var disable = new SidAndAttributes[] { new SidAndAttributes { Sid = administrators } };
     // DISABLE_MAX_PRIVILEGE
@@ -171,7 +171,7 @@ public static class OrbitSandbox {
     // TokenIntegrityLevel with SE_GROUP_INTEGRITY. What the process makes is labeled low too, so its own programs can use it.
     var label = new SidAndAttributes { Sid = level, Attributes = 0x20 };
     if (!SetTokenInformation(low, 25, ref label, Marshal.SizeOf(label) + GetLengthSid(level))) throw Failed("Low integrity");
-    // When Orbit runs elevated, what a process makes belongs to Administrators, which only denies here. Then Windows
+    // When Pagoda runs elevated, what a process makes belongs to Administrators, which only denies here. Then Windows
     // can't give the command a console. So the user owns it, and the user, the session and the system may use it.
     var user = System.Security.Principal.WindowsIdentity.GetCurrent().User;
     byte[] userSid = new byte[user.BinaryLength]; user.GetBinaryForm(userSid, 0);
@@ -216,7 +216,7 @@ function launcher(scope: string, read: string[], application: string, commandLin
     ...read.map(line => '  ' + line),
     '  $code = [OrbitSandbox]::Run(' + application + ', ' + commandLine + ', (Get-Location).ProviderPath, $' + offline + ')',
     '} catch {',
-    "  [Console]::Error.WriteLine('Orbit could not start the command sandbox: ' + $_.Exception.Message)",
+    "  [Console]::Error.WriteLine('Pagoda could not start the command sandbox: ' + $_.Exception.Message)",
     '  exit 1',
     '}',
     'exit $code',
@@ -263,7 +263,7 @@ function scratchEnvironment(base: Record<string, string>, sandbox: CommandSandbo
     ...(sandbox.port ? { PORT: String(sandbox.port) } : {}), ORBIT_SANDBOX_SOURCE: launcherSource };
 }
 
-/** Environment for a sandboxed command: temp files and the npm and pip caches go to Orbit's sandbox folder. */
+/** Environment for a sandboxed command: temp files and the npm and pip caches go to Pagoda's sandbox folder. */
 export function sandboxEnvironment(base: Record<string, string>, sandbox: CommandSandbox, encodedCommand: string) {
   return { ...scratchEnvironment(base, sandbox), ORBIT_SANDBOX_COMMAND: encodedCommand };
 }
@@ -319,9 +319,9 @@ const grantScript = [
 
 const granted = new Set<string>();
 
-/** Git's folder, or the file a separate copy has in its place, and the folder that steers Orbit. */
+/** Git's folder, or the file a separate copy has in its place, and the folder that steers Pagoda. */
 const lockedNames = ['.git', '.orbit'];
-/** Folders of other tools that Orbit reads skills from. It reads nothing through a link, so a link needs no lock. */
+/** Folders of other tools that Pagoda reads skills from. It reads nothing through a link, so a link needs no lock. */
 const lockedSkillFolders = ['.claude', '.agents'];
 
 /** What of these the folder has now, each with a key that changes when it is made anew. */
@@ -338,7 +338,7 @@ async function lockedPlaces(folder: string) {
   for (const place of [...places, ...skills]) {
     const info = await lstat(place, { bigint: true }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw error; });
     if (info?.isSymbolicLink() && skills.has(place)) continue;
-    if (info?.isSymbolicLink()) throw new Error('Choose a project with local Git and Orbit settings.');
+    if (info?.isSymbolicLink()) throw new Error('Choose a project with local Git and Pagoda settings.');
     if (info) found.push({ place, key: place.toLowerCase() + ':' + info.dev + ':' + info.ino + ':' + info.birthtimeNs });
   }
   return found;
@@ -364,7 +364,7 @@ async function grantSandbox(folders: readonly string[], sid: string, temp: strin
     let reason = '';
     child.stderr.setEncoding('utf8').on('error', () => fail(new Error('Could not read the sandbox status.'))).on('data', (text: string) => { reason = (reason + text).slice(-500); });
     child.once('error', () => fail(new Error('Windows PowerShell could not start.')));
-    child.once('close', code => code === 0 ? done() : fail(new Error('Orbit could not let the sandbox write in the task folder.' + (reason.trim() ? ' Windows said: ' + reason.trim() : ''))));
+    child.once('close', code => code === 0 ? done() : fail(new Error('Pagoda could not let the sandbox write in the task folder.' + (reason.trim() ? ' Windows said: ' + reason.trim() : ''))));
   });
   for (const folder of missing) granted.add(key(folder));
   for (const lock of open) granted.add(key(lock.key));
@@ -392,7 +392,7 @@ let checked: { names: string; open: string | undefined } | undefined;
 
 /**
  * A connected adapter that Windows can't hold back for one job, or nothing. Some VPN adapters are like that: their
- * traffic goes around the limit, so Orbit can't say the network is off. Checked again when the adapters change.
+ * traffic goes around the limit, so Pagoda can't say the network is off. Checked again when the adapters change.
  */
 export async function openAdapter(names = connected(), limited = limitedAdapters): Promise<string | undefined> {
   if (!names.length) return undefined;
@@ -421,7 +421,7 @@ export async function systemPlaces(env = process.env): Promise<SystemPlaces> {
 }
 
 /**
- * Why commands can't be let loose in this folder, or nothing. Orbit labels the folder and everything in it for the sandbox,
+ * Why commands can't be let loose in this folder, or nothing. Pagoda labels the folder and everything in it for the sandbox,
  * so a whole drive, the user's folder, a folder above one of those, Windows, the programs' folders or the Start menu
  * would open them to every program at that level.
  */
@@ -434,7 +434,7 @@ export function sandboxFolderProblem(directory: string, places: SystemPlaces): s
   const root = plain(path.win32.parse(path.win32.normalize(directory)).root);
   if (folder.split('\\').includes('.git')) return 'Choose the project folder outside Git’s own files.';
   if (folder === root || holds.some(place => inside(folder, place)) || closed.some(place => inside(place, folder))) {
-    return 'Orbit runs commands only in a project’s own folder, not in a whole drive, your user folder or a Windows folder. Open the project’s folder instead.';
+    return 'Pagoda runs commands only in a project’s own folder, not in a whole drive, your user folder or a Windows folder. Open the project’s folder instead.';
   }
 }
 
@@ -442,7 +442,7 @@ export function sandboxFolderProblem(directory: string, places: SystemPlaces): s
 export const commandsRunOn = (platform: NodeJS.Platform = process.platform) => platform === 'win32';
 export const noCommandsHere = 'Commands run only on Windows for now. Use your own terminal instead.';
 
-/** Makes Orbit's sandbox temp folder and lets sandboxed commands write there and in the task folder, except in `.git` and `.orbit`. */
+/** Makes Pagoda's sandbox temp folder and lets sandboxed commands write there and in the task folder, except in `.git` and `.orbit`. */
 export async function prepareSandbox(dataFolder: string, directory: string, expectedId?: string): Promise<CommandSandbox> {
   if (!commandsRunOn()) throw new Error(noCommandsHere);
   const workspace = await Workspace.open(directory, expectedId);

@@ -121,7 +121,7 @@ it('stores and removes Word files through the message and project attachment flo
     await expect(store.add('locked.docx', ole, false)).rejects.toThrow(
       'locked.docx is password-protected. Save a copy without a password and try again.');
     await expect(store.add('blank.docx', fixtureDocx(paragraph('   ')), false)).rejects.toThrow(
-      'blank.docx has no text Orbit can read.');
+      'blank.docx has no text Pagoda can read.');
     await expect(store.add('broken.docx', fixtureDocx('<w:t>'), false)).rejects.toThrow("can’t read broken.docx");
     await store.removeChat([file, project]);
     expect(await readdir(join(root, 'attachments'))).toEqual([]);

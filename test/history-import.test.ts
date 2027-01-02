@@ -86,7 +86,7 @@ it('masks apparent private fields in titles and turns and never treats markup as
 it('rejects a damaged, non-UTF-8 or ambiguous file without leaking its text or returning a partial batch', () => {
   for (const input of ['', 'missing', '{}', '[{},]', '[{} {}]', '[] []', '[{"x":1,"\\u0078":2}]', '[{"a":true},null]',
     JSON.stringify([sample]) + ' private-fragment', '[{"private-fragment":', '[{"mapping":{"a":{"message":{}}}]']) {
-    expect(() => readHistoryExport(Buffer.from(input), [])).toThrow(/^Orbit can’t read chats .*conversations\.json\.$/);
+    expect(() => readHistoryExport(Buffer.from(input), [])).toThrow(/^Pagoda can’t read chats .*conversations\.json\.$/);
   }
   const invalid = Buffer.concat([Buffer.from('[{"a":"'), Buffer.of(255), Buffer.from('"}]')]);
   expect(() => readHistoryExport(invalid, [])).toThrow('can’t read chats');
@@ -133,7 +133,7 @@ it('imports shown text from a Claude export and leaves thinking, tools and files
       { type: 'text', text: 'Plant them in **autumn** \ud83c.' }] })])];
   const result = readClaude(value);
   const [chat] = result.chats;
-  // The phone gives the same chat the same key, see ClaudeExportTest in Orbit for Android.
+  // The phone gives the same chat the same key, see ClaudeExportTest in Pagoda for Android.
   expect(chat).toMatchObject({ id: 'import-' + createHash('sha256').update('orbit-history:Claude:garden').digest('hex'),
     title: 'Tulip bulbs', updated: Date.UTC(2025, 2, 2, 10, 0, 0, 500) });
   expect(chat.id.slice(7, 15)).toBe('7ec9f266');

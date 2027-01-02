@@ -450,7 +450,7 @@ function Undo({ run, act, busy }: { run: LeadRunView; act: Act; busy: boolean })
   </section>;
 }
 
-/** Opens in the browser after Orbit's own question. */
+/** Opens in the browser after Pagoda's own question. */
 function PullLink({ url }: { url: string }) {
   return <button type="button" className="secondary" onClick={() => void window.orbit.openLink(url)}>{uiText(en.fleet_lead_pull_open, url.split('/').at(-1)!)}</button>;
 }
@@ -672,7 +672,7 @@ function StartForm({ keys, act, busy, full, picks }: { keys: FleetKey[]; act: Ac
     if (same(lead)) setRate(value);
     setModels(models.map(item => same(item) ? { ...item, rate: value } : item));
   }
-  /** Only what the run needs. A price typed for a model Orbit can price itself is left out. */
+  /** Only what the run needs. A price typed for a model Pagoda can price itself is left out. */
   const sent = ({ provider, model, effort, rate }: LeadModel): LeadModel => ({ provider, model, ...(effort ? { effort } : {}), ...(rate && unpriced({ provider, model }) ? { rate } : {}) });
   // A model on this PC costs nothing, so its cap only has to be valid.
   const capUsd = local ? 1 : Number(cap);
@@ -822,7 +822,7 @@ function Projects({ set, run, act, busy }: { set: LeadSetView; run: LeadRunView;
   </section>;
 }
 
-/** Orbit has no price for this model and its provider doesn't report one, so the cap needs the owner's. */
+/** Pagoda has no price for this model and its provider doesn't report one, so the cap needs the owner's. */
 const unpriced = ({ provider, model }: LeadModel) => !isLocalProvider(provider) && provider !== 'openrouter' && Boolean(model.trim()) && !standardPrice(provider, model.trim());
 
 function RateFields({ use, change }: { use: LeadModel; change(rate: LeadPrice): void }) {

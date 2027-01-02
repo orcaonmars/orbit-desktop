@@ -238,7 +238,7 @@ it('keeps local paths out of problems, decisions and refusals', async () => {
   expect(view.log[2]).toEqual({ seq: 3, at: 3, by: 'lead', kind: 'model-raised', task: 1, detail: 'local → hosted. This task no longer stays on the PC.' });
   lead!.resume = async () => { throw new Error(`Cannot read ${folder}`); };
   await expect(act({ action: 'continue' })).rejects.toMatchObject({ code: 'denied', message: 'See the PC for details.' });
-  const twice = 'Orbit closed before a paid request was finished, and sending it again may be billed a second time. Continue this run in Orbit on the PC.';
+  const twice = 'Pagoda closed before a paid request was finished, and sending it again may be billed a second time. Continue this run in Pagoda on the PC.';
   lead!.resume = async () => { throw new Error(twice); };
   await expect(act({ action: 'continue' })).rejects.toMatchObject({ code: 'denied', message: twice });
   lead!.resume = async () => { throw new Error('Your branch moved.'); };
@@ -371,7 +371,7 @@ const begin = async (patch: object = {}) => {
 
 it('offers the shared projects with the models chosen on the PC, newest first and without paths', async () => {
   expect(await hello()).not.toHaveProperty('fleetLeadStart');
-  await expect(offer()).rejects.toThrow('Update Orbit on the PC');
+  await expect(offer()).rejects.toThrow('Update Pagoda on the PC');
   startable();
   run = undefined;
   expect(await hello()).toMatchObject({ fleetLeadStart: true });
@@ -478,7 +478,7 @@ it('guides a run and tries it again from the phone, only on a PC that can', asyn
   for (const input of [{ action: 'steer' }, { action: 'steer', note: '' }, { action: 'steer', note: 'x'.repeat(501) }, { action: 'steer', note: 'x', task: 0 }, { action: 'steer', note: 'x', task: 13 },
     { action: 'steer', note: 'x', full: true }, { action: 'retry', task: 1 }, { action: 'retry', note: 'x', revision: 'p' }]) expect(() => parse({ run: 'r', ...input }), JSON.stringify(input)).toThrow(ProtocolError);
   expect(await hello()).not.toHaveProperty('fleetLeadSteer');
-  await expect(act({ action: 'steer', note: 'Use cents' })).rejects.toThrow(/Update Orbit/);
+  await expect(act({ action: 'steer', note: 'Use cents' })).rejects.toThrow(/Update Pagoda/);
   lead = { ...lead!, steer: async (...args) => { calls.push(['steer', ...args]); }, retry: async (...args) => { calls.push(['retry', ...args]); } };
   expect(await hello()).toMatchObject({ fleetLeadSteer: true });
   run = { ...run!, phase: 'running', revision: undefined };

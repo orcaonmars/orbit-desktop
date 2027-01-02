@@ -9,14 +9,14 @@ import type { VisualLibrary } from './visual';
 export type Theme = 'system' | 'dark' | 'light' | 'midnight';
 export type Accent = 'signal' | 'sun' | 'tide' | 'nebula' | 'ember' | 'glacier';
 export type ReadingFont = 'sans' | 'serif';
-/** The longest diagram or chart Orbit draws, in characters. */
+/** The longest diagram or chart Pagoda draws, in characters. */
 export const diagramLimit = 50_000;
 /** The longest reason a drawing page may give, in characters. */
 export const problemLimit = 400;
 export type DrawingKind = 'diagram' | 'chart';
 /** Where a drawing's text went wrong. It comes from the sandbox, so it is only ever shown as text. */
 export interface DrawingProblem { message: string; line?: number; column?: number }
-/** What a drawing page tells Orbit. */
+/** What a drawing page tells Pagoda. */
 export interface DrawingReport { orbitDiagram: 'ready' | 'invalid' | 'large'; height?: number; problem?: DrawingProblem }
 export const themeNames: Record<Theme, string> = { system: 'System', dark: 'Night', light: 'Paper', midnight: 'Midnight' };
 export const accentNames: Record<Accent, string> = { signal: 'Signal', sun: 'Sun', tide: 'Tide', nebula: 'Nebula', ember: 'Ember', glacier: 'Glacier' };
@@ -65,7 +65,7 @@ export interface GitChange {
   state: 'added' | 'modified' | 'deleted' | 'renamed' | 'untracked' | 'conflicted';
   /** The previous path of a renamed file. */
   from?: string;
-  /** The name looks like a key or credential file. Orbit shows no diff and leaves it unchosen. */
+  /** The name looks like a key or credential file. Pagoda shows no diff and leaves it unchosen. */
   secret?: boolean;
 }
 export interface ChangeReview {
@@ -97,7 +97,7 @@ export interface ToolStep {
   shell?: boolean;
   /** The command can reach other machines. The card says so, and without it the network is off. */
   network?: boolean;
-  /** The network is on only because Orbit can't turn it off while this adapter is connected. */
+  /** The network is on only because Pagoda can't turn it off while this adapter is connected. */
   openAdapter?: string;
   /** Plain-English reasons the command is risky. Risky commands need a second confirmation. */
   risks?: string[];
@@ -112,7 +112,7 @@ export interface ToolStep {
   instructed?: true;
   /** A person answered this one. Steps that ran by a setting have none. */
   decision?: 'once' | 'project' | 'no';
-  /** The owner may allow this exact command for the project. Orbit checks again when they do. */
+  /** The owner may allow this exact command for the project. Pagoda checks again when they do. */
   standing?: boolean;
 }
 
@@ -138,7 +138,7 @@ export function requiresWebSearch(kind: ProviderKind, model: string) {
 }
 
 /**
- * Why web search cannot run with this provider and model, or undefined when it can. Orbit never
+ * Why web search cannot run with this provider and model, or undefined when it can. Pagoda never
  * searches itself: the provider runs the search through its own chat endpoint.
  */
 export function webSearchProblem(kind: ProviderKind, model: string): string | undefined {
@@ -201,11 +201,11 @@ export function fileExtension(name: string) {
 }
 
 export function unreadableFile(name: string) {
-  return "Orbit can’t read " + name + '. Try a PDF, Word, text or image file.';
+  return "Pagoda can’t read " + name + '. Try a PDF, Word, text or image file.';
 }
 
 export function damagedFile(name: string) {
-  return "Orbit can’t read " + name + '. The file may be damaged. Open it in the app that made it, save a new copy and add that.';
+  return "Pagoda can’t read " + name + '. The file may be damaged. Open it in the app that made it, save a new copy and add that.';
 }
 
 export function uploadTooLarge(name: string, kind: Attachment['kind']) {
@@ -306,9 +306,9 @@ export interface Message {
   /** The work of the whole turn this reply ends, without the waits for approval. */
   workedMs?: number;
   continuation?: number;
-  /** Silent replies Orbit restarted for this reply. */
+  /** Silent replies Pagoda restarted for this reply. */
   restarts?: number;
-  /** Seconds until Orbit retries the reply it restarted. */
+  /** Seconds until Pagoda retries the reply it restarted. */
   retryInSeconds?: number;
   /** The step limit paused this reply, so the owner must send a message to continue. */
   pausedAtLimit?: boolean;
@@ -368,7 +368,7 @@ export interface Thread extends Partial<ChatTree> {
   id: string;
   title: string;
   mode: Mode;
-  /** When the chat started. Absent on chats saved before Orbit kept it. */
+  /** When the chat started. Absent on chats saved before Pagoda kept it. */
   created?: number;
   updated: number;
   pinned?: boolean;
@@ -455,7 +455,7 @@ export interface AppData {
   driveLauncher?: import('./drive-types').DriveLauncherOptions;
   driveAppNotes?: import('./drive-types').DriveAppNote[];
   driveDrafts?: import('./drive-types').DriveDraft[];
-  /** Let tasks in Act offer the model drive_app, which controls the app behind Orbit after each approval. Windows only, off by default. */
+  /** Let tasks in Act offer the model drive_app, which controls the app behind Pagoda after each approval. Windows only, off by default. */
   driveTasks?: boolean;
   /** Underline misspelled words in text boxes, using the Windows spell checker on this computer. */
   spellcheck?: boolean;
@@ -466,14 +466,14 @@ export interface AppData {
   /** Show what a model thought before its reply, instead of one closed line. */
   showThinking?: boolean;
   noticeSound?: NoticeSound;
-  /** Keep Orbit still even when the computer allows motion. The computer's own setting always counts too. */
+  /** Keep Pagoda still even when the computer allows motion. The computer's own setting always counts too. */
   reduceMotion?: boolean;
   /** Let an installed Windows copy ask GitHub for newer releases. Missing until the owner answers; nothing is checked before a yes. */
   checkUpdates?: boolean;
   settingsAgent?: import('./settings-agent').SettingsAgentState;
   /** Sent to the window, never saved: this copy can update itself, so Settings offers the choice. */
   updatable?: boolean;
-  /** Orbit's own version, for About. Never saved. */
+  /** Pagoda's own version, for About. Never saved. */
   version?: string;
   continuity?: ContinuitySettings;
   externalPolicy?: import('./preferences').Options['policy'];
@@ -483,7 +483,7 @@ export interface AppData {
   editCounts?: import('./access').EditCounts;
   /** Folders the owner trusts or opened read-only. A folder that isn't here counts as read-only. */
   folderTrust?: import('./main/folder-trust').FolderTrusts;
-  /** The owner's changes to the commands Orbit never runs. */
+  /** The owner's changes to the commands Pagoda never runs. */
   neverRun?: import('./never-run').NeverRun;
   memory?: MemoryItem[];
   useMemory?: boolean;
@@ -491,7 +491,7 @@ export interface AppData {
   projects?: Project[];
   canvasWidth?: number;
 }
-/** Commands that may run without a question right now, and the folders where Orbit offers Auto-edit. */
+/** Commands that may run without a question right now, and the folders where Pagoda offers Auto-edit. */
 export interface Allowed { grants: import('./main/grants').Grant[]; offers: string[];
   /** Folders the owner trusts. Any other one is open read-only. */
   trusted?: string[] }
@@ -505,7 +505,7 @@ export interface PhoneChat { id: string; title: string; updated: number; synced:
 export interface PhoneCheck { answers: boolean; host?: string; network?: 'public' | 'private' }
 export interface PhoneStatus {
   available: boolean; error?: string; errorKey?: SetupErrorKey; errorArgs?: string[];
-  /** When a phone last got through to this PC since Orbit started, even if it was refused. */
+  /** When a phone last got through to this PC since Pagoda started, even if it was refused. */
   knocked?: number;
   enabled?: boolean; listening?: boolean; port?: number; tailnet?: boolean; fleetAccess?: boolean; approveResults?: boolean; approveSettings?: boolean; approvePulls?: boolean; chatSync?: boolean; models?: boolean; hosts?: string[];
   folders?: { id: string; name: string; path: string }[]; devices?: PhoneDevice[];
@@ -519,7 +519,7 @@ export interface StreamEvent {
   done?: boolean;
   waiting?: boolean;
   photoProgress?: PhotoBatchProgress;
-  /** Orbit just moved this reply to the next model of an automatic order. */
+  /** Pagoda just moved this reply to the next model of an automatic order. */
   relay?: import('./relay').RelayReceipt;
   watch?: { restarts: number; resumed?: boolean; retryAt?: number; resend?: boolean };
   step?: RunStep;
@@ -545,7 +545,7 @@ export type ManualFleetRecordView =
   | { state: ManualFleetRunState | 'interrupted'; startedAt: number; updatedAt: number;
       events: readonly { at: number; number: number; status: ManualFleetWorkerState }[] };
 
-/** The profile Orbit starts with. Its name is empty, so each language can show its own. */
+/** The profile Pagoda starts with. Its name is empty, so each language can show its own. */
 export const mainProfile = 'main';
 export const profileLimits = { count: 10, name: 40 } as const;
 export interface Profile { id: string; name: string }
@@ -583,14 +583,14 @@ type LibraryFileImportReply<T> = { ok: true; value: T } | LibraryFileImportFailu
 export interface MessageMenuRequest { rewind: boolean; fork: boolean }
 export type MessageMenuChoice = 'text' | 'markdown' | 'rewind' | 'fork';
 
-export interface Orbit {
+export interface Pagoda {
   driveEnable(enabled: boolean): Promise<Reply<void>>;
   driveDemo(example: import('./drive-types').DriveDemoChoice): Promise<Reply<import('./drive-types').DriveDemo>>;
   driveSetup(checkDesktop: boolean): Promise<Reply<import('./drive-types').DriveSetup>>;
   driveRun(request: import('./drive-types').DriveRequest): Promise<Reply<string>>;
   driveStop(): Promise<Reply<void>>;
   driveTiming(): Promise<Reply<import('./drive-types').DriveTiming | undefined>>;
-  /** Where each action happened, for a task's step or for the last session from Settings. Empty once Orbit has closed. */
+  /** Where each action happened, for a task's step or for the last session from Settings. Empty once Pagoda has closed. */
   driveSteps(step?: string): Promise<Reply<(import('./drive-types').DriveShot | null)[]>>;
   /** What the last session from Settings did. */
   driveActions(): Promise<Reply<{ actions: import('./drive-types').DriveAction[]; instructed: boolean }>>;
@@ -688,13 +688,13 @@ export interface Orbit {
   profiles(): Promise<Reply<ProfileList>>;
   createProfile(name: string): Promise<Reply<Profile>>;
   renameProfile(id: string, name: string): Promise<Reply<ProfileList>>;
-  /** Restarts Orbit in another profile. False when the owner chose to stay. */
+  /** Restarts Pagoda in another profile. False when the owner chose to stay. */
   openProfile(id: string): Promise<Reply<boolean>>;
   deleteProfile(id: string): Promise<Reply<ProfileList>>;
   copyChatCode(id: string): Promise<Reply<void>>;
   previewCanvas(source: string): Promise<Reply<string>>;
   previewDiagram(source: string, kind?: DrawingKind): Promise<Reply<string>>;
-  /** A page for an interactive visual, with Orbit's own copies of the libraries it asks for. */
+  /** A page for an interactive visual, with Pagoda's own copies of the libraries it asks for. */
   previewVisual(html: string, libraries: readonly VisualLibrary[]): Promise<Reply<string>>;
   releaseCanvas(id: string): Promise<Reply<void>>;
   setCanvasWidth(width: number): Promise<Reply<void>>;
@@ -714,13 +714,13 @@ export interface Orbit {
   ollamaPull(): Promise<SetupReply<OllamaStatus>>;
   ollamaCancel(): Promise<Reply<void>>;
   ollamaDownload(): Promise<Reply<void>>;
-  /** Opens Orbit's privacy page. It takes no address. */
+  /** Opens Pagoda's privacy page. It takes no address. */
   openPrivacy(): Promise<Reply<void>>;
   /** Asks in a native dialog that shows the real address, then opens an https link from an answer. */
   openLink(url: string): Promise<Reply<void>>;
   /** Shows the native menu for a message. No value means that it was closed. */
   messageMenu(request: MessageMenuRequest): Promise<Reply<MessageMenuChoice | undefined>>;
-  /** The system Orbit runs on, as Node names it. */
+  /** The system Pagoda runs on, as Node names it. */
   readonly platform?: string;
   /** Opens the provider's own API key page in the browser. */
   openKeyPage(kind: ProviderKind): Promise<Reply<void>>;
@@ -782,7 +782,7 @@ export interface Orbit {
   hideFollowUps(value: boolean): Promise<Reply<void>>;
   showThinking(value: boolean): Promise<Reply<void>>;
   setNoticeSound(value: NoticeSound): Promise<Reply<void>>;
-  /** Tells Orbit what is on screen: a chat's id, "fleet", or nothing of either. Its notifications go away. */
+  /** Tells Pagoda what is on screen: a chat's id, "fleet", or nothing of either. Its notifications go away. */
   viewing(place: string): Promise<Reply<void>>;
   /** Words for something that happened elsewhere. Without a notice, the one for this place goes away. */
   onNotice(listener: (target: NoticeTarget, notice?: OwnerNotice) => void): () => void;
@@ -822,7 +822,7 @@ export interface Orbit {
   rewind(id: string, message: string, scope: import('./rewind').RewindScope): Promise<Reply<{ thread: Thread; text?: string; refused?: import('./rewind').RewindRefusal }>>;
   rename(id: string, title: string): Promise<Reply<Thread>>;
   remove(id: string): Promise<Reply<void>>;
-  /** Deletes this chat if Orbit closes before `remove` is called. Without an id nothing is waiting any more. */
+  /** Deletes this chat if Pagoda closes before `remove` is called. Without an id nothing is waiting any more. */
   removeOnClose(id?: string): Promise<Reply<void>>;
   savePrompt(prompt: Prompt): Promise<Reply<AppData>>;
   importCode(type: 'prompts' | 'persona', code: string): Promise<{ ok: true; value: AppData } | LibraryImportFailure>;
@@ -861,8 +861,8 @@ export interface Orbit {
   /** Ends a fleet task's separate copy: keep its work on the branch, or discard both. */
   fleetRestoreCopy(id: string): Promise<Reply<void>>;
   fleetFinishCopy(id: string, mode: 'keep' | 'discard'): Promise<Reply<{ branch: string; committed: boolean }>>;
-  /** Saves a schedule that starts the task again and again while Orbit is open. */
-  fleetCreateSchedule(input: Parameters<Orbit['fleetCreateTask']>[0] & { repeat: ScheduleRepeat; time: string; day?: number }): Promise<Reply<FleetSchedule>>;
+  /** Saves a schedule that starts the task again and again while Pagoda is open. */
+  fleetCreateSchedule(input: Parameters<Pagoda['fleetCreateTask']>[0] & { repeat: ScheduleRepeat; time: string; day?: number }): Promise<Reply<FleetSchedule>>;
   fleetScheduleControl(id: string, action: 'enable' | 'disable' | 'run' | 'remove'): Promise<Reply<void>>;
   fleetDecide(id: string, approvalId: string, approved: boolean, note?: string): Promise<Reply<void>>;
   fleetCheckGoal(plan: import('./fleet-plan').FleetPlan, model: string): Promise<Reply<FleetGoalCheckResult>>;
@@ -967,7 +967,7 @@ export interface Orbit {
   phoneChats(): Promise<Reply<PhoneChat[]>>;
   phoneSyncChat(id: string, on: boolean): Promise<Reply<PhoneChat[]>>;
   phonePair(): Promise<SetupReply<PhoneStatus>>;
-  /** Whether Orbit answers at this PC's own network address, and what Windows takes that network for. */
+  /** Whether Pagoda answers at this PC's own network address, and what Windows takes that network for. */
   phoneCheck(): Promise<SetupReply<PhoneCheck>>;
   phoneFirewall(): Promise<Reply<void>>;
   phoneCancelPair(): Promise<SetupReply<PhoneStatus>>;
@@ -982,7 +982,7 @@ export interface Orbit {
   /** `command` names one that runs without a card, and is empty once it ended. */
   onCommand(listener: (event: { threadId: string; delta: string; command?: string }) => void): () => void;
 }
-declare global { interface Window { orbit: Orbit } }
+declare global { interface Window { orbit: Pagoda } }
 
 export function numberedPlan(text: string) {
   return /^\s*1[.)]\s+\S/m.test(text);
@@ -1024,7 +1024,7 @@ export interface PluginReview {
   publisher?: string;
   skills: PluginItem[];
   agents: PluginItem[];
-  /** Files in the folder that Orbit leaves behind because a plugin can't use them. */
+  /** Files in the folder that Pagoda leaves behind because a plugin can't use them. */
   skipped: number;
   digest: string;
   /** The version already installed under this name, when this review would replace it. */

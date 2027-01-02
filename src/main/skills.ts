@@ -5,11 +5,11 @@ import type { ExtraTool } from './tools';
 import type { Workspace } from './workspace';
 
 /**
- * Skills are folders that hold a SKILL.md file. Orbit only reads the Markdown. The owner can choose a
+ * Skills are folders that hold a SKILL.md file. Pagoda only reads the Markdown. The owner can choose a
  * skill in the composer, and in a task the model can read one with the use_skill tool when its
  * description fits. Other files in the folder are never read or run.
  */
-/** Where a project keeps skills. The last one wins when two hold the same name, so Orbit's own folder comes last. */
+/** Where a project keeps skills. The last one wins when two hold the same name, so Pagoda's own folder comes last. */
 export const workspaceSkillFolders = ['.claude/skills', '.agents/skills', '.orbit/skills'] as const;
 export const skillFile = 'SKILL.md';
 
@@ -18,7 +18,7 @@ const inside = (root: string, location: string) => {
   return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
 };
 
-/** Personal skills live in the `skills` folder inside Orbit's data folder. Links, junctions and large files are skipped. */
+/** Personal skills live in the `skills` folder inside Pagoda's data folder. Links, junctions and large files are skipped. */
 export async function personalSkills(dataFolder: string): Promise<SlashCommand[]> {
   const folder = path.join(dataFolder, 'skills');
   let root: string;
@@ -48,7 +48,7 @@ export async function personalSkills(dataFolder: string): Promise<SlashCommand[]
 }
 
 /**
- * A calm message when the personal skills folder exists but Orbit cannot read it, so the owner
+ * A calm message when the personal skills folder exists but Pagoda cannot read it, so the owner
  * knows why their skills are missing from the slash menu. The raw error is kept for a tooltip.
  * A folder that does not exist is not a problem: it only means there are no personal skills yet.
  */
@@ -56,15 +56,15 @@ export async function personalSkillProblem(dataFolder: string): Promise<{ messag
   const folder = path.join(dataFolder, 'skills');
   try {
     const stat = await lstat(folder);
-    if (!stat.isDirectory()) return { message: "Orbit can’t use your skills folder because it isn’t a folder. Rename it, then make a folder called skills in Orbit’s data folder." };
-    if (stat.isSymbolicLink()) return { message: "Orbit doesn’t follow links for the skills folder. Put your skill folders in a real skills folder in Orbit’s data folder." };
+    if (!stat.isDirectory()) return { message: "Pagoda can’t use your skills folder because it isn’t a folder. Rename it, then make a folder called skills in Pagoda’s data folder." };
+    if (stat.isSymbolicLink()) return { message: "Pagoda doesn’t follow links for the skills folder. Put your skill folders in a real skills folder in Pagoda’s data folder." };
     await readdir(folder);
     return undefined;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === 'ENOENT') return undefined;
     const detail = error instanceof Error ? error.message.slice(0, 300) : undefined;
-    return { message: "Orbit can’t read your skills folder, so your personal skills are missing from the menu. Check the folder’s permissions in Orbit’s data folder, then type / again.", detail };
+    return { message: "Pagoda can’t read your skills folder, so your personal skills are missing from the menu. Check the folder’s permissions in Pagoda’s data folder, then type / again.", detail };
   }
 }
 

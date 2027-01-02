@@ -43,7 +43,7 @@ async function startOAuthServer(options: { lifetime?: number; noS256?: boolean }
         return json(201, { client_id: 'client-' + input.redirect_uris[0].length, redirect_uris: input.redirect_uris });
       }
       if (url.pathname === '/authorize') {
-        // Play the part of the browser: approve at once and send the code back to Orbit.
+        // Play the part of the browser: approve at once and send the code back to Pagoda.
         const code = 'code-' + (++issued);
         codes.set(code, { challenge: url.searchParams.get('code_challenge')!, redirect: url.searchParams.get('redirect_uri')!, client: url.searchParams.get('client_id')! });
         res.writeHead(204).end();

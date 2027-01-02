@@ -12,9 +12,9 @@ function realFolder(path: string) {
 }
 
 /**
- * Each profile is a whole Orbit data folder of its own: keys, chats, settings, phones and Fleet work.
- * The main profile is the folder Orbit always used. The others are in its `profiles` folder.
- * One run of Orbit opens one profile, so switching restarts the app and nothing of the old profile stays in memory.
+ * Each profile is a whole Pagoda data folder of its own: keys, chats, settings, phones and Fleet work.
+ * The main profile is the folder Pagoda always used. The others are in its `profiles` folder.
+ * One run of Pagoda opens one profile, so switching restarts the app and nothing of the old profile stays in memory.
  */
 export class Profiles {
   /** The profile this run uses. */

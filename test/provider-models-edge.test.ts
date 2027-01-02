@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listModels, probeLocalModels } from '../src/main/provider';
 import { presets, type Connection, type ProviderKind } from '../src/shared';
 
-const attribution = { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Orbit' };
+const attribution = { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Pagoda' };
 
 // CLI connections have no HTTP endpoint; exercised with a fake executable in codex-provider.test.ts.
 const kinds = (Object.keys(presets) as ProviderKind[]).filter(kind => kind !== 'codex');

@@ -5,7 +5,7 @@ import { contextPercent } from '../src/ui/utility-panels';
 
 const banned = /\u2014|\b(?:seamless(?:ly)?|powerful|unlock|supercharge|elevate|effortless|magic(?:al)?|revolutionary|cutting-edge|delve|dive in|harness|leverage|robust|journey|empower|ai-powered|let['’]s|great question|i['’]d be happy to|please note)\b/i;
 
-it('uses Orbit wording across renderer source', () => {
+it('uses Pagoda wording across renderer source', () => {
   const dir = resolve('src/ui');
   const failed = readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter(name => /\.(?:tsx?|css)$/.test(name))

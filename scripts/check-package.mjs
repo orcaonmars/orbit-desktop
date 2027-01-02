@@ -1,4 +1,4 @@
-// Usage: node scripts/check-package.mjs <packaged Orbit program> [--tamper] [--no-sandbox]
+// Usage: node scripts/check-package.mjs <packaged Pagoda program> [--tamper] [--no-sandbox]
 // Reads the Electron fuses from a packaged app. With --tamper it also starts throwaway copies of the app, where
 // an unchanged copy must run and copies with a changed app.asar must refuse to start (Windows and macOS only).
 import asar from '@electron/asar';
@@ -10,7 +10,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { checkFuses, fuses, headerHash } from './electron-hardening.mjs';
 
 const [program, ...options] = process.argv.slice(2);
-if (!program || options.some(option => !['--tamper', '--no-sandbox'].includes(option))) throw new Error('Name one packaged Orbit program.');
+if (!program || options.some(option => !['--tamper', '--no-sandbox'].includes(option))) throw new Error('Name one packaged Pagoda program.');
 const executable = resolve(program);
 await checkFuses(executable);
 process.stdout.write('Fuses are correct in ' + basename(executable) + ': ' +
@@ -69,7 +69,7 @@ if (options.includes('--tamper')) {
         if (change) await change(archiveIn(copy), work);
         const code = await start(copy, join(work, name + '-profile'), change ? 30_000 : 10_000);
         if (!change && code !== undefined) throw new Error('The unchanged copy stopped with ' + code + ', so this check proves nothing.');
-        if (change && !code) throw new Error('Orbit ' + (code === 0 ? 'closed normally' : 'kept running') + ' with a changed app.asar (' + name + ').');
+        if (change && !code) throw new Error('Pagoda ' + (code === 0 ? 'closed normally' : 'kept running') + ' with a changed app.asar (' + name + ').');
         process.stdout.write(change ? 'Refused an app.asar that was ' + name + ' (exit ' + code + ').\n' : 'An unchanged copy runs.\n');
         // Each copy is several hundred megabytes.
         await rm(copy, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });

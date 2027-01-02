@@ -45,7 +45,7 @@ it('shows the exact change with Approve, Edit and Decline, and one primary butto
   expect(html).not.toContain('<textarea');
 });
 
-it('says in Orbit’s words what a high risk is, and shows the model’s reason as plain text', () => {
+it('says in Pagoda’s words what a high risk is, and shows the model’s reason as plain text', () => {
   const html = card([{ setting: 'relay', before: null, after: ['a', 'b'] }], 'high', '<b>safe</b>');
   expect(html).toContain('High risk');
   expect(html).toContain('A model you add here can cost money.');
@@ -54,7 +54,7 @@ it('says in Orbit’s words what a high risk is, and shows the model’s reason 
   expect(card([{ setting: 'defaultModel', before: 'a', after: 'b' }], 'high')).toContain('New chats go to OpenRouter. That can cost money.');
 });
 
-it('never says that Orbit asks before a switch when it won’t', () => {
+it('never says that Pagoda asks before a switch when it won’t', () => {
   const order: SettingChange = { setting: 'relay', before: null, after: ['a', 'b'] };
   const html = card([order, { setting: 'relayAuto', before: false, after: true }, { setting: 'relayDailyUsd', before: null, after: 2.5 }], 'high', undefined, true);
   expect(html).not.toContain('asks before each switch');
@@ -117,5 +117,5 @@ it('shows lists, numbers and empty values, and says what more access means', () 
   const html = card([{ setting: 'driveOnly', before: ['Notepad'], after: [] }, { setting: 'blockedCommands', before: ['git push *'], after: ['npm publish'] }, { setting: 'assistant', before: null, after: 'Guide' }, { setting: 'codeSize', before: 0, after: 15 },
     { setting: 'language', before: 'system', after: 'zh-CN' }, { setting: 'phoneAccess', before: false, after: true }, { setting: 'phonePort', before: 18_813, after: 20_000 }], 'high');
   for (const text of ['Drive: only these apps', '<bdi>Notepad</bdi>', 'Any app', '<bdi>npm publish</bdi>', 'None', '<bdi>Guide</bdi>', 'Default', '15 px', 'Simplified Chinese', '20000',
-    'Drive can be used in any app that Orbit doesn’t always refuse.', 'Tasks can ask to run commands that you blocked.', 'Paired phones can reach this PC over your network.', 'have to pair again']) expect(html, text).toContain(text);
+    'Drive can be used in any app that Pagoda doesn’t always refuse.', 'Tasks can ask to run commands that you blocked.', 'Paired phones can reach this PC over your network.', 'have to pair again']) expect(html, text).toContain(text);
 });

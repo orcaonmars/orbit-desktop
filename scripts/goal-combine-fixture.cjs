@@ -15,7 +15,7 @@ function project(profile) {
     mkdirSync(join(folder, 'src', name), { recursive: true });
     writeFileSync(join(folder, 'src', name, 'index.txt'), name + ' starts here\n');
   }
-  const git = (...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=Orbit Test', '-c', 'user.email=test@orbit.invalid',
+  const git = (...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=Pagoda Test', '-c', 'user.email=test@orbit.invalid',
     '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   git('add', '.');

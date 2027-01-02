@@ -1,4 +1,4 @@
-# Orbit Desktop · Observatory
+# Pagoda Desktop · Observatory
 
 A graphite desk with one amber signal. The active thread gets a short
 neutral line. An empty desk shows the model's name.
@@ -22,7 +22,7 @@ The guardrails and tokens come first when they differ from a later section. Code
 11. Copy: verb + object buttons, never "OK". Sentence case. No time-of-day greeting, no "Still up?", no "we" voice, no exclamation marks, no em dashes, no "seamless", "powerful", "unleash". One noun per concept: model (what you chat with), provider (who hosts it), assistant (saved persona). Strings over 120 characters need a Details disclosure. Whole interpolated strings, never glued fragments. Curly apostrophes.
 12. Every visual PR shows before/after screenshots, dark and light. Text >= 4.5:1, control borders >= 3:1, checked by test.
 
-### Parts that Orbit's agents share
+### Parts that Pagoda's agents share
 
 These hold wherever an agent works: chat, Fleet and Drive. Code that differs moves to them step by step.
 
@@ -36,7 +36,7 @@ These hold wherever an agent works: chat, Fleet and Drive. Code that differs mov
 20. **Meters.** Neutral until a limit is close, then the warning color with a word. Never shaped like a spinner. A missing count stays missing.
 21. **Notifications.** Only Needs you, Done and Failed, and only for what isn't on screen. A click opens that exact item. No approving from a notification.
 22. **Fleet.** Needs you, Ready to review, Working, Finished, in that order. A row moves only when its state changes.
-23. **Drive.** A still frame and a pill say that Orbit is using the PC. It asks for each app and before anything that leaves the PC, and pauses when the person takes the mouse.
+23. **Drive.** A still frame and a pill say that Pagoda is using the PC. It asks for each app and before anything that leaves the PC, and pauses when the person takes the mouse.
 24. **Keys.** Every shortcut is shown where its action is. Esc closes the topmost thing first, stops the run last and never clears typed text.
 
 ## Shared tokens
@@ -86,10 +86,10 @@ Set values once in [theme.css](../src/ui/theme.css), never in a panel.
 | Space | `--space-1/2/3/4/5/6/8/12`: 4, 8, 12, 16, 20, 24, 32, 48 px, on a 4 px grid. `--space-half`, 2 px, only nudges a hairline or an icon into optical alignment. Pair a close label with its field; leave more room between groups. Reply prose stays under 80 characters a line (`--prose-width`); code and tables use the whole 768 px column. If something feels cramped, add a step, not a pixel. |
 | Shape | `--radius-tiny/small/control/card/panel`: 4, 6, 8, 12, 16 px, and `--radius-pill` for round buttons and dots. Keys and swatches are tiny, chips small, buttons, inputs, menus and thumbnails control, cards card, dialogs and the composer panel. |
 | Elevation | Depth comes from a step in surface and a 1 px line. Only menus, popovers and dialogs cast a shadow (`--menu-shadow`). The composer is `--raised` with a line. No glow, gradient or blur behind content. |
-| Icons | Use [Icon](../src/ui/visuals.tsx) paths on a 24-unit grid with 1.75-unit rounded strokes. Use currentColor. No emoji. Decorative drawings are hidden from speech; icon-only controls have a name and a tooltip. Set `title` for it: [tooltip.ts](../src/ui/tooltip.ts) draws it in Orbit's style, after 500 ms and at once beside an open one, with the keys from `aria-keyshortcuts`. One symbol per idea on a screen. Every disclosure uses the chevron, never the browser's triangle. |
+| Icons | Use [Icon](../src/ui/visuals.tsx) paths on a 24-unit grid with 1.75-unit rounded strokes. Use currentColor. No emoji. Decorative drawings are hidden from speech; icon-only controls have a name and a tooltip. Set `title` for it: [tooltip.ts](../src/ui/tooltip.ts) draws it in Pagoda's style, after 500 ms and at once beside an open one, with the keys from `aria-keyshortcuts`. One symbol per idea on a screen. Every disclosure uses the chevron, never the browser's triangle. |
 
 Both faces are bundled from the `@fontsource` packages, so nothing loads from the web. They are under the SIL Open Font
-License, which ships in the app's `licenses` folder. Orbit for Android uses the same two.
+License, which ships in the app's `licenses` folder. Pagoda for Android uses the same two.
 The project page keeps its own fonts in [site/fonts](site/fonts).
 
 ## Behavior
@@ -106,7 +106,7 @@ The project page keeps its own fonts in [site/fonts](site/fonts).
 
 - **Empty chat.** The mark, then the model's name as the title, over the message box and as wide as it. One thing stands out: the drop row for screenshots and files. An assistant's own prompts and the phone link are plain rows. No greeting, no recent chats (the sidebar has them), no illustration.
 - **Setup.** Local models first, then a key, then ChatGPT sign-in. A server found on this PC is named on the choice itself, so nothing moves. Check the key before asking for a model. Never pick a hosted model for the person. The example says that it is one.
-- **Answers can be wrong.** Said on the first page of setup and in Settings, About Orbit. Never under the message box.
+- **Answers can be wrong.** Said on the first page of setup and in Settings, About Pagoda. Never under the message box.
 - **Settings.** A section list on the left, flat sections on the right split by a rule. Sub-options are plain rows in a list, not boxes inside boxes. One primary button per section, at most. One line of help per setting and one **Advanced** disclosure per section, at most. Safety switches and warnings about money, keys, commands or data leaving the PC never go in Advanced; an advanced option keeps its own warning beside it.
 - **Reply cost.** One muted line under a reply. The newest reply's line gives tokens, cost and time, with unknown parts left out. Hover or focus opens the details. An unknown cost says so.
 - **Thinking.** One dot travels a tilted hairline ellipse in 1.2 seconds. Without motion the dot rests and the word "Thinking" stands beside it.
@@ -116,10 +116,10 @@ The project page keeps its own fonts in [site/fonts](site/fonts).
 Plain, specific and short, as a careful person would write it. Say what happens, then stop.
 
 - Name the thing: "Save model", not "Submit". "3 files changed", not "Changes detected".
-- One word for each thing. You chat with a **model**, hosted by a **provider**. It writes **replies**. A saved character is an **assistant**. A Fleet unit is a **task**, run by a **worker**. Orbit **needs you** when it asks; finished changes are **ready to review**. Steps are **allowed** or not run; only a lead's plan and its result are approved. **Stop** keeps the work. A connection is the network, nothing else. `test/copy-rules.test.tsx` holds this.
+- One word for each thing. You chat with a **model**, hosted by a **provider**. It writes **replies**. A saved character is an **assistant**. A Fleet unit is a **task**, run by a **worker**. Pagoda **needs you** when it asks; finished changes are **ready to review**. Steps are **allowed** or not run; only a lead's plan and its result are approved. **Stop** keeps the work. A connection is the network, nothing else. `test/copy-rules.test.tsx` holds this.
 - Lead with the outcome, then the reason: "Nothing was sent. The model is offline."
 - No filler ("seamless", "unlock", "powerful", "let's get started"), no exclamation marks, no emoji.
-- Starters and examples are concrete: real tasks with real nouns, ideally ones only Orbit does well.
+- Starters and examples are concrete: real tasks with real nouns, ideally ones only Pagoda does well.
 - Errors say what to do next. Numbers are digits. Dates read "Today 14:10", "Yesterday" or "12 Dec".
 
 ## Visual review

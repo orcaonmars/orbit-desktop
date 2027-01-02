@@ -11,7 +11,7 @@ export const optionId = (index: number) => 'composer-option-' + index;
 
 export function ComposerMenu({ label, options, selected, empty, problem, choose, hover }: {
   label: string; options: readonly ComposerOption[]; selected: number; empty: string;
-  /** Why some entries may be missing, such as a skills folder Orbit cannot read. The raw text stays in the tooltip. */
+  /** Why some entries may be missing, such as a skills folder Pagoda cannot read. The raw text stays in the tooltip. */
   problem?: { message: string; detail?: string };
   choose: (index: number) => void; hover: (index: number) => void;
 }) {

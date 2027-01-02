@@ -33,7 +33,7 @@ export function leadRest(error: unknown): LeadRest | undefined {
 
 const name = ({ provider, model }: LeadModel) => provider + '\n' + model;
 
-/** Which models are resting, only while Orbit runs. A restart simply asks the first one again. */
+/** Which models are resting, only while Pagoda runs. A restart simply asks the first one again. */
 export class LeadRests {
   #until = new Map<string, LeadRest & { at: number }>();
   constructor(private now: () => number) {}

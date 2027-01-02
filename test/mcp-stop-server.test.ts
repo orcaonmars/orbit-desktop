@@ -24,7 +24,7 @@ it('asks the whole group of a server outside Windows to close, then ends what is
   expect(kill.mock.calls).toEqual([[-4321, 'SIGTERM'], [-4321, 'SIGKILL']]);
 });
 
-it('ends the group at once when Orbit quits, because nothing would be left to come back', () => {
+it('ends the group at once when Pagoda quits, because nothing would be left to come back', () => {
   const kill = onLinux(() => true);
   stopServer(server, true);
   vi.advanceTimersByTime(closeGraceMs);

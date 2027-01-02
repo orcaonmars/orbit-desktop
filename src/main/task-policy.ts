@@ -48,7 +48,7 @@ export function stillCurrentPlan(thread: Thread, accepted: NonNullable<ReturnTyp
     current.workspace === accepted.workspace && current.workspaceId === accepted.workspaceId && current.options === accepted.options;
 }
 
-/** True while the chat still has the name Orbit gave it. */
+/** True while the chat still has the name Pagoda gave it. */
 export function madeTitle({ title, messages }: Pick<Thread, 'title' | 'messages'>) {
   const first = messages.find(message => message.role === 'user')?.text.split(/\r?\n/)[0];
   return title === 'New task' || Boolean(first) && title === first!.slice(0, 54);

@@ -4,7 +4,7 @@ import { stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { publicUpdateKey, updateManifest } from '../src/main/update-manifest.mts';
 
-// Orbit checks its own signature on the manifest, because the installer may be unsigned. The last line says
+// Pagoda checks its own signature on the manifest, because the installer may be unsigned. The last line says
 // so outright, so a later updater that insists on a Windows publisher can't leave people without updates.
 export const updateConfig = [
   'provider: github',
@@ -17,7 +17,7 @@ export const updateConfig = [
 
 export function installerName(version) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Expected a stable desktop version.');
-  return 'Orbit-Setup-' + version + '-x64.exe';
+  return 'Pagoda-Setup-' + version + '-x64.exe';
 }
 
 export function signingKey(encoded, pin = publicUpdateKey) {
@@ -32,7 +32,7 @@ export function signingKey(encoded, pin = publicUpdateKey) {
   } catch { throw new Error('Expected a base64 PKCS#8 update signing key.'); }
   const actual = createPublicKey(key).export({ type: 'spki', format: 'der' });
   if (key.asymmetricKeyType !== 'ed25519' || actual.toString('base64') !== pin) {
-    throw new Error('The signing key does not match the update key in Orbit Desktop.');
+    throw new Error('The signing key does not match the update key in Pagoda Desktop.');
   }
   return key;
 }

@@ -132,7 +132,7 @@ describe('a separate copy', () => {
 
     expect(await finishWorktree(worktree, 'Write "notes"', 'keep')).toEqual({ branch: 'orbit/write-notes-abcdef', committed: true });
     expect(existsSync(worktree.root)).toBe(false);
-    expect(git(root, 'log', '-1', '--format=%s', worktree.branch)).toBe('Work from the Orbit task "Write notes"');
+    expect(git(root, 'log', '-1', '--format=%s', worktree.branch)).toBe('Work from the Pagoda task "Write notes"');
     expect(git(root, 'show', worktree.branch + ':app/notes.md')).toBe('from the task');
     expect(git(root, 'show', worktree.branch + ':app/new.md')).toBe('new');
     expect(git(root, 'branch', '--show-current')).toBe('main');

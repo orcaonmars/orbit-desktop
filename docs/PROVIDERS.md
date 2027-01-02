@@ -21,7 +21,7 @@ an exact **Model ID**. In Settings, use **Load models**.
 | Mistral | [Mistral Studio](https://console.mistral.ai/) | Pick a chat model. An embedding model won’t answer a chat. |
 | Groq | [Groq Console](https://console.groq.com/keys) | Choose a chat model. Compound runs its own tools and isn’t available through this connection. |
 | DeepSeek | [DeepSeek Platform](https://platform.deepseek.com/api_keys) | Load models and use the ID your account returns. |
-| xAI | [xAI Console](https://console.x.ai) | Pick a Grok chat model. Hidden thinking is billed too, so Orbit counts it as output. |
+| xAI | [xAI Console](https://console.x.ai) | Pick a Grok chat model. Hidden thinking is billed too, so Pagoda counts it as output. |
 
 Choose **Test model**, then **Start chatting** after a reply appears. The
 example in the composer is a draft. If you used **Settings** directly, choose
@@ -30,7 +30,7 @@ example in the composer is a draft. If you used **Settings** directly, choose
 ## Other connections
 
 - **Sign in with ChatGPT:** Install the [official CLI](https://developers.openai.com/codex/cli/)
-  on this PC and restart Orbit. Choose **Sign in** if prompted, finish in the browser,
+  on this PC and restart Pagoda. Choose **Sign in** if prompted, finish in the browser,
   then **Check again**. Test and start chatting. The CLI handles sign-in. Plan limits
   apply. The plan connection accepts text, not photo batches.
 - **Ollama:** Follow [local setup](OLLAMA.md) to choose or download a model.
@@ -45,7 +45,7 @@ example in the composer is a draft. If you used **Settings** directly, choose
 ## On Linux
 
 The [Linux package](NATIVE-PACKAGES.md#saved-keys-on-linux) saves a key only when GNOME Keyring or
-KWallet protects it. If Orbit says it can't, unlock or install one and restart Orbit, or use a
+KWallet protects it. If Pagoda says it can't, unlock or install one and restart Pagoda, or use a
 local model without a key.
 
 ## If a test fails

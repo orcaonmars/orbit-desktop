@@ -8,13 +8,13 @@ import { needsLauncher, packageLauncher } from './launcher';
 
 /**
  * A small client for the Model Context Protocol over stdio: newline-delimited JSON-RPC 2.0
- * with a server process started by Orbit. Only the parts Orbit needs are implemented:
+ * with a server process started by Pagoda. Only the parts Pagoda needs are implemented:
  * the initialize handshake, listing tools, and calling a tool. The HTTP transport lives in http.ts.
  */
 
 export const mcpProtocolVersion = '2024-11-05';
 
-/** A local server Orbit starts as a process. Stdio entries carry no type field, so their fingerprints stay stable. */
+/** A local server Pagoda starts as a process. Stdio entries carry no type field, so their fingerprints stay stable. */
 export interface McpStdioServerConfig {
   name: string;
   type?: undefined;
@@ -80,7 +80,7 @@ export function parseMcpConfig(text: string): { servers: McpServerConfig[]; prob
       else servers.push(parsed);
       continue;
     }
-    if (type !== undefined && type !== 'stdio') { problems.push(`${name} uses a server type Orbit does not support. Use "stdio" or "http".`); continue; }
+    if (type !== undefined && type !== 'stdio') { problems.push(`${name} uses a server type Pagoda does not support. Use "stdio" or "http".`); continue; }
     if (!server || typeof server !== 'object' || typeof server.command !== 'string' || !server.command.trim() || server.command.length > 260 || /[\0\r\n]/.test(server.command)) {
       problems.push(`${name} needs a command to start it.`);
       continue;
@@ -105,7 +105,7 @@ export function parseMcpConfig(text: string): { servers: McpServerConfig[]; prob
 }
 
 const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
-/** Headers Orbit sets itself for the transport. A configured header cannot replace them. */
+/** Headers Pagoda sets itself for the transport. A configured header cannot replace them. */
 const reservedHeaders = new Set(['accept', 'content-type', 'content-length', 'host', 'connection', 'transfer-encoding', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id']);
 const maxHeaders = 20;
 
@@ -158,7 +158,7 @@ export async function loadMcpConfig(directory: string) {
   }
 }
 
-/** Only these variables reach a server. Orbit's own secrets are never passed along. */
+/** Only these variables reach a server. Pagoda's own secrets are never passed along. */
 const inheritedEnv = ['PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'COMSPEC', 'HOMEDRIVE', 'HOMEPATH',
   // macOS and Linux.
   'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LC_ALL', 'TMPDIR', 'XDG_CACHE_HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME'];
@@ -172,7 +172,7 @@ export function serverEnvironment(extra: Record<string, string> = {}): Record<st
   return { ...env, ...extra };
 }
 
-/** The calls Orbit makes on any MCP server, whatever the transport. */
+/** The calls Pagoda makes on any MCP server, whatever the transport. */
 export abstract class McpSession {
   abstract readonly name: string;
   /** False once the server stopped or forgot this session. The next call then needs a new one. */
@@ -180,7 +180,7 @@ export abstract class McpSession {
   /** True when the server answered that it no longer knows this session, so it did nothing with the last request. */
   get refused() { return false; }
   abstract start(): Promise<void>;
-  /** `now` leaves the server no time of its own to finish, because Orbit is closing. */
+  /** `now` leaves the server no time of its own to finish, because Pagoda is closing. */
   abstract close(now?: boolean): void;
   protected abstract request(method: string, params: unknown): Promise<unknown>;
 
@@ -217,7 +217,7 @@ export abstract class McpSession {
       unread++;
       return [];
     }).join('\n').slice(0, 200_000);
-    const note = unread && `[${unread} ${unread === 1 ? 'part of the answer isn’t' : 'parts of the answer aren’t'} text, so Orbit left ${unread === 1 ? 'it' : 'them'} out.]`;
+    const note = unread && `[${unread} ${unread === 1 ? 'part of the answer isn’t' : 'parts of the answer aren’t'} text, so Pagoda left ${unread === 1 ? 'it' : 'them'} out.]`;
     return { text: [text, note].filter(Boolean).join('\n'), isError: result?.isError === true };
   }
 }
@@ -258,7 +258,7 @@ export class McpClient extends McpSession {
   async start(): Promise<void> {
     if (this.#closed) throw new Error('The MCP session is closed.');
     if (this.#child) return;
-    refuseDangers(programDangers(this.#config.command, this.#config.args, undefined), 'Orbit didn’t start ' + this.#config.name + '.');
+    refuseDangers(programDangers(this.#config.command, this.#config.args, undefined), 'Pagoda didn’t start ' + this.#config.name + '.');
     let { command, args } = this.#config;
     if (needsLauncher(command)) {
       const found = await packageLauncher(command, args);
@@ -292,7 +292,7 @@ export class McpClient extends McpSession {
     await this.request('initialize', {
       protocolVersion: mcpProtocolVersion,
       capabilities: {},
-      clientInfo: { name: 'Orbit', version: '0' },
+      clientInfo: { name: 'Pagoda', version: '0' },
     });
     this.#notify('notifications/initialized');
   }
@@ -354,8 +354,8 @@ export class McpClient extends McpSession {
     }
     if (!message || typeof message !== 'object' || Array.isArray(message)) return;
     if (typeof message.method === 'string' && (Number.isSafeInteger(message.id) || typeof message.id === 'string')) {
-      // The server asked us something. Orbit offers no client features, so decline politely.
-      this.#child?.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'Not supported by Orbit.' } }) + '\n');
+      // The server asked us something. Pagoda offers no client features, so decline politely.
+      this.#child?.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: message.id, error: { code: -32601, message: 'Not supported by Pagoda.' } }) + '\n');
       return;
     }
     if (typeof message.id !== 'number') return;

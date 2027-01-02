@@ -29,7 +29,7 @@ export function contextTurns(messages: readonly Message[], summary?: TaskSummary
   const rest = messages.slice(cut + 1).filter(message => !message.displayOnly);
   while (rest[0]?.role === 'tool') rest.shift();
   return [{ id: summaryTurnId, role: 'user', status: 'done',
-    text: 'Summary of the earlier part of this task, written by Orbit to save context:\n\n' + summary.text }, ...rest];
+    text: 'Summary of the earlier part of this task, written by Pagoda to save context:\n\n' + summary.text }, ...rest];
 }
 
 /**

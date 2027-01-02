@@ -112,16 +112,16 @@ describe('saved Fleet history', () => {
   it('shows the normal empty state only when no warning was reported', () => {
     expect(render({ snapshot: snapshot() })).toContain('No tasks yet');
     const unavailable = render({ snapshot: snapshot({ historyWarning: { kind: 'unavailable' } }) });
-    expect(unavailable).toContain('<p class="fleet-note" role="status">Orbit couldn’t read saved tasks.</p>');
+    expect(unavailable).toContain('<p class="fleet-note" role="status">Pagoda couldn’t read saved tasks.</p>');
     expect(unavailable).not.toContain('No tasks yet');
     const skipped = render({ snapshot: snapshot({ historyWarning: { kind: 'skipped', count: 1 } }) });
-    expect(skipped).toContain('Orbit couldn’t read one saved task.');
+    expect(skipped).toContain('Pagoda couldn’t read one saved task.');
     expect(skipped).not.toContain('No tasks yet');
   });
 
   it('shows a counts-only warning alongside readable history', () => {
     const html = render({ snapshot: snapshot({ historyWarning: { kind: 'skipped', count: 2 }, tasks: [task('sample', 'done')] }) });
-    expect(html).toContain('Orbit couldn’t read 2 saved tasks.');
+    expect(html).toContain('Pagoda couldn’t read 2 saved tasks.');
     expect(html).toContain('Task sample');
   });
 });
@@ -403,8 +403,8 @@ describe('fleet totals', () => {
   });
 
   it('shows a load failure and a notice as alerts', () => {
-    const html = render({ loadError: 'Orbit could not read the fleet.', notice: 'Added 2 keys.' });
-    expect(html).toContain('Orbit could not read the fleet.');
+    const html = render({ loadError: 'Pagoda could not read the fleet.', notice: 'Added 2 keys.' });
+    expect(html).toContain('Pagoda could not read the fleet.');
     expect(html).toContain('Added 2 keys.');
     expect(count(html, 'role="alert"')).toBe(2);
     expect(html).not.toContain('Loading tasks…');
@@ -517,7 +517,7 @@ describe('fleet tasks', () => {
     expect(html).toContain('<article role="listitem" class="fleet-task failed"');
     expect(article(html, 'Task f')).toContain('<b>Failed</b>');
     expect(article(html, 'Task e')).toContain('<b>Working</b>');
-    expect(article(html, 'Task e')).toContain('A step returned nothing, so Orbit restarted the task.');
+    expect(article(html, 'Task e')).toContain('A step returned nothing, so Pagoda restarted the task.');
   });
 
   it('keeps the row short and opens the rest from its title', () => {
@@ -582,7 +582,7 @@ describe('fleet tasks', () => {
     expect(row).toContain('<pre class="scroll">npm test</pre>');
     expect(row).toContain('<span>Run once</span>');
     expect(row).toContain('<span>Don’t run</span>');
-    expect(row).toContain('Orbit asks before each change.');
+    expect(row).toContain('Pagoda asks before each change.');
     const auto = article(render({ snapshot: snapshot({ tasks: [task('a', 'running', { workspace: 'C:\\work\\site', autonomy: 'auto' })] }), open: 'a' }), 'Task a');
     expect(auto).toContain('Changes apply automatically.');
   });
@@ -685,12 +685,12 @@ describe('a task for an agent program', () => {
   const agents = [{ id: 'gemini', name: 'Gemini CLI', command: 'gemini --acp', found: true }, { id: 'opencode', name: 'OpenCode', command: 'opencode acp', found: false }];
   const form = (extra: object = {}) => render({ section: 'create', goal: 'g', agents, agentId: 'gemini', folder: 'C:\\Notes', ...extra });
   const start = (html: string) => /<button class="primary"[^>]*>Start task/.exec(html)![0];
-  it('offers only agents that are here, names the command and leaves out what Orbit cannot give them', () => {
+  it('offers only agents that are here, names the command and leaves out what Pagoda cannot give them', () => {
     const html = form();
     expect(html).toContain('<option value="agent:gemini" selected="">Gemini CLI</option>');
     expect(html).toContain('<option value="agent:opencode" disabled="">OpenCode (not found)</option>');
     expect(html).toContain('<code>gemini --acp</code>');
-    expect(html).toContain('Orbit can’t limit what it does');
+    expect(html).toContain('Pagoda can’t limit what it does');
     expect(html).not.toContain('fleet-separate');
     expect(start(html)).not.toContain('disabled');
     expect(start(form({ folder: '' }))).toContain('disabled');
@@ -708,8 +708,8 @@ describe('a task for an agent program', () => {
       agent: { id: 'gemini', name: 'Gemini CLI', ownBill: true, latest: '<b>Reading</b>', changed: { count: 1, paths: ['a<i>.md'], link: 'out' }, notes: [{ at: 1, title: '<img>', answer: 'refused', reason: 'Blocked.' }] },
       approval: { id: 'p', kind: 'agent', summary: 'Gemini CLI wants to run a command', detail: 'npm test', params: {}, requestedAt: 1 } });
     const html = render({ snapshot: snapshot({ tasks: [one] }), open: 'a' });
-    for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Orbit: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It acts by itself after your yes', 'leads out of this task']) expect(html).toContain(part);
-    for (const part of ['Orbit asks before each change', 'Keep as branch', 'US$0.00 of']) expect(html).not.toContain(part);
+    for (const part of ['Billed by the agent’s own account. The spending cap doesn’t cover it.', 'without asking', '&lt;b&gt;Reading&lt;/b&gt;', 'a&lt;i&gt;.md', 'Refused by Pagoda: <bdi>&lt;img&gt;</bdi> · Blocked.', 'It acts by itself after your yes', 'leads out of this task']) expect(html).toContain(part);
+    for (const part of ['Pagoda asks before each change', 'Keep as branch', 'US$0.00 of']) expect(html).not.toContain(part);
   });
 });
 
@@ -758,7 +758,7 @@ describe('fleet schedules', () => {
     expect(weekly).toContain('<button class="primary">Save schedule</button>');
     expect(weekly).toContain('<option value="5" selected="">Friday</option>');
     expect(weekly).toContain('type="time" required="" value="17:30"');
-    expect(weekly).toContain('Schedules run while Orbit is open.');
+    expect(weekly).toContain('Schedules run while Pagoda is open.');
     expect(render({ section: 'create', goal: 'g', model: 'm', repeat: 'hourly' })).toContain('Minute past the hour');
   });
 

@@ -1,8 +1,8 @@
 import type { LibraryFileImportErrorKey, LibraryFileImportFailure } from '../shared';
 
 const libraryFileImportEnglish = {
-  'libraryFileImport.sensitiveFile': { scope: 'both', message: 'Orbit skips secret files.' },
-  'libraryFileImport.backupFile': { scope: 'importBackup', message: 'Choose a regular Orbit chat backup under 80 MB.' },
+  'libraryFileImport.sensitiveFile': { scope: 'both', message: 'Pagoda skips secret files.' },
+  'libraryFileImport.backupFile': { scope: 'importBackup', message: 'Choose a regular Pagoda chat backup under 80 MB.' },
   'libraryFileImport.sessionFile': { scope: 'importSession', message: 'Choose a regular session file under 80 MB.' },
   'libraryFileImport.sessionTooLarge': { scope: 'importSession', message: 'Choose a session file under 80 MB.' },
   'libraryFileImport.sessionFormat': {

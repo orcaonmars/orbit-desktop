@@ -38,11 +38,11 @@ describe('fleet key failures', () => {
 
 describe('hook failures', () => {
   it.each<[HookFailure, number | undefined, string]>([
-    ['timeout', 5000, 'A project hook took longer than 5 s, so Orbit stopped this step. Raise the timeout in Task controls or make the hook faster.'],
-    ['timeout', undefined, 'A project hook took longer than its timeout, so Orbit stopped this step. Raise the timeout in Task controls or make the hook faster.'],
-    ['exit', undefined, 'A project hook failed, so Orbit stopped this step. Check its command in Task controls, then try again.'],
+    ['timeout', 5000, 'A project hook took longer than 5 s, so Pagoda stopped this step. Raise the timeout in Task controls or make the hook faster.'],
+    ['timeout', undefined, 'A project hook took longer than its timeout, so Pagoda stopped this step. Raise the timeout in Task controls or make the hook faster.'],
+    ['exit', undefined, 'A project hook failed, so Pagoda stopped this step. Check its command in Task controls, then try again.'],
     ['missing', undefined, 'A project hook could not start because its program was not found. Check its command in Task controls.'],
-    ['output', undefined, 'A project hook sent a reply Orbit could not read. It must print JSON or nothing. Check its command in Task controls.'],
+    ['output', undefined, 'A project hook sent a reply Pagoda could not read. It must print JSON or nothing. Check its command in Task controls.'],
   ])('explains a %s hook', (failure, timeout, message) => {
     expect(hookErrorMessage(failure, timeout)).toBe(message);
     expect(message).not.toMatch(banned);
@@ -86,6 +86,6 @@ describe('sub-agent failures', () => {
     expect(limited.detail).toBe('status 429: too many requests');
     expect(subagentErrorMessage('reviewer', 'This request changed. Ask the sub-agent again.').message)
       .toBe('Reviewer could not finish. This request changed. Ask the sub-agent again.');
-    expect(subagentErrorMessage('reviewer', 'fetch failed').message).toBe("Orbit couldn’t reach reviewer. Check your connection and try again.");
+    expect(subagentErrorMessage('reviewer', 'fetch failed').message).toBe("Pagoda couldn’t reach reviewer. Check your connection and try again.");
   });
 });

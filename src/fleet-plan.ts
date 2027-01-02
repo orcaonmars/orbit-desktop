@@ -9,7 +9,7 @@ export type FleetPlanDraft = {
   minutes: number;
 };
 
-/** `usual` workers run unless the owner picks another number, and above `many` Orbit says what that costs. */
+/** `usual` workers run unless the owner picks another number, and above `many` Pagoda says what that costs. */
 export const planLimits = { tasks: 8, parallel: 8, usual: 3, many: 5, turns: 30, minutes: 60, goal: 1200, name: 120, scope: 180 } as const;
 
 /** Split a change by deliverable. These are editable suggestions, never inferred access to files. */

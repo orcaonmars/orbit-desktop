@@ -125,7 +125,7 @@ it('is the same drawing everywhere: the masters, the app, the site and the locku
     const [cx, cy, r] = drawing.dot;
     expect(visuals, name).toContain(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="currentColor"/>`);
   }
-  // Orbit thinking moves the dot round the same ellipse.
+  // Pagoda thinking moves the dot round the same ellipse.
   expect(visuals).toContain('rotate(-30 12 12)');
   const [, rx, ry] = /<ellipse className="orbit-line"[^>]*rx="([\d.]+)" ry="([\d.]+)"/.exec(visuals);
   expect(ry / rx).toBeCloseTo(12.5 / 30, 5);

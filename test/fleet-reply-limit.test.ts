@@ -9,7 +9,7 @@ it('takes the highest price a token can have, and never makes one up', () => {
   expect(mini).toEqual({ input: 0.25, output: 2, most: 16_384 });
   // Text that this model puts in its cache costs more than text it reads.
   expect(replyPrice('openai', 'gpt-5.6-sol')).toMatchObject({ input: 6.25, output: 30 });
-  // Orbit's own price wins over an entered one.
+  // Pagoda's own price wins over an entered one.
   expect(replyPrice('openai', 'gpt-5-mini', { rate: { input: 0, output: 0 } })).toEqual(mini);
   expect(replyPrice('mistral', 'devstral', { rate: { input: 2, output: 10 } })).toEqual({ input: 2, output: 10, most: 8192 });
   for (const [kind, model] of [['mistral', 'devstral'], ['openrouter', 'maker/model'], ['custom', 'gpt-5-mini'], ['codex', 'gpt-5-mini'], ['ollama', 'big:cloud'], ['lmstudio', 'x']] as const) expect(replyPrice(kind, model), kind).toBeUndefined();

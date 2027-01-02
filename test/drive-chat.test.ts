@@ -50,7 +50,7 @@ it('refuses a second task request while Drive is working and keeps the steps don
 });
 
 it('names a Drive step by its goal and keeps the task switch a plain on or off', () => {
-  expect(stepTitle({ name: 'drive_app', params: { goal: 'Open Downloads', preview: 'no' } })).toBe('Drove the app behind Orbit: “Open Downloads”');
+  expect(stepTitle({ name: 'drive_app', params: { goal: 'Open Downloads', preview: 'no' } })).toBe('Drove the app behind Pagoda: “Open Downloads”');
   expect(stepTitle({ name: 'drive_app', params: { goal: 'Open Downloads', preview: 'yes' } })).toBe('Previewed with Drive: “Open Downloads”');
   expect(decodeHistory(JSON.stringify({ driveTasks: true })).data.driveTasks).toBe(true);
   const reset = decodeHistory(JSON.stringify({ driveTasks: 'yes', driveApps: { only: ['Paint', 7], never: 'Outlook' } }));

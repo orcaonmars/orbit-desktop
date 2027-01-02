@@ -2,7 +2,7 @@ import type { Effort } from './preferences';
 import { isLocalProvider, type ProviderKind, type WorkspaceChange } from './shared';
 
 /**
- * planning: the lead is drafting. plan-review: waiting for one exact approval. interrupted: Orbit closed mid-run.
+ * planning: the lead is drafting. plan-review: waiting for one exact approval. interrupted: Pagoda closed mid-run.
  * ready: a candidate branch exists and nothing has touched the owner's branch. applied: the owner approved it on the PC.
  * Work that was undone later stays applied, with `undone`.
  */
@@ -31,7 +31,7 @@ export interface LeadDecision { seq: number; at: number; by: LeadActor; kind: Le
 
 /** One model a run may use. Effort is the provider's own reasoning setting, where it has one. */
 export interface LeadModel { provider: ProviderKind; model: string; effort?: Effort;
-  /** The price the owner entered. Used only for a model whose price Orbit doesn't know. */
+  /** The price the owner entered. Used only for a model whose price Pagoda doesn't know. */
   rate?: LeadPrice }
 /** US dollars per million tokens. */
 export interface LeadPrice { input: number; output: number }
@@ -45,7 +45,7 @@ export type LeadRole = (typeof leadRoles)[number];
 
 /** Amounts in millionths of a dollar. `runCapMicros` is present when continuing also raises the cap for the whole run. */
 export interface LeadRaise { addMicros: number; runCapMicros?: number }
-/** `raise` is absent when continuing would pass the most Orbit allows for one run. */
+/** `raise` is absent when continuing would pass the most Pagoda allows for one run. */
 export interface LeadCapped { spentMicros: number; capMicros: number; raise?: LeadRaise;
   /** Replies that ended without a cost, so the task may have used more than `spentMicros`. */
   unknown?: number }
@@ -168,11 +168,11 @@ export interface LeadRunView {
   unknownMicros?: number;
   /** Set aside for work that is under way, and not spent yet. */
   heldMicros?: number;
-  /** Absent for a run that an older version of Orbit saved. */
+  /** Absent for a run that an older version of Pagoda saved. */
   costs?: LeadCost[];
   /** Ollama models that turned out to run on Ollama's own servers during this run. */
   passedOn?: string[];
-  /** Paid work that was not finished when Orbit closed. Sending a request again may be billed a second time, and another worker costs more. */
+  /** Paid work that was not finished when Pagoda closed. Sending a request again may be billed a second time, and another worker costs more. */
   unfinished?: LeadUnfinished[];
   parallel: number;
   turns: number;
@@ -205,7 +205,7 @@ export interface LeadRunView {
   /** Absent when only one task changed files, because its own review already saw everything. */
   whole?: LeadWholeReview;
   problem?: string;
-  /** Orbit knows exactly what it applied, so the owner can undo it. */
+  /** Pagoda knows exactly what it applied, so the owner can undo it. */
   canUndo?: true;
   /** The commit on the owner's branch that took the applied work out again. */
   undone?: string;
@@ -272,7 +272,7 @@ export interface LeadStartInput extends LeadModel { goal: string; folder: string
   others?: { folder: string; part?: string }[];
   /** The number of the issue that was read last for this folder. */
   issue?: number;
-  /** The most one worker may use before Orbit asks. Without it, workers share the run's cap. */
+  /** The most one worker may use before Pagoda asks. Without it, workers share the run's cap. */
   workerCapUsd?: number;
   /** Models the workers may use. Empty means the lead's own model. */
   models?: LeadModel[]; preset?: LeadPreset;

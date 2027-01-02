@@ -63,7 +63,7 @@ describe('the texts of the app', () => {
 });
 
 describe('long texts', () => {
-  const first = 'Orbit copies these files into its data folder and never changes the ones you picked.';
+  const first = 'Pagoda copies these files into its data folder and never changes the ones you picked.';
   const second = 'Remove the plugin to delete the copies again.';
 
   it('keep whole sentences and lose none', () => {

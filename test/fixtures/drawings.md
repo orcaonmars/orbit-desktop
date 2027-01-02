@@ -1,4 +1,4 @@
-Samples of every drawing Orbit's prompt teaches.
+Samples of every drawing Pagoda's prompt teaches.
 
 ```mermaid flow.mmd
 flowchart LR

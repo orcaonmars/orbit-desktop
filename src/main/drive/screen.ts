@@ -98,7 +98,7 @@ export class ScreenReader {
         || (vision && Math.max(frame.width, frame.height) > (real ? vision.edge : overviewEdge))
         || (neverDriven as readonly string[]).includes(exe.toLowerCase().replace(/\.exe$/, ''))) throw invalid();
     if (vision) pngEnvelope(image, frame.width, frame.height);
-    // The wire has only places in the frame. Orbit's own windows and the step list need them on the desktop.
+    // The wire has only places in the frame. Pagoda's own windows and the step list need them on the desktop.
     const across = frame.place.w / frame.width, down = frame.place.h / frame.height;
     let spoken = false as boolean;
     const controls = frame.controls.map(({ id, kind, label, focused, guarded, hidden, ...box }, index): Control => {

@@ -17,8 +17,8 @@ describe('fleet while loading', () => {
   });
 
   it('explains resting and turned off keys in their tooltips', () => {
-    expect(keyHints.cooling).toBe('The provider asked Orbit to wait. Orbit uses this key again when the wait ends.');
-    expect(keyHints.disabled).toBe('Orbit does not use this key. Choose Turn on to use it again.');
+    expect(keyHints.cooling).toBe('The provider asked Pagoda to wait. Pagoda uses this key again when the wait ends.');
+    expect(keyHints.disabled).toBe('Pagoda does not use this key. Choose Turn on to use it again.');
     for (const hint of Object.values(keyHints)) expect(hint).not.toMatch(banned);
   });
 });
@@ -36,7 +36,7 @@ describe('voice input', () => {
     expect(microphone).toContain('Connect one, and turn on microphone access for desktop apps in Windows Settings.');
     expect(microphone).toContain('Open microphone settings');
     const failed = renderToStaticMarkup(<VoiceNotice error="failed"/>);
-    expect(failed).toContain('The Windows speech service stopped. Try again, and if it keeps happening, restart Orbit.');
+    expect(failed).toContain('The Windows speech service stopped. Try again, and if it keeps happening, restart Pagoda.');
     expect(microphone + failed).not.toMatch(banned);
   });
 });

@@ -60,7 +60,7 @@ describe('the diagram page', () => {
   });
 });
 
-describe('Mermaid with Orbit\'s options', () => {
+describe('Mermaid with Pagoda\'s options', () => {
   const mermaid = createMermaid();
   const render = (text: string, dark = true) => {
     mermaid.initialize(diagramOptions(dark));
@@ -73,7 +73,7 @@ describe('Mermaid with Orbit\'s options', () => {
     const tags = [...result.svg.matchAll(/<([a-z]+)([^>]*)>/gi)];
     for (const [, tag, attributes] of tags) {
       expect(['script', 'foreignobject', 'iframe', 'img', 'style']).not.toContain(tag.toLowerCase());
-      // No handler, no address with a scheme or a host, and no style that loads something. Orbit then drops every link.
+      // No handler, no address with a scheme or a host, and no style that loads something. Pagoda then drops every link.
       expect(attributes).not.toMatch(/\son\w+=|(?:href|src)="\s*(?:[a-z][a-z0-9+.-]*:|[\\/]{2})|url\((?!["']?#)/i);
     }
   });

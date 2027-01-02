@@ -24,7 +24,7 @@ const setupFailure = (channel: string, text: string) => failureOf(channel, new E
 const keys = Object.keys(setupEnglish) as SetupErrorKey[];
 const filled = (key: SetupErrorKey) => interpolate(setupEnglish[key], ['18813']);
 /** Names, codes and commands that stay as they are in Chinese. */
-const names = /Orbit|Ollama|LM Studio|ChatGPT|Codex|CLI|API|HTTPS|OpenAI|OpenRouter|DeepSeek|Wi-Fi|ID|default|codex login|credential-phone-identity\.bin/g;
+const names = /Pagoda|Ollama|LM Studio|ChatGPT|Codex|CLI|API|HTTPS|OpenAI|OpenRouter|DeepSeek|Wi-Fi|ID|default|codex login|credential-phone-identity\.bin/g;
 const english = (text: string) => text.replace(names, '').match(/[A-Za-z]{2,}/g);
 
 it('gives every setup sentence one key and a Chinese text without English words', async () => {
@@ -38,7 +38,7 @@ it('gives every setup sentence one key and a Chinese text without English words'
   }
 });
 
-it('only knows sentences that Orbit still says', () => {
+it('only knows sentences that Pagoda still says', () => {
   const plain = (text: string) => text.replace(/[‘’]|\\'/g, "'").replace(/\s+/g, ' ');
   const said = plain(['friendly-error.ts', 'main/index.ts', 'main/provider.ts', 'main/codex-provider.ts', 'main/ollama-setup.ts', 'main/storage.ts',
     'main/workspace.ts', 'main/bridge/server.ts', 'main/bridge/store.ts'].map(file => readFileSync('src/' + file, 'utf8')).join('\n'));

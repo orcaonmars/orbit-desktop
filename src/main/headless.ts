@@ -22,7 +22,7 @@ export interface HeadlessArgs {
 }
 
 export const headlessHelp = [
-  'Usage: Orbit --task "<goal>" --model <model> [options]',
+  'Usage: Pagoda --task "<goal>" --model <model> [options]',
   '',
   'Runs one Fleet task without opening a window. It uses keys from Settings > Fleet keys, then saved model connections if needed. LM Studio, Ollama and a signed-in ChatGPT CLI need no key.',
   '',
@@ -43,7 +43,7 @@ export const headlessHelp = [
 const valueFlags = ['model', 'provider', 'folder', 'turns', 'hours', 'output', 'read-page', 'allow-origin'] as const;
 
 /**
- * Reads `--task` and its options from the command line. Undefined when Orbit should open normally.
+ * Reads `--task` and its options from the command line. Undefined when Pagoda should open normally.
  * Both `--name value` and `--name=value` work.
  */
 export function parseHeadlessArgs(argv: readonly string[], cwd = process.cwd()): HeadlessArgs | { error: string } | undefined {
@@ -177,7 +177,7 @@ function openTerminal(terminal: HeadlessDeps['terminal']) {
   };
 }
 
-/** Whether a task needs nothing more from Orbit: finished, or waiting for the owner. */
+/** Whether a task needs nothing more from Pagoda: finished, or waiting for the owner. */
 export function headlessOutcome(task: FleetTask): { code: 0 | 1 | 2; note: string } | undefined {
   if (task.status === 'done') return { code: 0, note: '' };
   if (task.approval?.kind === 'browse_page' || task.approval?.kind === 'browser_action') {

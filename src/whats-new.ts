@@ -26,7 +26,7 @@ export function whatsNewDecision(lastSeen: string | undefined, current: string, 
   return !previous || compareVersions(previous, next, true) < 0 ? { show, record: current } : { show };
 }
 
-export const whatsNewTitle = "What’s new in Orbit 0.3";
+export const whatsNewTitle = "What’s new in Pagoda 0.3";
 export const whatsNewItems = [
   ['Goal plans', 'Split a project goal into tasks, let a local model draft them, then combine the results on a new branch.'],
   ['Snip to ask', 'Drag over part of any window with a shortcut, then ask about it in Quick ask. Nothing is sent until you ask.'],

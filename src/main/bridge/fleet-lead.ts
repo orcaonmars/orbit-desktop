@@ -120,7 +120,7 @@ export interface LeadPhoneView {
   clash?: string[];
   /** This phone may review, approve and send back the finished work. */
   canReview?: true;
-  /** Paid work that was not finished when Orbit closed, as the PC names it before Continue. `spentUsd` is what the task's workers had already
+  /** Paid work that was not finished when Pagoda closed, as the PC names it before Continue. `spentUsd` is what the task's workers had already
    * reported, `unknown` that some of its cost, or all, never arrived, and `idle` that it was between replies. An older phone ignores it. */
   unfinished?: { kind: LeadUnfinished['kind']; task?: number; provider: string; model: string; effort?: string; spentUsd?: number; unknown?: true; idle?: true }[];
   /** The owner's last build and test run on the PC. */
@@ -198,7 +198,7 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   return view;
 }
 
-export const reviewOff = 'Turn on approving from the phone in Orbit on the PC first.';
+export const reviewOff = 'Turn on approving from the phone in Pagoda on the PC first.';
 
 /** Act on exactly the run, and for a decision exactly the plan, that the phone showed. */
 export async function actOnLead(lead: LeadBridge, folder: string, input: { run: string; action: LeadPhoneAction; revision?: string; note?: string; picks?: true; task?: number; model?: number | null; raise?: LeadRaise;
@@ -213,7 +213,7 @@ export async function actOnLead(lead: LeadBridge, folder: string, input: { run: 
     if (input.action === 'apply' || input.action === 'send-back' || input.action === 'update') {
       if (!allowed()) throw new ProtocolError('denied', reviewOff);
       if (input.action === 'update') {
-        if (!lead.update) throw new ProtocolError('unsupported', 'Update Orbit on the PC to redo these files.');
+        if (!lead.update) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to redo these files.');
         return await lead.update();
       }
       if (input.action === 'send-back') return await (input.file === undefined ? lead.sendBack(input.task!, input.note!, input.output === true) : lead.comment(input.file, input.line, input.note!));
@@ -221,7 +221,7 @@ export async function actOnLead(lead: LeadBridge, folder: string, input: { run: 
       return;
     }
     if (input.action === 'steer' || input.action === 'retry') {
-      if (!lead.steer || !lead.retry) throw new ProtocolError('unsupported', 'Update Orbit on the PC to guide this run.');
+      if (!lead.steer || !lead.retry) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to guide this run.');
       return await (input.action === 'steer' ? lead.steer(input.note!, input.task) : lead.retry(input.note));
     }
     if (input.action === 'continue') return await lead.resume();

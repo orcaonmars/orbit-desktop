@@ -11,10 +11,10 @@ export async function ollamaStatus(fetcher = fetch, find = installedCli): Promis
   catch { return { state: await find('ollama') ? 'stopped' : 'missing', models: [] }; }
 }
 
-const notStarted = 'Orbit couldn’t start Ollama. Open Ollama yourself, then try again.';
+const notStarted = 'Pagoda couldn’t start Ollama. Open Ollama yourself, then try again.';
 let starting: Promise<OllamaStatus> | undefined;
 
-/** Runs `ollama serve` from the installed program and waits until it answers. It keeps running after Orbit closes, like Ollama's own app. */
+/** Runs `ollama serve` from the installed program and waits until it answers. It keeps running after Pagoda closes, like Ollama's own app. */
 export function startOllama(fetcher = fetch, find = installedCli, run: typeof spawn = spawn, waitMs = 20_000): Promise<OllamaStatus> {
   return starting ??= (async () => {
     const now = await ollamaStatus(fetcher, find);

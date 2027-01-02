@@ -42,7 +42,7 @@ async function make(job: DocumentJob, { dist, timeout = 90_000 }: { dist?: strin
     webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     webContents.on('will-navigate', event => event.preventDefault());
     const stopped = new Promise<never>((_resolve, reject) => {
-      const fail = () => reject(new Error('Orbit couldn’t make this file. Try again, or save a shorter part.'));
+      const fail = () => reject(new Error('Pagoda couldn’t make this file. Try again, or save a shorter part.'));
       timer = setTimeout(fail, timeout);
       webContents.once('render-process-gone', fail);
       window.once('closed', fail);
@@ -63,7 +63,7 @@ async function make(job: DocumentJob, { dist, timeout = 90_000 }: { dist?: strin
     const running = work();
     running.catch(() => undefined);
     const made = await Promise.race([running, stopped]);
-    if (!made.data.length) throw new Error('Orbit couldn’t make this file. Try again, or save a shorter part.');
+    if (!made.data.length) throw new Error('Pagoda couldn’t make this file. Try again, or save a shorter part.');
     return made;
   } finally {
     clearTimeout(timer);

@@ -105,7 +105,7 @@ export class HttpStatusError extends Error {
 /** The connection was never made, so nothing was sent. */
 export class UnreachedError extends Error {}
 
-/** Whether a model answers on the owner's own PC, so asking it again costs nothing. An address Orbit won't use is not on this PC. */
+/** Whether a model answers on the owner's own PC, so asking it again costs nothing. An address Pagoda won't use is not on this PC. */
 export function onThisPc({ kind, url, model }: Connection) {
   if (kind === 'codex' || runsElsewhere(kind, model)) return false;
   try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(providerUrl(kind, url)).hostname); }
@@ -180,14 +180,14 @@ async function errorDetail(response: Response, signal: AbortSignal, relay: boole
 }
 
 /**
- * OpenRouter's app attribution, so usage shows under Orbit in its app rankings. Only https requests to
+ * OpenRouter's app attribution, so usage shows under Pagoda in its app rankings. Only https requests to
  * openrouter.ai get it, and it names the app and its public repository, nothing about the person or chat.
  */
 export function openRouterAppHeaders(url: string): Record<string, string> {
   try {
     const parsed = new URL(url);
     if (parsed.protocol === 'https:' && parsed.hostname === 'openrouter.ai') {
-      return { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Orbit' };
+      return { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Pagoda' };
     }
   } catch { /* An invalid address gets no extra headers. */ }
   return {};
@@ -570,7 +570,7 @@ export async function streamChat(connection: Connection, key: string | undefined
       wait?.usage?.({ total: plan.tokens });
       return plan;
     }
-    // An address Orbit refuses fails here, before anything is sent.
+    // An address Pagoda refuses fails here, before anything is sent.
     providerUrl(connection.kind, connection.url);
     sent = true;
     const plain = async (body: ChatBody & Record<string, unknown>) => {
@@ -586,7 +586,7 @@ export async function streamChat(connection: Connection, key: string | undefined
         fetch, connection, nativeSearchHeaders(native, key))
       : await plain({
         model: connection.model, stream: true, ...reasoning(connection), ...search,
-        // A reasoning-enabled tool follow-up needs the private original reasoning. Orbit does not replay it.
+        // A reasoning-enabled tool follow-up needs the private original reasoning. Pagoda does not replay it.
         ...(connection.kind === 'deepseek' && (tools?.length || visible.some(m => m.role === 'tool' || m.toolCalls?.length))
           ? { thinking: { type: 'disabled' } } : {}),
         ...(cache === 'gateway' ? { cache_control: { type: 'ephemeral' } } : {}),
@@ -598,7 +598,7 @@ export async function streamChat(connection: Connection, key: string | undefined
       });
     if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
       void response.body?.cancel().catch(() => undefined);
-      throw new Error("The model sent a reply Orbit couldn’t read. Check the server and try again.");
+      throw new Error("The model sent a reply Pagoda couldn’t read. Check the server and try again.");
     }
     try {
       const meter = new UsageMeter(cache === 'messages' ? 'anthropic' : native);
@@ -619,7 +619,7 @@ export async function streamChat(connection: Connection, key: string | undefined
       if (relay && error instanceof HttpStatusError && error.interrupted) throw error;
       // Words that already arrived stay on screen; the line below them says the reply was cut off.
       if (hadOutput) throw new Error(replyCutOffMessage);
-      throw new Error(reachErrorMessage(error, connection.name) ?? "The model sent a reply Orbit couldn’t read. Check the server and try again.");
+      throw new Error(reachErrorMessage(error, connection.name) ?? "The model sent a reply Pagoda couldn’t read. Check the server and try again.");
     }
   } catch (error) {
     // No receipt came back, which says nothing about what the service charged.

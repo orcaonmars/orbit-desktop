@@ -36,7 +36,7 @@ module.exports = async ({ run, contents, click, until, win }) => {
     }), { headers: { 'content-type': 'text/event-stream' } });
   };
   const ask = async name => {
-    await run(`document.querySelector('textarea[aria-label="Message Orbit"]').focus()`);
+    await run(`document.querySelector('textarea[aria-label="Message Pagoda"]').focus()`);
     await contents.insertText('Scenario ' + name);
     await until(`!!document.querySelector('button[aria-label="Send message"]:enabled')`, 'send ' + name);
     await click('button[aria-label="Send message"]');
@@ -66,7 +66,7 @@ module.exports = async ({ run, contents, click, until, win }) => {
   await until(`document.activeElement?.id === 'connection-key'`, 'key field focused');
   await until(`!document.querySelector('[data-flash]')`, 'mark gone', 5_000);
   await run(`document.querySelector('[aria-label="Close settings"]')?.click()`);
-  await until(`!!document.querySelector('textarea[aria-label="Message Orbit"]')`, 'back to chat');
+  await until(`!!document.querySelector('textarea[aria-label="Message Pagoda"]')`, 'back to chat');
   // A cancelled reply keeps its text and can be tried again.
   await ask('cancel');
   await until(`${last}?.innerText.includes('A clear')`, 'streaming reply');

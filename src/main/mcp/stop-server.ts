@@ -6,7 +6,7 @@ export const closeGraceMs = 2000;
 
 /**
  * Ends a tool server with everything it started. Windows ends the whole tree at once. Elsewhere the server leads its
- * own group, which is asked first and ended after a moment, or right away when Orbit itself is closing.
+ * own group, which is asked first and ended after a moment, or right away when Pagoda itself is closing.
  */
 export function stopServer(child: ChildProcess, now = false) {
   if (process.platform === 'win32') { stopCommandTree(child); return; }

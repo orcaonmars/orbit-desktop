@@ -7,7 +7,7 @@ import { DesktopDiagnostics } from '../src/main/diagnostics';
 import { webAddress } from '../src/main/open-external';
 
 vi.mock('electron', () => ({ shell: {} }));
-const versions = 'Orbit 0.3.0, win32 10.0 x64';
+const versions = 'Pagoda 0.3.0, win32 10.0 x64';
 let folder: string;
 beforeEach(() => { folder = mkdtempSync(join(tmpdir(), 'orbit-crash-')); });
 afterEach(() => rmSync(folder, { recursive: true, force: true }));
@@ -22,7 +22,7 @@ it('says what failed and where, and never quotes the message or a path', () => {
   const secrets = ['sk-ant-demo123456', 'tide tables', 'Demo Person', 'notes.txt', '192.168.1.20'];
   const report = describeCrash(versions, 'main-uncaught', failure(
     'Could not send "tide tables" with sk-ant-demo123456\n    at notes.txt (C:\\Users\\Demo Person\\notes.txt:1:1)',
-    ['    at Fleet.start (C:\\Users\\Demo Person\\AppData\\Local\\Programs\\Orbit\\resources\\app.asar\\dist\\main\\index.cjs:120:14)',
+    ['    at Fleet.start (C:\\Users\\Demo Person\\AppData\\Local\\Programs\\Pagoda\\resources\\app.asar\\dist\\main\\index.cjs:120:14)',
       '    at async file:///home/demo/orbit/dist/main/worker.cjs:7:3', '    at "tide tables" (C:\\x\\index.cjs:9:9)'],
     failure('192.168.1.20 refused', ['    at connect (node:net:12:1)'])));
   for (const secret of secrets) expect(report).not.toContain(secret);
@@ -72,7 +72,7 @@ it('keeps one report until it is cleared and copies it with the event names', ()
   expect(log.recent()).toHaveLength(40);
   expect(log.recent(1)[0]).toMatch(/ desktop-closed$/);
   const copied = crashes.diagnostics(log.recent(2));
-  expect(copied).toMatch(/^Orbit 0\.3\.0.*\n\nRecent events\n\S+ desktop-started\n\S+ desktop-closed\n\nLast crash report\n/);
+  expect(copied).toMatch(/^Pagoda 0\.3\.0.*\n\nRecent events\n\S+ desktop-started\n\S+ desktop-closed\n\nLast crash report\n/);
   crashes.clear();
   expect(crashes.pending).toBeUndefined();
   expect(crashes.diagnostics([])).not.toContain('crash');

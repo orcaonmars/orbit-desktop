@@ -213,7 +213,7 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
       await writeFile(path.join(work, folder, 'skills', 'review', 'SKILL.md'), 'Review it.');
     }
     await writeFile(path.join(work, 'notes.txt'), 'one\n');
-    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Orbit', '-c', 'user.email=orbit@example.com', ...args], { cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Pagoda', '-c', 'user.email=orbit@example.com', ...args], { cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     git('init', '-q'); git('add', '.'); git('commit', '-qm', 'First');
     const config = await readFile(path.join(work, '.git', 'config'), 'utf8');
     // A script, as the review only sees the command line.
@@ -239,7 +239,7 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     expect(await readFile(path.join(work, '.orbit', 'hooks.json'), 'utf8')).toBe('{}');
     git('commit', '-qam', 'By the owner');
     expect(git('log', '--format=%s')).toBe('By the owner\nFirst\n');
-    // A folder made anew has no lock yet, so Orbit looks each time.
+    // A folder made anew has no lock yet, so Pagoda looks each time.
     await rm(path.join(work, '.git'), { recursive: true, force: true });
     git('init', '-q');
     expect(await attack('config')).toMatch(/config E(?:PERM|ACCES)/);
@@ -252,7 +252,7 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
   it('protects a worker pointer and the main repository’s worktree records, including from a scoped task', async () => {
     const project = path.join(base, 'project'), work = path.join(base, 'worker');
     await mkdir(project);
-    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Orbit', '-c', 'user.email=orbit@example.com',
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Pagoda', '-c', 'user.email=orbit@example.com',
       ...args], { cwd: project, windowsHide: true, encoding: 'utf8' });
     git('init', '-q');
     git('commit', '--allow-empty', '-qm', 'Start');

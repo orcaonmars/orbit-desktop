@@ -12,7 +12,7 @@ export type PullsBridge = Pick<GithubWorks, 'review' | 'question' | 'allow'> & {
 export interface PullPhoneWork {
   id: string; folder: string; repo: string; kind: WorkKind; state: WorkState; at: number;
   items: { number: number; title: string; step: WorkStep }[];
-  /** Why it stopped, in Orbit's own words. */
+  /** Why it stopped, in Pagoda's own words. */
   problem?: string;
   attempt?: number; attempts?: number;
   /** What waits for the owner. */

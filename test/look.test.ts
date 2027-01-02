@@ -67,7 +67,7 @@ describe('reading a part of a file', () => {
     const page = pageOf(wide, 1, 100);
     expect(page.length).toBeLessThan(60_000);
     expect(page.split('\n').at(-1)).toMatch(/^\[Lines 1 to (\d+) of 100\. Read on with start \d+\.\]$/);
-    expect(pageOf('b'.repeat(70_000)).split('\n')[1]).toContain('Line 1 is longer than Orbit can show.');
+    expect(pageOf('b'.repeat(70_000)).split('\n')[1]).toContain('Line 1 is longer than Pagoda can show.');
   });
 });
 

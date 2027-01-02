@@ -63,7 +63,7 @@ export async function makeSlides(slides: Slide[], { title, font, asianFont, char
   deck.layout = 'LAYOUT_WIDE';
   deck.title = title;
   deck.subject = '';
-  deck.author = deck.company = 'Orbit';
+  deck.author = deck.company = 'Pagoda';
   deck.theme = { headFontFace: font, bodyFontFace: font };
   const slideNumber = { x: 11.98, y: 6.95, w: .6, h: .3, align: 'right' as const, fontFace: font, fontSize: 11, color: quiet };
   const place = { margin: 0, fontFace: font, color: ink };

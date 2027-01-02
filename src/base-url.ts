@@ -5,7 +5,7 @@ function parsed(text: string): URL | undefined {
 }
 
 /**
- * The address a person meant. Adds the missing http:// (https:// for a server that isn't on this PC, which Orbit
+ * The address a person meant. Adds the missing http:// (https:// for a server that isn't on this PC, which Pagoda
  * requires) and drops what belongs to one request: Ollama's own /api, /chat/completions or /models.
  * Text that isn't an address comes back as typed, so the field can say what is wrong with it.
  */

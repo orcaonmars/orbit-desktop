@@ -93,7 +93,7 @@ it('closes a server soon after its settings change or it is taken out', async ()
   await ended(await started());
 });
 
-it('closes a server that nobody used for a while, and every server when Orbit quits', async () => {
+it('closes a server that nobody used for a while, and every server when Pagoda quits', async () => {
   const { remember } = await ready({ idleMs: 100 });
   await remember('a');
   await ended(await started());

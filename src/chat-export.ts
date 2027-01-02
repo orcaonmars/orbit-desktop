@@ -1,6 +1,6 @@
 import type { ChatFileFormat, Thread } from './shared';
 
-const roles = { user: 'You', assistant: 'Orbit', tool: 'Workspace' } as const;
+const roles = { user: 'You', assistant: 'Pagoda', tool: 'Workspace' } as const;
 
 export function chatMarkdown(thread: Thread, read = (text: string) => text): string {
   const messages = thread.messages.map(message => {

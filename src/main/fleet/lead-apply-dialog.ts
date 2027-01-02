@@ -33,13 +33,13 @@ export function leadApplyDialog<T extends Owner>(getWindow: () => T | undefined,
     nativeText('Apply to my branch'));
 }
 
-/** Before Orbit saves a program that the owner may start later. */
+/** Before Pagoda saves a program that the owner may start later. */
 export function agentDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
   return async (agent: SavedAgent) => ask(getWindow, show, nativeText('Add an agent'), nativeText('Let Fleet start this program?'), commandLine(agent) + '\n\n'
-    + nativeText('It runs as you, with its own tools, sign-in and bill. Orbit can’t limit what it does. It starts only when you choose it for a task.'), nativeText('Add agent'));
+    + nativeText('It runs as you, with its own tools, sign-in and bill. Pagoda can’t limit what it does. It starts only when you choose it for a task.'), nativeText('Add agent'));
 }
 
-/** Before Orbit saves commands that every new copy of a project starts by itself. */
+/** Before Pagoda saves commands that every new copy of a project starts by itself. */
 export function environmentDialog<T extends Owner>(getWindow: () => T | undefined, show: Show<T>) {
   return async ({ setup, services }: FleetEnvironment) => ask(getWindow, show, nativeText('Project environment'), nativeText('Let Fleet start these commands without asking?'), [...setup, ...services].join('\n') + '\n\n'
     + nativeText('They run in every new separate copy of this project, also for schedules and tasks from your phone. They can read your files and use the network, but write only in the copy.'), nativeText('Save'));

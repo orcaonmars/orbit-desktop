@@ -114,7 +114,7 @@ it('undoes a fast-forward of several commits with one new commit, keeps later wo
   expect(git('rev-list', '--count', base + '..HEAD')).toBe('2');
   const later = await commit('docs/mine.md', 'mine\n');
   await put('docs/draft.md', 'not committed\n');
-  // A hook of the project must not run, and Orbit must not ask a model.
+  // A hook of the project must not run, and Pagoda must not ask a model.
   await writeFile(join(root, '.git', 'hooks', 'post-merge'), '#!/bin/sh\necho ran > "' + directory.replaceAll('\\', '/') + '/hook.txt"\n');
   await chmod(join(root, '.git', 'hooks', 'post-merge'), 0o755);
   const asked = env.ask.mock.calls.length, before = state();

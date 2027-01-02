@@ -5,7 +5,7 @@ import { ProfileMenu } from '../src/ui/profiles';
 
 it('shows the name before the list has loaded, so the sidebar never jumps', async () => {
   let html = '';
-  await act(async () => { html = renderToStaticMarkup(<ProfileMenu name="Orbit" manage={() => undefined}/>); });
-  expect(html).toContain('title="Profile: Orbit"');
+  await act(async () => { html = renderToStaticMarkup(<ProfileMenu name="Pagoda" manage={() => undefined}/>); });
+  expect(html).toContain('title="Profile: Pagoda"');
   expect(html).toContain('Manage profiles');
 });

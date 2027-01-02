@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 const notes = [];
 const helper = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
 appendFileSync(process.argv[2], process.pid + ' ' + helper.pid + '\n');
-// Deaf to a polite request, so a test sees that Orbit still ends it.
+// Deaf to a polite request, so a test sees that Pagoda still ends it.
 process.on('SIGTERM', () => {});
 
 const send = (id, result) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, result }) + '\n');

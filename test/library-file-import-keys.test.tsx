@@ -19,8 +19,8 @@ function caught(action: () => unknown): unknown {
 }
 
 const fileCases = [
-  ['importBackup', 'libraryFileImport.sensitiveFile', 'Orbit skips secret files.', 'Orbit 会跳过可能含有敏感信息的文件。'],
-  ['importBackup', 'libraryFileImport.backupFile', 'Choose a regular Orbit chat backup under 80 MB.', '请选择不超过 80 MB 的普通 Orbit 聊天备份文件。'],
+  ['importBackup', 'libraryFileImport.sensitiveFile', 'Pagoda skips secret files.', 'Pagoda 会跳过可能含有敏感信息的文件。'],
+  ['importBackup', 'libraryFileImport.backupFile', 'Choose a regular Pagoda chat backup under 80 MB.', '请选择不超过 80 MB 的普通 Pagoda 聊天备份文件。'],
   ['importSession', 'libraryFileImport.sessionFile', 'Choose a regular session file under 80 MB.', '请选择不超过 80 MB 的普通会话文件。'],
 ] as const;
 
@@ -63,7 +63,7 @@ it('uses keys only on their scoped channels and retains ordinary backup and unkn
   expect(libraryFileImportFailure('importSession', backup)).toBeUndefined();
   expect(libraryFileImportFailure('chooseHistory', sensitive)).toBeUndefined();
   expect(libraryFileImportFailure('importCode', sensitive)).toBeUndefined();
-  const legacy = 'Orbit skips secret files.';
+  const legacy = 'Pagoda skips secret files.';
   expect(libraryFileImportFailure('importBackup', new Error(legacy))).toBeUndefined();
   expect(libraryFileImportFailure('importBackup', { errorKey: 'libraryFileImport.sensitiveFile' })).toBeUndefined();
   await chooseLanguage('zh-CN');

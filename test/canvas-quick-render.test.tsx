@@ -104,12 +104,12 @@ describe('Canvas editing', () => {
   });
 });
 
-describe('QuickPanel before it hears from Orbit', () => {
+describe('QuickPanel before it hears from Pagoda', () => {
   it('asks for a model and keeps sending off', () => {
     const html = renderToStaticMarkup(<QuickPanel/>);
     expect(html).toContain('<main class="quick-panel" aria-label="Quick ask">');
     expect(html).toContain('<span class="quick-model">No model selected</span>');
-    expect(html).toContain('aria-label="Ask Orbit" placeholder="Ask Orbit"');
+    expect(html).toContain('aria-label="Ask Pagoda" placeholder="Ask Pagoda"');
     expect(html).toMatch(/aria-label="Send message" disabled=""/);
     expect(html).not.toContain('quick-content');
     expect(html).not.toContain('aria-label="Stop"');

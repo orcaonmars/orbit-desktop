@@ -142,7 +142,7 @@ export async function diagrams(client, page) {
   await page.locator('.canvas-preview iframe').waitFor();
   await page.waitForTimeout(500);
   const stuck = (await processes(client)).filter(pid => !before.includes(pid));
-  assert.equal(await page.evaluate(() => 1 + 1), 2, 'Orbit keeps working while a diagram hangs');
+  assert.equal(await page.evaluate(() => 1 + 1), 2, 'Pagoda keeps working while a diagram hangs');
   assert.match(await settled(page), /took too long to draw/);
   assert.equal(await page.locator('.canvas-preview iframe').count(), 0);
   assert.match(await page.locator('.canvas-panel .canvas-source code').innerText(), /Never finishes/);

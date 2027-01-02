@@ -71,8 +71,8 @@ describe('fleet keys', () => {
     const html = renderKeys({ snapshot: snapshot({ keys }), now: 0 });
     expect(html).toContain('<span class="fleet-pill ready">Ready</span>');
     expect(html).toContain('<span class="fleet-pill busy">In use</span>');
-    expect(html).toContain('title="The provider asked Orbit to wait. Orbit uses this key again when the wait ends.">Resting · 45 s</span>');
-    expect(html).toContain('title="Orbit does not use this key. Choose Turn on to use it again.">Off</span>');
+    expect(html).toContain('title="The provider asked Pagoda to wait. Pagoda uses this key again when the wait ends.">Resting · 45 s</span>');
+    expect(html).toContain('title="Pagoda does not use this key. Choose Turn on to use it again.">Off</span>');
     expect(html).toContain('<small>OpenAI · …0001</small>');
     expect(html).toContain('12 requests · 15.4K tokens · Limits: 3');
     expect(html).toContain('<span class="fleet-key-note">The provider rejected this key.</span>');
@@ -101,7 +101,7 @@ describe('fleet MCP servers', () => {
 
   it('shows loading, empty and problem states', () => {
     expect(renderServers()).toContain('Loading MCP servers…');
-    expect(renderServers({ mcp: status() })).toContain('Add a server to mcp.json in the Orbit data folder');
+    expect(renderServers({ mcp: status() })).toContain('Add a server to mcp.json in the Pagoda data folder');
     const problems = renderServers({ mcp: status({ problems: ['mcp.json is not valid JSON.'] }) });
     expect(problems).toContain('<p class="error" role="alert">mcp.json is not valid JSON.</p>');
     expect(count(problems, 'mcp.json is not valid JSON.')).toBe(1);
@@ -117,7 +117,7 @@ describe('fleet MCP servers', () => {
     expect(html).toContain('<strong>files</strong><small>Local · node server.js</small></span><span class="fleet-pill ">Not checked</span>');
     expect(html).toContain('<strong>docs</strong><small>HTTP · https://example.com/mcp</small></span><span class="fleet-pill ready">2 tools</span>');
     expect(html).toContain('<span class="fleet-pill disabled">Failed</span>');
-    const missing = 'Orbit can’t find the file. It may have been moved, renamed or deleted. Choose it again.';
+    const missing = 'Pagoda can’t find the file. It may have been moved, renamed or deleted. Choose it again.';
     expect(html).toContain('<p class="error fleet-mcp-error" role="alert">' + missing + '</p><details class="more-text"><summary>Details</summary><div><code>spawn missing.exe ENOENT</code>');
     expect(count(html, missing)).toBe(1);
     expect(count(html, 'spawn missing.exe ENOENT')).toBe(1);
@@ -156,7 +156,7 @@ describe('fleet MCP servers', () => {
     expect(html).toContain('<span class="fleet-pill disabled">Sign-in needed</span>');
     expect(html).toContain('<button class="primary" aria-label="Sign in to a">Sign in</button>');
     expect(html).toContain('<button class="secondary" aria-label="Sign out of b">Sign out</button>');
-    expect(html).toContain('a asks you to sign in. Choose Sign in, then allow Orbit in your browser.');
+    expect(html).toContain('a asks you to sign in. Choose Sign in, then allow Pagoda in your browser.');
     expect(html).not.toContain('role="alert" title');
     const waiting = renderServers({ signingIn: 'a', mcp: status({ servers: [{ name: 'a', revision: 'r1', ...http, signIn: 'needed' }] }) });
     expect(waiting).toContain('<button class="secondary" aria-label="Cancel sign-in to a">Cancel sign-in</button>');

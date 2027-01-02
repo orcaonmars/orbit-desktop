@@ -1,4 +1,4 @@
-// Electron-only end-to-end test of Orbit's browser. A scripted model reads each page exactly as a real model would
+// Electron-only end-to-end test of Pagoda's browser. A scripted model reads each page exactly as a real model would
 // (pageForModel) and picks controls by their numbers, on a made-up car rental site served from memory.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

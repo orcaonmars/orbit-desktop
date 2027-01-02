@@ -52,7 +52,7 @@ const draftsName = 'orbit-drafts-v1.json';
 const credentialPrefix = 'orbit-credential-v1:';
 
 function credentialName(id: string) {
-  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new Error('Orbit could not open this saved credential.');
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new Error('Pagoda could not open this saved credential.');
   return 'credential-' + id + '.bin';
 }
 
@@ -231,7 +231,7 @@ export class Storage {
     try { encrypted = await readFile(join(this.#dir, credentialName(id))); }
     catch (error) {
       // The cause lets a caller tell a missing credential from one that is briefly locked.
-      throw new Error('Orbit could not open this saved credential.', { cause: error });
+      throw new Error('Pagoda could not open this saved credential.', { cause: error });
     }
     try {
       // Linux has no unbound records and nothing to encrypt again, so reading never writes there.

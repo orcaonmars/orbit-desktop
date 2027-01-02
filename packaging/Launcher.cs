@@ -12,17 +12,20 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyCompany("Orcaonmars")]
-[assembly: AssemblyProduct("Orbit Desktop")]
-[assembly: AssemblyTitle("Orbit Desktop")]
-[assembly: AssemblyDescription("Orbit Desktop for Windows")]
+[assembly: AssemblyProduct("Pagoda Desktop")]
+[assembly: AssemblyTitle("Pagoda Desktop")]
+[assembly: AssemblyDescription("Pagoda Desktop for Windows")]
 
 internal static class OrbitLauncher
 {
     private const string Marker = ".orbit-install";
     private const string MarkerValue = "Orbit Desktop";
-    private const string AppFile = "Orbit.exe";
+    private const string AppFile = "Pagoda.exe";
     private const string Uninstaller = "Uninstall.exe";
-    private const string RegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Orbit";
+    private const string RegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Pagoda";
+    // The app was called Orbit before. The marker and the data folder keep that name.
+    private const string OldAppFile = "Orbit.exe";
+    private const string OldRegistryPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Orbit";
 
     [STAThread]
     private static int Main(string[] args)
@@ -78,7 +81,7 @@ internal static class OrbitLauncher
         catch (Exception error)
         {
 #if SETUP
-            // The app quit to hand over to this update. Never leave the user with no Orbit at all.
+            // The app quit to hand over to this update. Never leave the user with no Pagoda at all.
             if (!isTest && updating && locations != null)
             {
                 RecoverFromFailedUpdate(locations);
@@ -86,8 +89,8 @@ internal static class OrbitLauncher
             }
 #endif
             if (!isTest && !silent)
-                MessageBox.Show("Orbit could not finish. Close any Orbit windows and check that the installation belongs to this Windows account.",
-                    "Orbit", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Pagoda could not finish. Close any Pagoda windows and check that the installation belongs to this Windows account.",
+                    "Pagoda", MessageBoxButtons.OK, MessageBoxIcon.Error);
             else if (isTest && locations != null)
                 File.WriteAllText(Path.Combine(locations.Fixture, "package-error.txt"), error.GetType().Name + ": " + error.Message);
             return 1;
@@ -103,7 +106,8 @@ internal static class OrbitLauncher
         internal string Cache;
         internal string WorkerRoot;
         internal string Fixture;
-        internal string InstallDirectory { get { return Path.Combine(Programs, "Orbit"); } }
+        internal string InstallDirectory { get { return Path.Combine(Programs, "Pagoda"); } }
+        internal string OldDirectory { get { return Path.Combine(Programs, "Orbit"); } }
 
         internal static Locations ForUser()
         {
@@ -262,7 +266,7 @@ internal static class OrbitLauncher
         string app = Path.Combine(cacheDirectory, AppFile);
         string entry = Path.Combine(cacheDirectory, @"resources\app.asar");
         if (!HasMarker(cacheDirectory, Marker, cacheMarker) || !IsPlainPath(app) || !IsPlainPath(entry))
-            throw new IOException("Invalid Orbit portable cache.");
+            throw new IOException("Invalid Pagoda portable cache.");
         var profile = locations.Fixture != null ? "--user-data-dir=" + locations.Data :
             args.FirstOrDefault(arg => arg.StartsWith("--user-data-dir=", StringComparison.Ordinal));
         var settings = new ProcessStartInfo(app, profile == null ? "" : Quote(profile));
@@ -281,24 +285,27 @@ internal static class OrbitLauncher
     {
         string destination = locations.InstallDirectory;
         // Only the existing, marked per-user install may accept an updater handoff.
-        if (updating && !HasMarker(destination, Marker, MarkerValue))
-            throw new IOException("The target is not an installed copy of Orbit.");
+        string old = HasMarker(locations.OldDirectory, Marker, MarkerValue) ? locations.OldDirectory : null;
+        string current = HasMarker(destination, Marker, MarkerValue) ? destination : old;
+        if (updating && current == null)
+            throw new IOException("The target is not an installed copy of Pagoda.");
         if (!silent && !updating && locations.Fixture == null &&
-            MessageBox.Show("Install Orbit for this Windows account?\n\n" + destination, "Orbit Setup",
+            MessageBox.Show("Install Pagoda for this Windows account?\n\n" + destination, "Pagoda Setup",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
             return 0;
 
         if (Directory.Exists(destination) && !HasMarker(destination, Marker, MarkerValue))
-            throw new IOException("The destination is not an Orbit installation.");
+            throw new IOException("The destination is not a Pagoda installation.");
         MakeDirectory(locations.Programs);
         MakeDirectory(locations.Menu);
         bool createDesktop = !String.IsNullOrWhiteSpace(locations.Desktop) &&
-            (!updating || File.Exists(Path.Combine(locations.Desktop, "Orbit.lnk")));
+            (!updating || File.Exists(Path.Combine(locations.Desktop, "Pagoda.lnk")) || IsOldShortcut(locations, locations.Desktop, "Orbit.lnk", OldAppFile));
         if (createDesktop) MakeDirectory(locations.Desktop);
 
         string nonce = Guid.NewGuid().ToString("N");
         string staging = Path.Combine(locations.Programs, "Orbit-staging-" + nonce);
         string previous = Path.Combine(locations.Programs, "Orbit-previous-" + nonce);
+        string previousOld = Path.Combine(locations.Programs, "Orbit-previous-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
         try
         {
@@ -311,41 +318,52 @@ internal static class OrbitLauncher
             {
                 // The updater starts Setup just before quitting. Wait for the executable to
                 // be released without terminating any process or replacing a locked install.
-                string executable = Path.Combine(destination, AppFile);
+                string executable = Path.Combine(current, current == old ? OldAppFile : AppFile);
                 if (!IsPlainPath(executable)) throw new IOException("Invalid application path.");
                 for (int retry = 0; ; retry++)
                 {
                     try { using (File.Open(executable, FileMode.Open, FileAccess.Read, FileShare.None)) { } break; }
                     catch (IOException) { if (retry == 100) throw; Thread.Sleep(200); }
                 }
-                if (!HasMarker(destination, Marker, MarkerValue)) throw new IOException("Installation changed.");
+                if (!HasMarker(current, Marker, MarkerValue)) throw new IOException("Installation changed.");
             }
-            if (Directory.Exists(destination)) MoveDirectory(destination, previous, true);
-            try { MoveDirectory(staging, destination); }
+            if (old != null) MoveDirectory(old, previousOld, true);
+            try
+            {
+                if (Directory.Exists(destination)) MoveDirectory(destination, previous, true);
+                try { MoveDirectory(staging, destination); }
+                catch
+                {
+                    if (Directory.Exists(previous) && !Directory.Exists(destination)) MoveDirectory(previous, destination);
+                    throw;
+                }
+            }
             catch
             {
-                if (Directory.Exists(previous) && !Directory.Exists(destination)) MoveDirectory(previous, destination);
+                if (old != null && Directory.Exists(previousOld) && !Directory.Exists(old)) MoveDirectory(previousOld, old);
                 throw;
             }
         }
         finally { CleanStage(staging, locations.Programs, "Orbit-staging-"); }
         CleanStage(previous, locations.Programs, "Orbit-previous-");
+        CleanStage(previousOld, locations.Programs, "Orbit-previous-");
         RemovePreviousCopies(locations);
 
-        SetShortcut(locations, locations.Menu, "Orbit.lnk", AppFile, true);
-        if (createDesktop) SetShortcut(locations, locations.Desktop, "Orbit.lnk", AppFile, true);
-        SetShortcut(locations, locations.Menu, "Uninstall Orbit.lnk", Uninstaller, true);
+        SetShortcut(locations, locations.Menu, "Pagoda.lnk", AppFile, true);
+        if (createDesktop) SetShortcut(locations, locations.Desktop, "Pagoda.lnk", AppFile, true);
+        SetShortcut(locations, locations.Menu, "Uninstall Pagoda.lnk", Uninstaller, true);
         SetRegistry(locations, true);
-        if (locations.Fixture == null && updating) StartInstalled(destination);
+        RemoveOldEntries(locations);
+        if (locations.Fixture == null && updating) StartInstalled(Path.Combine(destination, AppFile));
         else if (!silent && locations.Fixture == null)
-            MessageBox.Show("Orbit was installed for this Windows account.", "Orbit Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("Pagoda was installed for this Windows account.", "Pagoda Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
     }
 
-    private static void StartInstalled(string destination)
+    private static void StartInstalled(string executable)
     {
-        var start = new ProcessStartInfo(Path.Combine(destination, AppFile));
-        start.WorkingDirectory = destination;
+        var start = new ProcessStartInfo(executable);
+        start.WorkingDirectory = Path.GetDirectoryName(executable);
         start.UseShellExecute = false;
         start.EnvironmentVariables.Remove("ELECTRON_RUN_AS_NODE");
         start.EnvironmentVariables.Remove("NODE_OPTIONS");
@@ -359,18 +377,20 @@ internal static class OrbitLauncher
         bool reopened = false;
         try
         {
-            string executable = Path.Combine(destination, AppFile);
-            if (HasMarker(destination, Marker, MarkerValue) && IsPlainPath(executable) && File.Exists(executable))
+            bool moved = HasMarker(destination, Marker, MarkerValue);
+            if (!moved) destination = locations.OldDirectory;
+            string executable = Path.Combine(destination, moved ? AppFile : OldAppFile);
+            if (HasMarker(destination, Marker, MarkerValue) && File.Exists(executable) && IsPlainPath(executable))
             {
-                StartInstalled(destination);
+                StartInstalled(executable);
                 reopened = true;
             }
         }
         catch (Exception) { }
         MessageBox.Show(reopened
-                ? "Orbit could not install the update, so the current version was opened again. Close other Orbit windows, then choose Restart to update to try again."
-                : "Orbit could not install the update. Open Orbit from the Start menu, or download the installer again.",
-            "Orbit", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                ? "Pagoda could not install the update, so the current version was opened again. Close other Pagoda windows, then choose Restart to update to try again."
+                : "Pagoda could not install the update. Open Pagoda from the Start menu, or download the installer again.",
+            "Pagoda", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     private static string AppIconPath(Locations locations)
@@ -400,13 +420,37 @@ internal static class OrbitLauncher
         else File.Delete(shortcut);
     }
 
+    private static bool IsOldShortcut(Locations locations, string folder, string name, string executable)
+    {
+        if (String.IsNullOrWhiteSpace(folder)) return false;
+        string shortcut = Path.Combine(folder, name);
+        if (!File.Exists(shortcut) || !IsPlainPath(shortcut)) return false;
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+        return SamePath(shell.CreateShortcut(shortcut).TargetPath as string, Path.Combine(locations.OldDirectory, executable));
+    }
+
+    /// Takes away the shortcuts and the uninstall entry that point to the old folder, once it is gone. Others stay.
+    private static void RemoveOldEntries(Locations locations)
+    {
+        if (Directory.Exists(locations.OldDirectory)) return;
+        foreach (string folder in new[] { locations.Menu, locations.Desktop })
+            if (IsOldShortcut(locations, folder, "Orbit.lnk", OldAppFile)) File.Delete(Path.Combine(folder, "Orbit.lnk"));
+        if (IsOldShortcut(locations, locations.Menu, "Uninstall Orbit.lnk", Uninstaller))
+            File.Delete(Path.Combine(locations.Menu, "Uninstall Orbit.lnk"));
+        if (locations.Fixture != null) return;
+        bool owned;
+        using (var entry = Registry.CurrentUser.OpenSubKey(OldRegistryPath))
+            owned = entry != null && SamePath(entry.GetValue("InstallLocation") as string, locations.OldDirectory);
+        if (owned) Registry.CurrentUser.DeleteSubKey(OldRegistryPath, false);
+    }
+
     private static void SetRegistry(Locations locations, bool install)
     {
         var command = Quote(Path.Combine(locations.InstallDirectory, Uninstaller));
         if (locations.Fixture != null)
         {
             string file = Path.Combine(locations.Fixture, "uninstall-entry.txt");
-            if (install) File.WriteAllLines(file, new[] { "Orbit Desktop", locations.InstallDirectory, command, Version() });
+            if (install) File.WriteAllLines(file, new[] { "Pagoda Desktop", locations.InstallDirectory, command, Version() });
             else if (File.Exists(file) && IsPlainPath(file) && File.ReadAllLines(file).Contains(command)) File.Delete(file);
             return;
         }
@@ -414,7 +458,7 @@ internal static class OrbitLauncher
         using (var existing = Registry.CurrentUser.OpenSubKey(RegistryPath))
         {
             if (existing != null && !SamePath(existing.GetValue("InstallLocation") as string, locations.InstallDirectory))
-                throw new IOException("Another app owns the Orbit registry entry.");
+                throw new IOException("Another app owns the Pagoda registry entry.");
         }
         if (!install)
         {
@@ -423,7 +467,7 @@ internal static class OrbitLauncher
         }
         using (var entry = Registry.CurrentUser.CreateSubKey(RegistryPath))
         {
-            entry.SetValue("DisplayName", "Orbit Desktop");
+            entry.SetValue("DisplayName", "Pagoda Desktop");
             entry.SetValue("InstallLocation", locations.InstallDirectory);
             entry.SetValue("UninstallString", command);
             entry.SetValue("QuietUninstallString", command + " /S");
@@ -440,15 +484,15 @@ internal static class OrbitLauncher
         string destination = locations.InstallDirectory;
         string source = Assembly.GetExecutingAssembly().Location;
         if (!SamePath(source, Path.Combine(destination, Uninstaller)) || !HasMarker(destination, Marker, MarkerValue))
-            throw new IOException("This is not an Orbit installation.");
+            throw new IOException("This is not a Pagoda installation.");
         bool removeData = removeFixtureData && locations.Fixture != null;
         if (!silent && locations.Fixture == null)
         {
-            if (MessageBox.Show("Remove Orbit Desktop from this Windows account?", "Uninstall Orbit",
+            if (MessageBox.Show("Remove Pagoda Desktop from this Windows account?", "Uninstall Pagoda",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 0;
             if (Directory.Exists(locations.Data))
-                removeData = MessageBox.Show("Also delete Orbit Desktop’s chats, settings, and saved connections?\n\nChoose No to keep your data.",
-                    "Uninstall Orbit", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+                removeData = MessageBox.Show("Also delete Pagoda Desktop’s chats, settings, and saved connections?\n\nChoose No to keep your data.",
+                    "Uninstall Pagoda", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
         string stage = Path.Combine(locations.WorkerRoot, "Orbit-uninstall-" + Guid.NewGuid().ToString("N"));
@@ -473,9 +517,9 @@ internal static class OrbitLauncher
     private static void Uninstall(Locations locations, bool removeData)
     {
         string destination = locations.InstallDirectory;
-        if (!HasMarker(destination, Marker, MarkerValue)) throw new IOException("This is not an Orbit installation.");
+        if (!HasMarker(destination, Marker, MarkerValue)) throw new IOException("This is not a Pagoda installation.");
         if (removeData && Directory.Exists(locations.Data) && !IsPlainPath(locations.Data))
-            throw new IOException("Invalid Orbit data folder.");
+            throw new IOException("Invalid Pagoda data folder.");
         foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AppFile)))
         {
             using (process)
@@ -485,7 +529,7 @@ internal static class OrbitLauncher
                 catch (System.ComponentModel.Win32Exception) { continue; }
                 catch (InvalidOperationException) { continue; }
                 if (SamePath(executable, Path.Combine(destination, AppFile)))
-                    throw new IOException("Close Orbit before uninstalling.");
+                    throw new IOException("Close Pagoda before uninstalling.");
             }
         }
         string stage = Path.Combine(locations.Programs, "Orbit-removed-" + Guid.NewGuid().ToString("N"));
@@ -497,13 +541,13 @@ internal static class OrbitLauncher
             throw;
         }
         // Remove only shortcuts whose targets belong to this installation.
-        SetShortcut(locations, locations.Menu, "Orbit.lnk", AppFile, false);
-        SetShortcut(locations, locations.Desktop, "Orbit.lnk", AppFile, false);
-        SetShortcut(locations, locations.Menu, "Uninstall Orbit.lnk", Uninstaller, false);
+        SetShortcut(locations, locations.Menu, "Pagoda.lnk", AppFile, false);
+        SetShortcut(locations, locations.Desktop, "Pagoda.lnk", AppFile, false);
+        SetShortcut(locations, locations.Menu, "Uninstall Pagoda.lnk", Uninstaller, false);
         SetRegistry(locations, false);
         RemovePreviousCopies(locations);
         if (removeData && Directory.Exists(locations.Data)) DeleteTree(locations.Data);
-        if (locations.Fixture != null) File.WriteAllText(Path.Combine(locations.Fixture, "uninstall-complete"), "Orbit uninstalled");
+        if (locations.Fixture != null) File.WriteAllText(Path.Combine(locations.Fixture, "uninstall-complete"), "Pagoda uninstalled");
     }
 
     private static void DeleteTree(string directory)
@@ -518,7 +562,7 @@ internal static class OrbitLauncher
         Directory.Delete(directory);
     }
 
-    // Right after Orbit quits, Windows can keep its executable open for a moment, so one
+    // Right after Pagoda quits, Windows can keep its executable open for a moment, so one
     // attempt could strand a partial copy. Retry briefly; a later install or uninstall sweeps it.
     private static void CleanStage(string directory, string parent, string prefix)
     {
@@ -539,7 +583,7 @@ internal static class OrbitLauncher
         }
     }
 
-    /// Removes replaced copies an earlier update could not delete. Only marked Orbit folders qualify.
+    /// Removes replaced copies an earlier update could not delete. Only marked Pagoda folders qualify.
     private static void RemovePreviousCopies(Locations locations)
     {
         const string prefix = "Orbit-previous-";

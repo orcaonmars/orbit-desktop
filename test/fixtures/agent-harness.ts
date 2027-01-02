@@ -22,7 +22,7 @@ export const logged = async (key: string) => (await entries()).filter(item => ke
 export const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 export const until = (check: () => unknown) => vi.waitFor(check, slow);
 
-/** Puts a program on the PATH the way npm does, so Orbit finds it like the real one. */
+/** Puts a program on the PATH the way npm does, so Pagoda finds it like the real one. */
 export async function install(program: string, fixture: string, ...first: string[]) {
   const bin = join(base, 'bin');
   // The agent and the exec provider must resolve the same npm entry on Windows.
@@ -59,7 +59,7 @@ beforeEach(async () => {
   fleet = service();
   await fleet.start();
 });
-/** Another Orbit on the same data, as after a restart. */
+/** Another Pagoda on the same data, as after a restart. */
 export async function restart() {
   await fleet.dispose();
   fleet = service();

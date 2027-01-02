@@ -53,7 +53,7 @@ describe('fleet store', () => {
     expect(raw).not.toContain('sk-secret-value');
   });
 
-  it('resumes tasks that were running when Orbit closed, but keeps queued ones paused', async () => {
+  it('resumes tasks that were running when Pagoda closed, but keeps queued ones paused', async () => {
     const store = new FleetStore(dir);
     await store.saveTask(task({ status: 'running', health: 'stalled' }));
     const [loaded] = await new FleetStore(dir).loadTasks();

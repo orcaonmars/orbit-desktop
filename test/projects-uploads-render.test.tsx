@@ -102,10 +102,10 @@ describe('AttachmentList', () => {
   it('shows an error with a retry button only when the source file is kept', () => {
     const source = new File(['x'], 'broken.txt');
     const html = renderToStaticMarkup(<AttachmentList open={noop} retry={noop} remove={noop} rows={[
-      { key: 'a', name: 'broken.txt', error: 'Orbit could not read broken.txt.', source },
+      { key: 'a', name: 'broken.txt', error: 'Pagoda could not read broken.txt.', source },
       { key: 'b', name: 'eleventh.txt', error: 'You can add up to 10 files to one message.' },
     ]}/>);
-    expect(html).toContain('class="upload-chip upload-error" title="Orbit could not read broken.txt." disabled=""');
+    expect(html).toContain('class="upload-chip upload-error" title="Pagoda could not read broken.txt." disabled=""');
     expect(count(html, '>Retry</button>')).toBe(1);
     expect(html).toContain('aria-label="Retry broken.txt"');
     expect(count(html, 'class="remove-upload"')).toBe(2);

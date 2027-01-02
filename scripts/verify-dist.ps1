@@ -11,10 +11,10 @@ if (!$Version) { $Version = (Get-Content (Join-Path $root 'package.json') -Raw |
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Use a three-part package version.' }
 $releaseName = if ($Version -eq '0.1.0') { 'release' } else { "release-$Version" }
 $release = Join-Path $root $releaseName
-$setup = Join-Path $release "Orbit-Setup-$Version-x64.exe"
-$portable = Join-Path $release "Orbit-Portable-$Version-x64.exe"
+$setup = Join-Path $release "Pagoda-Setup-$Version-x64.exe"
+$portable = Join-Path $release "Pagoda-Portable-$Version-x64.exe"
 
-$portableZip = Join-Path $release "Orbit-Portable-$Version-x64.zip"
+$portableZip = Join-Path $release "Pagoda-Portable-$Version-x64.zip"
 $verifyIcons = [version]$Version -ge [version]'0.2.1'
 if ($verifyIcons) {
     Add-Type -AssemblyName System.Drawing
@@ -96,7 +96,7 @@ function Test-OrbitIcon([IntPtr]$Handle, [string]$Source) {
                 }
             }
             $missing = @($wanted.Keys | Where-Object { !$found[$_] } | Sort-Object)
-            if ($missing.Count) { throw "Orbit's icon colors ($($missing -join ', ')) were missing from $Source" }
+            if ($missing.Count) { throw "Pagoda's icon colors ($($missing -join ', ')) were missing from $Source" }
         } finally { $bitmap.Dispose() }
     } finally { $icon.Dispose() }
 }
@@ -157,7 +157,7 @@ function Test-Package([string]$File) {
 }
 
 function Get-AppProcesses([string]$Prefix) {
-    Get-CimInstance Win32_Process -Filter "Name='Orbit.exe'" |
+    Get-CimInstance Win32_Process -Filter "Name='Pagoda.exe'" |
         Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($Prefix, [StringComparison]::OrdinalIgnoreCase) }
 }
 
@@ -184,7 +184,7 @@ function Measure-IdleApp([string]$Prefix) {
             !($after | Where-Object { $_.CommandLine -match '(?:^|\s)--type=renderer(?:\s|$)' }) -or
             (Compare-Object $before $after -Property ProcessId, CreationDate)) { continue }
         $ids = @($after.ProcessId)
-        $memory = @(Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'Orbit%'" |
+        $memory = @(Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "Name LIKE 'Pagoda%'" |
             Where-Object { $_.IDProcess -in $ids })
         if ($memory.Count -ne $ids.Count -or (Compare-Object $ids @($memory.IDProcess))) { continue }
         $ticks = 0.0
@@ -200,7 +200,7 @@ function Measure-IdleApp([string]$Prefix) {
         "Idle over $([math]::Round($seconds, 2)) s for $($ids.Count) processes. CPU $([math]::Round($cpu, 3))%, private working set $privateBytes bytes, summed working sets $totalBytes bytes."
         return
     }
-    throw 'Could not get a stable set of installed Orbit processes for the idle sample.'
+    throw 'Could not get a stable set of installed Pagoda processes for the idle sample.'
 }
 
 function Test-App([string]$File, [string]$Arguments, [string]$Under, [bool]$CheckWindowIcon = $false, [switch]$MeasureStartup) {
@@ -222,28 +222,28 @@ function Test-App([string]$File, [string]$Arguments, [string]$Under, [bool]$Chec
             "Installed window visible in $($startup.ElapsedMilliseconds) ms."
         }
         do {
-            if ($launcher.HasExited) { throw "Orbit exited before starting a renderer ($($launcher.ExitCode))." }
+            if ($launcher.HasExited) { throw "Pagoda exited before starting a renderer ($($launcher.ExitCode))." }
             $fixtureProcesses = @(Get-AppProcesses $prefix)
             $renderer = $fixtureProcesses | Where-Object { $_.CommandLine -match '(?:^|\s)--type=renderer(?:\s|$)' }
             $ready = $renderer -and (Test-Path -LiteralPath (Join-Path $profile 'Code Cache') -PathType Container)
             if (!$ready) { Start-Sleep -Milliseconds 350 }
         } until ($ready -or (Get-Date) -ge $deadline)
         if (!$ready) {
-            throw 'The isolated Orbit renderer or profile did not initialize.'
+            throw 'The isolated Pagoda renderer or profile did not initialize.'
         }
         $ids = @($fixtureProcesses | Select-Object -ExpandProperty ProcessId)
         $tcp = @(Get-NetTCPConnection -State Listen | Where-Object { $_.OwningProcess -in $ids })
         $udp = @(Get-NetUDPEndpoint | Where-Object { $_.OwningProcess -in $ids })
-        if ($tcp.Count -or $udp.Count) { throw 'A packaged Orbit process opened a listening endpoint.' }
+        if ($tcp.Count -or $udp.Count) { throw 'A packaged Pagoda process opened a listening endpoint.' }
         if ($verifyIcons -and $CheckWindowIcon) {
             do {
                 $launcher.Refresh()
                 $window = $launcher.MainWindowHandle
                 if ($window -eq [IntPtr]::Zero) { Start-Sleep -Milliseconds 150 }
             } until ($window -ne [IntPtr]::Zero -or (Get-Date) -ge $deadline)
-            if ($window -eq [IntPtr]::Zero) { throw 'The installed Orbit window did not become interactive.' }
-            Test-OrbitIcon ([OrbitPackageNative]::WindowIcon($window)) 'the installed Orbit window taskbar icon'
-            'Windows loaded the new icon for the installed Orbit window.'
+            if ($window -eq [IntPtr]::Zero) { throw 'The installed Pagoda window did not become interactive.' }
+            Test-OrbitIcon ([OrbitPackageNative]::WindowIcon($window)) 'the installed Pagoda window taskbar icon'
+            'Windows loaded the new icon for the installed Pagoda window.'
         }
         if ($MeasureStartup) { Measure-IdleApp $prefix }
     } finally {
@@ -313,23 +313,32 @@ function Test-HostedInstall {
     }
     $menu = [Environment]::GetFolderPath('Programs', 'Create')
     $desktop = [Environment]::GetFolderPath('DesktopDirectory', 'Create')
-    $folder = Join-Path $env:LOCALAPPDATA 'Programs\Orbit'
-    $app = Join-Path $folder 'Orbit.exe'
+    $folder = Join-Path $env:LOCALAPPDATA 'Programs\Pagoda'
+    $app = Join-Path $folder 'Pagoda.exe'
     $uninstall = Join-Path $folder 'Uninstall.exe'
     $icon = Join-Path $folder 'resources\app\dist\ui\orbit.ico'
-    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Orbit'
-    $links = @((Join-Path $menu 'Orbit.lnk'), (Join-Path $desktop 'Orbit.lnk'))
-    $removeLink = Join-Path $menu 'Uninstall Orbit.lnk'
-    $paths = $links + @($folder, $key, $removeLink)
+    $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Pagoda'
+    $links = @((Join-Path $menu 'Pagoda.lnk'), (Join-Path $desktop 'Pagoda.lnk'))
+    $removeLink = Join-Path $menu 'Uninstall Pagoda.lnk'
+    $old = Join-Path $env:LOCALAPPDATA 'Programs\Orbit'
+    $oldKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Orbit'
+    $paths = $links + @($folder, $key, $removeLink, $old, $oldKey)
     foreach ($path in $paths) {
-        if (Test-Path -LiteralPath $path) { throw 'Refusing to touch an existing Orbit installation.' }
+        if (Test-Path -LiteralPath $path) { throw 'Refusing to touch an existing Pagoda installation.' }
     }
     # The app and installer must not need Node, npm or a shell on PATH.
     $previousPath = $env:PATH
     try {
         $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+        # A copy from when the app was called Orbit. Setup moves it and takes its entry out of Windows.
+        New-Item -Path $old -ItemType Directory | Out-Null
+        [IO.File]::WriteAllText((Join-Path $old '.orbit-install'), 'Orbit Desktop')
+        [IO.File]::WriteAllText((Join-Path $old 'Orbit.exe'), 'previous')
+        New-Item -Path $oldKey | Out-Null
+        Set-ItemProperty -LiteralPath $oldKey -Name InstallLocation -Value $old
         Invoke-Package $setup '/S'
         try {
+            foreach ($path in @($old, $oldKey)) { if (Test-Path -LiteralPath $path) { throw "Setup left $path" } }
             $record = Get-ItemProperty -LiteralPath $key
             if ($record.Publisher -cne 'Orcaonmars' -or $record.DisplayVersion -ne $Version -or
                 $record.InstallLocation -ne $folder -or $record.DisplayIcon -ne $icon -or
@@ -340,7 +349,7 @@ function Test-HostedInstall {
             foreach ($link in $links) {
                 $shortcut = $shell.CreateShortcut($link)
                 if ($shortcut.TargetPath -ne $app -or $shortcut.IconLocation.Split(',')[0] -ne $icon) {
-                    throw 'Incorrect Orbit shortcut target or icon.'
+                    throw 'Incorrect Pagoda shortcut target or icon.'
                 }
             }
             if ($shell.CreateShortcut($removeLink).TargetPath -ne $uninstall) { throw 'Missing uninstall shortcut.' }
@@ -399,10 +408,10 @@ $cacheRoot = [IO.Path]::GetFullPath((Join-Path $root '.cache'))
 $fixture = Join-Path $cacheRoot ('package-smoke-' + [guid]::NewGuid().ToString('N'))
 $profile = Join-Path $fixture 'user-data'
 $cache = Join-Path $fixture 'cache'
-$installed = Join-Path $fixture 'Programs/Orbit'
-$appLink = Join-Path $fixture 'Start Menu/Orbit.lnk'
-$desktopLink = Join-Path $fixture 'Desktop/Orbit.lnk'
-$uninstallLink = Join-Path $fixture 'Start Menu/Uninstall Orbit.lnk'
+$installed = Join-Path $fixture 'Programs/Pagoda'
+$appLink = Join-Path $fixture 'Start Menu/Pagoda.lnk'
+$desktopLink = Join-Path $fixture 'Desktop/Pagoda.lnk'
+$uninstallLink = Join-Path $fixture 'Start Menu/Uninstall Pagoda.lnk'
 $registration = Join-Path $fixture 'uninstall-entry.txt'
 $userFile = Join-Path $profile 'orbit-v1.json'
 $sample = '{"firstRun":false,"theme":"dark","connections":[],"threads":[],"prompts":[],"personas":[]}'
@@ -415,7 +424,7 @@ try {
     if ($HostedInstall) { Test-HostedInstall }
     $extracted = Join-Path $fixture 'Portable ZIP'
     [IO.Compression.ZipFile]::ExtractToDirectory($portableZip, $extracted)
-    $extractedApp = Join-Path $extracted 'Orbit.exe'
+    $extractedApp = Join-Path $extracted 'Pagoda.exe'
     if (Test-Path -LiteralPath (Join-Path $extracted '.orbit-install')) { throw 'Portable app marked as installed.' }
     Test-Hardening $extractedApp -Tamper
     Test-App $extractedApp ('"--user-data-dir=' + $profile + '"') $extracted $true
@@ -431,20 +440,20 @@ try {
     Remove-Item -LiteralPath $installed
 
     Invoke-Package $setup $fixtureArg
-    $app = Join-Path $installed 'Orbit.exe'
+    $app = Join-Path $installed 'Pagoda.exe'
     $uninstall = Join-Path $installed 'Uninstall.exe'
     $shell = New-Object -ComObject WScript.Shell
     if ($shell.CreateShortcut($desktopLink).TargetPath -ne $app -or
         $shell.CreateShortcut($appLink).TargetPath -ne $app -or
         $shell.CreateShortcut($uninstallLink).TargetPath -ne $uninstall) { throw 'Unexpected shortcut target.' }
     $record = @(Get-Content -LiteralPath $registration)
-    if ($record.Count -ne 4 -or $record[0] -ne 'Orbit Desktop' -or $record[1] -ne $installed -or
+    if ($record.Count -ne 4 -or $record[0] -ne 'Pagoda Desktop' -or $record[1] -ne $installed -or
         $record[2] -ne ('"' + $uninstall + '"') -or $record[3] -ne $Version) { throw 'Unexpected test uninstall entry.' }
     if ($verifyIcons) {
         $iconPath = Join-Path $installed 'resources/app/dist/ui/orbit.ico'
         $iconLocation = $shell.CreateShortcut($appLink).IconLocation
         if (!(Test-Path -LiteralPath $iconPath -PathType Leaf) -or $iconLocation.Split(',')[0] -ne $iconPath) {
-            throw 'The installed Orbit shortcut did not select the bundled icon.'
+            throw 'The installed Pagoda shortcut did not select the bundled icon.'
         }
     }
     if (!(Test-Path -LiteralPath (Join-Path $installed 'resources/app-update.yml'))) { throw 'Missing updater configuration.' }
@@ -466,7 +475,7 @@ try {
     if ($entries.Count -ne 1 -or $entries[0].Name -notmatch ('^' + [regex]::Escape($Version) + '-[a-f0-9]{16}$')) {
         throw 'Unexpected portable cache directory.'
     }
-    Test-Hardening (Join-Path $entries[0].FullName 'Orbit.exe')
+    Test-Hardening (Join-Path $entries[0].FullName 'Pagoda.exe')
     $marker = Join-Path $entries[0].FullName '.orbit-install'
     $originalMarker = Get-Item -LiteralPath $marker
     [IO.File]::WriteAllText((Join-Path $entries[0].FullName 'keep-for-second-run'), 'fixture cache reused')

@@ -5,7 +5,7 @@ const maxReport = 4000;
 const maxCauses = 3;
 /** Windows opens addresses of at most 2,081 characters. */
 export const maxAddress = 2000;
-const title = 'Orbit Desktop closed or stopped unexpectedly';
+const title = 'Pagoda Desktop closed or stopped unexpectedly';
 
 const plain = (value: unknown, pattern: RegExp, otherwise: string) => typeof value === 'string' && pattern.test(value) ? value : otherwise;
 
@@ -57,7 +57,7 @@ export const crashIssueAddress = (report: string) => fitted(report, text => 'htt
 export const crashMailAddress = (report: string) => fitted(report, text => 'mailto:orcaonmars@gmail.com?subject='
   + encodeURIComponent(title) + '&body=' + encodeURIComponent('What were you doing?\n\n\nReport\n' + text));
 
-/** One report, kept on this PC until the owner sends or drops it. Orbit never uploads it. */
+/** One report, kept on this PC until the owner sends or drops it. Pagoda never uploads it. */
 export class CrashReports {
   constructor(private readonly path: string, private readonly versions: string) {}
 

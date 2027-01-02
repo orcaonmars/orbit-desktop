@@ -219,7 +219,7 @@ describe('pairing code edges', () => {
   });
 
   it('refuses codes from other apps and damaged bodies', () => {
-    expect(() => decodeQr('otherapp:1:abc')).toThrow(/not an Orbit Desk/);
+    expect(() => decodeQr('otherapp:1:abc')).toThrow(/not a Pagoda Desk/);
     const body = (value: unknown) => qrPrefix + Buffer.from(JSON.stringify(value)).toString('base64url');
     expect(() => decodeQr(body({ v: 2, k: '', i: '', c: '', h: [], p: 1 }))).toThrow(/damaged/);
     expect(() => decodeQr(body({ v: 1, k: '', i: '', c: '', h: 'host', p: 1 }))).toThrow(/damaged/);

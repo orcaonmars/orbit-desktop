@@ -26,7 +26,7 @@ function hurry() {
   vi.stubGlobal('setInterval', (work: () => void, ms: number) => every(work, ms / 50));
 }
 
-/** One Orbit process. The next one can open the same folder. */
+/** One Pagoda process. The next one can open the same folder. */
 async function boot(name = 'data', now = Date.now) {
   const data = join(directory, name), saved = new Map<string, string>();
   await mkdir(data, { recursive: true });
@@ -67,7 +67,7 @@ describe('ten workers under one lead run with a cap of one cent', () => {
   const rate = { input: 0.01, output: 0.05 };
 
   it.each([1, 2, 3, 4, 5])('never lets the provider bill more than the cap (order %i)', async seed => {
-    // Orbit runs three lead workers at a time and gives each at least a cent. Here ten real ones race for the same cent.
+    // Pagoda runs three lead workers at a time and gives each at least a cent. Here ten real ones race for the same cent.
     Object.assign(leadLimits, { parallel: 10 });
     Object.assign(planLimits, { parallel: 10 });
     Object.assign(fleetLimits, { minSpendCapUsd: 0.0001 });
@@ -106,7 +106,7 @@ describe('ten workers under one lead run with a cap of one cent', () => {
     // It was a race: many replies were under way at once, and they were real money.
     expect(provider.most).toBe(10);
     expect(total()).toBeGreaterThan(cent / 5);
-    // Orbit never shows less than what the provider bills.
+    // Pagoda never shows less than what the provider bills.
     const { spentMicros, heldMicros = 0 } = run();
     expect(spentMicros + heldMicros).toBeGreaterThanOrEqual(total());
     expect(spentMicros + heldMicros).toBeLessThanOrEqual(cent);
@@ -198,11 +198,11 @@ describe('one reply', () => {
     expect(taskOf(service, id).unknownReplies).toBeUndefined();
   });
 
-  it('stays spent when Orbit closes in the middle of it, however often that happens', async () => {
+  it('stays spent when Pagoda closes in the middle of it, however often that happens', async () => {
     let service!: FleetService, id = '', billed = 0;
     for (let round = 0; ; round++) {
       let release!: () => void;
-      // This Orbit never sees the end of the reply. Its last saved files are what the next one finds.
+      // This Pagoda never sees the end of the reply. Its last saved files are what the next one finds.
       const provider = billingProvider(round, { fail: 0, hold: new Promise<void>(done => { release = done; }) });
       vi.stubGlobal('fetch', provider.fetch);
       const name = 'data-' + round;

@@ -64,7 +64,7 @@ it('says so while it works and afterwards', async () => {
   } finally { network.mockRestore(); }
   expect(views.find(view => view.state === 'planning')?.instructed).toBe(true);
   expect(session.lastRecord('task')?.instructed).toBe(true);
-  const notice = 'This page is trying to give Orbit instructions. Orbit ignored it.';
+  const notice = 'This page is trying to give Pagoda instructions. Pagoda ignored it.';
   expect(renderToStaticMarkup(<DriveRow actions={[{ op: 'click', target: 'Next' }]} instructed/>)).toContain(notice);
   expect(renderToStaticMarkup(<DriveRow actions={[]} instructed output="Dry-run"/>)).toContain(notice);
   expect(renderToStaticMarkup(<DriveRow actions={[{ op: 'click', target: 'Next' }]}/>)).not.toContain(notice);

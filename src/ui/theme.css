@@ -278,7 +278,7 @@ p,h1,h2,h3 { margin:0; }
   align-items:center; text-align:center; padding:var(--space-4) 0 var(--space-6); }
 .welcome h1 { font:600 var(--type-heading)/1.15 var(--ui-font); letter-spacing:-.02em; }
 .welcome p { color:var(--muted); font-size:var(--type-reading); line-height:1.5; margin:var(--space-2) 0 var(--space-8); }
-/* The empty chat sits over the message box and lines up with it: the model's name, then only what Orbit itself can do. */
+/* The empty chat sits over the message box and lines up with it: the model's name, then only what Pagoda itself can do. */
 .empty-chat { width:min(768px,calc(100% - var(--space-12))); margin:auto auto var(--space-8); padding:var(--space-4) 0 0; align-items:stretch; text-align:left; }
 .empty-chat h1 { font-size:var(--type-number); letter-spacing:-.015em; color:var(--text); margin-bottom:var(--space-5); }
 .empty-chat > .mark { align-self:flex-start; margin-bottom:var(--space-3); }
@@ -312,7 +312,7 @@ p,h1,h2,h3 { margin:0; }
   font-size:var(--type-label); font-weight:600; white-space:nowrap; }
 .jump-latest:hover { border-color:var(--field-line); background:var(--surface-2); }
 @media (forced-colors:active) { .jump-latest { border:1px solid ButtonText; } }
-/* What Orbit is doing. The time gives way first, then how to stop, and only then are the words cut short. */
+/* What Pagoda is doing. The time gives way first, then how to stop, and only then are the words cut short. */
 .working-line { display:flex; align-items:center; gap:var(--space-2); min-width:0; margin:0 var(--space-4) var(--space-2);
   color:var(--muted); font-size:var(--type-note); line-height:20px; container:working / inline-size; }
 .working-line > :first-child,.working-line .mark { display:flex; }
@@ -1905,7 +1905,7 @@ label.fleet-choice { display: flex; gap: var(--space-2); align-items: flex-start
 .markdown code, .code-block, .code-head, .path-text, .side-panel pre, .command-console, kbd, .canvas-source pre,
 .canvas-editor-wrap textarea, .approval-object pre, .work-step-detail pre, .composer-option-label, .fleet-form textarea, .fleet-lead-checks textarea, .changes-name, .command-row pre, .diff-file .diff-code, .side-panel .diff-file .diff-code { font-variant-ligatures:none; }
 
-/* Form controls: Orbit's own chevron and accent-tinted checks in every theme */
+/* Form controls: Pagoda's own chevron and accent-tinted checks in every theme */
 select:not([multiple]) { appearance:none; padding-inline-end:var(--space-8); background:var(--inset) var(--select-arrow) no-repeat right 12px center / 16px; }
 select:not([multiple]):disabled { opacity:.6; }
 input[type=checkbox], input[type=radio] { accent-color:var(--accent); }

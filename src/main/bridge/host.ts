@@ -48,7 +48,7 @@ export interface HostDeps {
   models?: ModelBridge;
   /** What the settings agent waits for. A phone can only answer it. */
   settings?: SettingsBridge;
-  /** Work on pull requests. Missing until Orbit has read what it saved. */
+  /** Work on pull requests. Missing until Pagoda has read what it saved. */
   pulls?(): PullsBridge | undefined;
   name(): string;
   version(): string;
@@ -200,7 +200,7 @@ export function fleetView(task: FleetTask): FleetTaskView {
 }
 
 /** An agent runs an approved command itself, so the phone asks a second time. */
-export const agentRisk = 'The agent runs this itself, outside Orbit’s command sandbox';
+export const agentRisk = 'The agent runs this itself, outside Pagoda’s command sandbox';
 
 /** The whole request, or nothing when a phone can't show all of it. */
 export function agentStep(id: string, ask: AgentAsk): StepView | undefined {
@@ -242,13 +242,13 @@ export class PhoneHost implements DeskHost {
 
   private run(thread: Thread, work: () => Promise<unknown>) {
     void work().catch(() => {
-      if (this.isShared(thread.id)) this.deps.publish(thread.id, { event: 'error', message: 'Orbit could not finish this step. Check the desktop.' });
+      if (this.isShared(thread.id)) this.deps.publish(thread.id, { event: 'error', message: 'Pagoda could not finish this step. Check the desktop.' });
     })
       .finally(() => { try { this.changed(thread); } catch { /* A phone update never stops the task. */ } });
   }
 
   private ready(thread: Thread) {
-    if (this.deps.busy(thread)) throw new ProtocolError('busy', 'Orbit is still working on this task.');
+    if (this.deps.busy(thread)) throw new ProtocolError('busy', 'Pagoda is still working on this task.');
     if (thread.steps?.some(step => step.status === 'pending' || step.status === 'running')) throw new ProtocolError('busy', 'Answer the pending review first.');
   }
 
@@ -264,7 +264,7 @@ export class PhoneHost implements DeskHost {
     const thread = this.visible(id);
     if (this.deps.queue && (this.deps.busy(thread) || thread.steps?.some(step => step.status === 'pending' || step.status === 'running'))) {
       try { await this.deps.queue(thread, text); } catch (error) {
-        throw new ProtocolError('busy', error instanceof Error ? error.message : 'Orbit is still working on this task.');
+        throw new ProtocolError('busy', error instanceof Error ? error.message : 'Pagoda is still working on this task.');
       }
       this.changed(thread);
       return;
@@ -291,7 +291,7 @@ export class PhoneHost implements DeskHost {
     if (this.deps.busy(thread)) throw new ProtocolError('busy', 'Wait for the current response.');
     if (approve && step.name.startsWith('mcp__')) throw new ProtocolError('denied', 'Review the external tool arguments on the desktop.');
     if (approve && step.name === 'run_command' && stopText(commandDangers(String(step.params.command), thread.workspace)))
-      throw new ProtocolError('denied', 'Orbit won’t run this command, even with approval. Reject it to continue.');
+      throw new ProtocolError('denied', 'Pagoda won’t run this command, even with approval. Reject it to continue.');
     if (approve && !visibleReview(stepView(step))) throw new ProtocolError('denied', 'Review this step on the desktop to see it in full.');
     if (approve && step.risks?.length && !confirmRisk) throw new ProtocolError('denied', 'This command is marked Risky. Confirm it a second time to run it.');
     this.run(thread, () => this.deps.decide(thread, step, approve, note, confirmRisk));
@@ -314,7 +314,7 @@ export class PhoneHost implements DeskHost {
 
   async startSharedFleet(input: SharedFleetStart, grant: FleetFolderGrant): Promise<FleetTaskView> {
     const fleet = this.fleet();
-    if (!fleet.startShared) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a task in this folder.');
+    if (!fleet.startShared) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to start a task in this folder.');
     if (!this.deps.allows(grant.path) || !grant.current()) throw new ProtocolError('denied', 'This folder is no longer shared.');
     try {
       return fleetView(await fleet.startShared(input, grant));
@@ -345,7 +345,7 @@ export class PhoneHost implements DeskHost {
     // The lead's reasons can name files or Git errors. They are on the PC's own screen.
     try { review = await lead.review(); } catch {
       if (lead.update && lead.status().run?.clash) throw new ProtocolError('denied', 'Your branch changed some of the same files. Have a worker redo them first.');
-      throw new ProtocolError('denied', 'Orbit can’t prepare this review right now. Open it on the PC.');
+      throw new ProtocolError('denied', 'Pagoda can’t prepare this review right now. Open it on the PC.');
     }
     if (!allowed()) throw new ProtocolError('denied', reviewOff);
     return review === 'applied' ? { applied: true } : leadPhoneReview(run.id, review, phonePatch);
@@ -382,13 +382,13 @@ export class PhoneHost implements DeskHost {
 
   private starter(): LeadStarter {
     const lead = this.lead();
-    if (!lead.startShared || !lead.closing) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a goal from your phone.');
+    if (!lead.startShared || !lead.closing) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to start a goal from your phone.');
     return lead as LeadStarter;
   }
 
   private lead() {
     const { lead } = this.fleet();
-    if (!lead) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
+    if (!lead) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to use the Fleet lead.');
     return lead;
   }
 
@@ -415,7 +415,7 @@ export class PhoneHost implements DeskHost {
 
   answerFleet(id: string, text: string, revision?: string) {
     this.onSharedTask(id, (fleet, task) => {
-      if (!revision) throw new ProtocolError('denied', 'Update Orbit on your phone or answer on the PC.');
+      if (!revision) throw new ProtocolError('denied', 'Update Pagoda on your phone or answer on the PC.');
       if (fleetView(task).questionRevision !== revision) {
         throw new ProtocolError('denied', 'Review the latest question or answer on the PC.');
       }

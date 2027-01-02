@@ -20,7 +20,7 @@ describe('the answers', () => {
     expect(html).toContain('<span>Don’t run</span><kbd aria-hidden="true">3</kbd>');
     expect(html.indexOf('Run once')).toBeLessThan(html.indexOf('Don’t run'));
     expect(html.match(/class="primary"/g)).toHaveLength(1);
-    expect(html).toContain('placeholder="Tell Orbit what to do instead (optional)"');
+    expect(html).toContain('placeholder="Tell Pagoda what to do instead (optional)"');
   });
   it('put the project between them, without moving the no', () => {
     const standing = { label: 'Allow npm test in this project', allow: vi.fn() };
@@ -108,11 +108,11 @@ describe('the card', () => {
     expect(html).not.toContain('orbit-tool');
     expect(html).toContain('<strong>Can’t be undone</strong>');
   });
-  it('says whether the command gets the network, and why Orbit can’t turn it off', () => {
+  it('says whether the command gets the network, and why Pagoda can’t turn it off', () => {
     const card = (more: Partial<ToolStep>) => renderToStaticMarkup(<ApprovalCard step={step('run_command', { command: 'npm ci' }, { shell: true, ...more })} folder="C:/Work" messages={[]} diffOpen={false}
       toggleDiff={vi.fn()} allowInProject={vi.fn()} setFeedback={vi.fn()} confirming={false} setConfirming={vi.fn()} decide={vi.fn()}/>);
     expect(card({ network: true })).toContain('Runs in the sandbox · Network on</p>');
-    expect(card({ network: true, openAdapter: 'Tailscale' })).toContain('Network on. Orbit can’t turn it off while “Tailscale” is connected.</p>');
+    expect(card({ network: true, openAdapter: 'Tailscale' })).toContain('Network on. Pagoda can’t turn it off while “Tailscale” is connected.</p>');
     expect(card({ shell: false })).not.toContain('Network');
   });
   it('offers the project answer with the whole command in its label', () => {

@@ -20,7 +20,7 @@ export function safeArtifactKey(key: unknown): key is string {
 
 export function updateArtifactEdits(current: unknown, key: unknown, source: unknown): Record<string, string> {
   if (!safeArtifactKey(key) || typeof source !== 'string' || source.length > MAX_ARTIFACT_SOURCE_CHARS) {
-    throw new Error('This artifact is too large to keep in Orbit.');
+    throw new Error('This artifact is too large to keep in Pagoda.');
   }
   const entries = artifactEdits(current) ?? {};
   if (!Object.hasOwn(entries, key) && Object.keys(entries).length >= MAX_ARTIFACTS_PER_CHAT) {

@@ -45,7 +45,7 @@ describe('documents in a reply', () => {
   it('leave their words behind when the tags go', () => {
     expect(withoutTags('Intro\n<pdf title="A">\n# A\n</pdf>')).toBe('Intro\n\n# A');
     const thread = { title: 'T', messages: [{ id: '1', role: 'assistant', text: '<pdf title="A"># A</pdf>' }] } as unknown as Thread;
-    expect(chatMarkdown(thread, withoutTags)).toBe('# T\n\n## Orbit\n\n# A\n');
+    expect(chatMarkdown(thread, withoutTags)).toBe('# T\n\n## Pagoda\n\n# A\n');
   });
   it('get a short title and a safe file name', () => {
     expect(titleOf('Some words\n\n## The **real** [title](https://a.example)')).toBe('The real title');

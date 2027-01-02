@@ -1,5 +1,5 @@
 name: Suggest a feature
-description: Describe a task that could work better in Orbit Desktop.
+description: Describe a task that could work better in Pagoda Desktop.
 labels: ["enhancement"]
 body:
   - type: markdown

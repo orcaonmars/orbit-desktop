@@ -3,7 +3,7 @@ import type { SavedKeys } from './fleet/service';
 import { providerBinding } from './provider';
 
 /**
- * Lets Task fleet use keys saved in Settings. The window and `Orbit --task` share this,
+ * Lets Task fleet use keys saved in Settings. The window and `Pagoda --task` share this,
  * so a key linked from Settings works the same in both. Each read looks up the connection
  * again, so a key changed or removed in Settings applies at once.
  */

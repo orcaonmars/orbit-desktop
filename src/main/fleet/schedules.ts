@@ -5,7 +5,7 @@ export { describeRepeat } from '../../fleet-types';
 /** Runs kept per schedule, newest last. */
 export const scheduleHistory = 20;
 export const maxSchedules = 50;
-/** A run missed while Orbit was closed starts on the next launch if it is no older than this. */
+/** A run missed while Pagoda was closed starts on the next launch if it is no older than this. */
 export const catchUpWindowMs = 24 * 3_600_000;
 
 const timePattern = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -31,7 +31,7 @@ export function nextRun(schedule: Pick<FleetSchedule, 'repeat' | 'time' | 'day'>
     if (schedule.repeat === 'weekly' && weekday !== (schedule.day ?? 1)) continue;
     return next.getTime();
   }
-  throw new Error('Orbit could not work out the next run for this schedule.');
+  throw new Error('Pagoda could not work out the next run for this schedule.');
 }
 
 export interface ScheduleInput {
@@ -65,7 +65,7 @@ export function recordRun(schedule: FleetSchedule, run: FleetScheduleRun) {
 }
 
 /**
- * What a schedule should do at `now`: nothing yet, run, or skip a time that passed while Orbit was
+ * What a schedule should do at `now`: nothing yet, run, or skip a time that passed while Pagoda was
  * closed for longer than the catch-up window. A due schedule moves its next run forward either way.
  */
 export function dueAction(schedule: FleetSchedule, now: number): 'wait' | 'run' | 'skip' {

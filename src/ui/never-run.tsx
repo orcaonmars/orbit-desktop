@@ -28,7 +28,7 @@ export function RemoveWarning({ name, busy, close, confirm }: { name: string; bu
   </form>;
 }
 
-/** The commands Orbit never runs. The main process keeps the list and checks the typed word again. */
+/** The commands Pagoda never runs. The main process keeps the list and checks the typed word again. */
 export function NeverRunSettings({ rules, saved }: { rules?: NeverRun; saved: (rules: NeverRun) => void }) {
   const { patterns, off } = rules ?? { patterns: [], off: [] };
   const [pattern, setPattern] = useState('');

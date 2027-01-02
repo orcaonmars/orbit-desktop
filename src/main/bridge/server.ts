@@ -558,13 +558,13 @@ export class DeskBridge {
 
   private chats() {
     const { chats } = this.options.host;
-    if (!chats) throw new ProtocolError('unsupported', 'Update Orbit on the PC to sync chats.');
+    if (!chats) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to sync chats.');
     return chats;
   }
 
   private models() {
     const { models } = this.options.host;
-    if (!models) throw new ProtocolError('unsupported', 'Update Orbit on the PC to chat with its models.');
+    if (!models) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to chat with its models.');
     return models;
   }
 
@@ -656,7 +656,7 @@ export class DeskBridge {
     if (request.type.startsWith('models.') && request.type !== 'models.stop' && !this.#config.models) throw new ProtocolError('denied', modelsOff);
     switch (request.type) {
       case 'hello':
-        if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Orbit on this phone or PC so both speak the same version.');
+        if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Pagoda on this phone or PC so both speak the same version.');
         return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.models ? { pcModels: true } : {}), ...(host.settings && this.#config.approveSettings ? { settingsApprovals: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.pulls ? { pullRequests: true } : {}),
           ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}),
           ...(host.canStartLead?.() ? { fleetLeadStart: true } : {}),
@@ -756,21 +756,21 @@ export class DeskBridge {
           maxTurns: request.maxTurns, budgetHours: request.budgetHours, spendCapUsd: request.spendCapUsd }, grant);
       }
       case 'fleet.lead.projects':
-        if (!host.leadProjects) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a goal from your phone.');
+        if (!host.leadProjects) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to start a goal from your phone.');
         return host.leadProjects(this.#config.folders.filter(folder => this.sharedForFleet(folder)));
       case 'fleet.lead.start': {
-        if (!host.startLead) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a goal from your phone.');
+        if (!host.startLead) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to start a goal from your phone.');
         const grant = this.grant(session, request.folder, request.folderName);
         return host.startLead({ goal: request.goal, choice: request.choice, capUsd: request.capUsd, ...(request.clear === undefined ? {} : { clear: request.clear }), ...(request.picture ? { picture: request.picture } : {}) }, grant, path => this.leadFolder(path));
       }
       case 'fleet.lead.get':
-        if (!host.leadRun) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
+        if (!host.leadRun) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to use the Fleet lead.');
         return host.leadRun(path => this.leadFolder(path), request.picks, this.mayApprove(session));
       case 'fleet.lead.review':
-        if (!host.reviewLead) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
+        if (!host.reviewLead) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to use the Fleet lead.');
         return host.reviewLead(request.run, path => this.leadFolder(path), () => this.mayApprove(session));
       case 'fleet.lead.act': {
-        if (!host.actOnLead) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
+        if (!host.actOnLead) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to use the Fleet lead.');
         const { id: _id, type: _type, ...input } = request;
         const { action } = input;
         await host.actOnLead(input, path => this.leadFolder(path), () => this.mayApprove(session));
@@ -785,7 +785,7 @@ export class DeskBridge {
         return {};
       case 'fleet.control': host.controlFleet(request.task, request.action); return {};
       case 'fleet.decide':
-        if (!host.decideFleet) throw new ProtocolError('unsupported', 'Update Orbit on the PC to answer an agent.');
+        if (!host.decideFleet) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to answer an agent.');
         host.decideFleet(request.task, request.approval, request.approve, request.confirmRisk === true);
         this.log({ event: request.approve ? 'approved' : 'rejected', device: session.device!.id });
         return {};
@@ -796,13 +796,13 @@ export class DeskBridge {
 
   private pulls() {
     const { pulls } = this.options.host;
-    if (!pulls) throw new ProtocolError('unsupported', 'Update Orbit on the PC to see its pull requests.');
+    if (!pulls) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to see its pull requests.');
     return pulls;
   }
 
   private settings(session: Session) {
     const { settings } = this.options.host;
-    if (!settings) throw new ProtocolError('unsupported', 'Update Orbit on the PC to answer settings changes.');
+    if (!settings) throw new ProtocolError('unsupported', 'Update Pagoda on the PC to answer settings changes.');
     if (!this.mayAnswerSettings(session)) throw new ProtocolError('denied', 'Allow answering settings changes on the Phone page on the PC.');
     return settings;
   }
@@ -813,7 +813,7 @@ export class DeskBridge {
 
   private replyError(session: Session, id: number | undefined, error: unknown) {
     const known = error instanceof ProtocolError ? error
-      : new ProtocolError('failed', 'Orbit could not complete this request.');
+      : new ProtocolError('failed', 'Pagoda could not complete this request.');
     this.write(session, phoneJson({ type: 'reply', re: id ?? null, ok: false, error: { code: known.code, message: known.message } }));
   }
 

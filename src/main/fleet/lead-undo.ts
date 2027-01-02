@@ -23,7 +23,7 @@ const parents = async (git: Git, commit: string) => (await git(['rev-parse', com
 
 /**
  * Whether Git itself shows that this run's work entered the branch between these two commits, and is still in its history. A saved
- * file can be old or edited, so its commit names only count when they fit the run's own ref and one of the two ways Orbit applies work.
+ * file can be old or edited, so its commit names only count when they fit the run's own ref and one of the two ways Pagoda applies work.
  */
 async function proven(git: Git, { id, pin, tip }: LeadWork, { branch, from, to }: AppliedWork) {
   if (await readRef(pin.folder, leadRef(id)) !== tip) return false;
@@ -38,7 +38,7 @@ export async function provenApply(work: LeadWork, applied: AppliedWork) {
   return proven(await openPinned(work.pin), work, applied);
 }
 
-/** For a run saved before Orbit kept what it applied. Its log names the branch and the start of the commit, and Git has to confirm the rest. */
+/** For a run saved before Pagoda kept what it applied. Its log names the branch and the start of the commit, and Git has to confirm the rest. */
 export async function findApply(work: LeadWork, logged: string): Promise<AppliedWork | undefined> {
   const [, branch, start] = /^(\S+) ([a-f0-9]{12})$/.exec(logged) ?? [];
   if (!branch) return;
@@ -160,7 +160,7 @@ export async function prepareUndo(work: LeadWork, applied: AppliedWork): Promise
   await atRest(folder);
   const { branch, commit: from } = await currentBranch(folder);
   if (branch !== applied.branch) throw new Error('This work was applied to the branch ' + applied.branch + '. Switch the project to that branch first.');
-  if (!await proven(git, work, applied)) throw new Error('Git doesn’t show this work in the history of ' + branch + ' the way Orbit applied it, so Orbit can’t undo it safely.');
+  if (!await proven(git, work, applied)) throw new Error('Git doesn’t show this work in the history of ' + branch + ' the way Pagoda applied it, so Pagoda can’t undo it safely.');
   const to = await withIndex(folder, async (index, scratch) => {
     const { next, blocked } = await without(git, folder, scratch, applied, from);
     if (blocked.length) throw new Error('Later changes on your branch are in the way in these files: ' + named(blocked) + '. Nothing was changed. Undo those parts yourself.');
@@ -191,7 +191,7 @@ async function uncommitted(folder: string, from: string, to: string) {
     for (let depth = 1; depth < parts.length && !gone; depth++) {
       const place = await lstat(join(folder, ...parts.slice(0, depth))).catch(() => undefined);
       if (!place) gone = true;
-      else if (place.isSymbolicLink()) throw new Error('The folder ' + parts.slice(0, depth).join('/') + ' is a link now, so Orbit doesn’t change files in it.');
+      else if (place.isSymbolicLink()) throw new Error('The folder ' + parts.slice(0, depth).join('/') + ' is a link now, so Pagoda doesn’t change files in it.');
       else if (!place.isDirectory()) {
         gone = true;
         if (!leaving.has(samePath(parts.slice(0, depth).join('/')))) found.add(path);

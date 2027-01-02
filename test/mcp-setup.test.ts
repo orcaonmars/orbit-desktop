@@ -77,7 +77,7 @@ it('passes on text inside files and links, and says what it left out', async () 
   const content = [{ type: 'text', text: 'One' }, { type: 'resource', resource: { uri: 'file:///a.md', text: 'Two' } },
     { type: 'resource_link', uri: 'https://example.com/a' }, { type: 'image', data: 'AAAA', mimeType: 'image/png' }];
   expect((await new Answers({ content }).callTool('read', {})).text)
-    .toBe('One\nTwo\nhttps://example.com/a\n[1 part of the answer isn’t text, so Orbit left it out.]');
+    .toBe('One\nTwo\nhttps://example.com/a\n[1 part of the answer isn’t text, so Pagoda left it out.]');
   expect((await new Answers({ content: content.slice(0, 1) }).callTool('read', {})).text).toBe('One');
 });
 

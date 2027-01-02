@@ -81,7 +81,7 @@ function Changes({ changes, models }: { changes: readonly SettingChange[]; model
   })}</dl>;
 }
 
-/** What a high risk is about, in Orbit's words and never the model's. */
+/** What a high risk is about, in Pagoda's words and never the model's. */
 function reasons({ changes, alone }: SettingsProposal, models: readonly AgentModel[]): string[] {
   const known = (id: unknown) => models.find(item => item.id === id);
   return changes.flatMap(({ setting, before, after }) => {
@@ -148,7 +148,7 @@ function AmountEditor({ id, value, change }: { id: SettingId; value: SettingValu
     <p className="muted" id={note}>{uiText(en.settings_agent_amount_empty)}</p></>;
 }
 
-/** One entry per line. What was typed stays as it is, and Orbit checks it. */
+/** One entry per line. What was typed stays as it is, and Pagoda checks it. */
 function NamesEditor({ id, value, change }: { id: SettingId; value: string[]; change: (value: SettingValue) => void }) {
   const [text, setText] = useState(value.join('\n')), note = useId();
   return <><label>{nameOf(id)}<textarea rows={4} value={text} aria-describedby={note}

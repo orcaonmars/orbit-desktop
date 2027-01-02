@@ -32,7 +32,7 @@ internal static partial class Drive {
         if (!Windows.Graphics.Capture.GraphicsCaptureSession.IsSupported()) { Console.WriteLine("Skipped: this PC has no window capture."); return; }
         var place = new Point(SystemInformation.VirtualScreen.Right + 200, SystemInformation.VirtualScreen.Bottom + 200);
         Exception failure = null;
-        using (var form = new PlainForm { Text = "Orbit capture test", StartPosition = FormStartPosition.Manual, Location = place, ClientSize = new Size(700, 400), BackColor = Color.White, ShowInTaskbar = false, Opacity = 0.99 })
+        using (var form = new PlainForm { Text = "Pagoda capture test", StartPosition = FormStartPosition.Manual, Location = place, ClientSize = new Size(700, 400), BackColor = Color.White, ShowInTaskbar = false, Opacity = 0.99 })
         using (var cover = new QuietForm { StartPosition = FormStartPosition.Manual, Location = place, Size = new Size(500, 500), BackColor = Color.Magenta, ShowInTaskbar = false, TopMost = true }) {
             var secret = new TextBox { UseSystemPasswordChar = true, Text = "secret", BackColor = Color.Red, Location = new Point(40, 40), Width = 250, AccessibleName = "Anything" };
             var card = new TextBox { Text = "1234", BackColor = Color.Blue, Location = new Point(40, 120), Width = 250, AccessibleName = "Card number" };

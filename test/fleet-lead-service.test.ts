@@ -131,7 +131,7 @@ it('mixes providers in one run, with each key sent only to its own provider', as
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     if (!init?.body) return Response.json({ data: [{ id: 'openai/gpt-5-mini', context_length: 400_000, supported_parameters: ['tools'], pricing: { prompt: '0.00000025', completion: '0.000002' } }] });
     if (url.includes('openrouter.ai')) {
-      // OpenRouter reports what each reply cost, and Orbit counts that.
+      // OpenRouter reports what each reply cost, and Pagoda counts that.
       const text = await (await answer(url, init)).text();
       return new Response(text.replaceAll('"total_tokens":120', '"total_tokens":120,"cost":0.002'), { headers: { 'Content-Type': 'text/event-stream' } });
     }
@@ -159,7 +159,7 @@ it('mixes providers in one run, with each key sent only to its own provider', as
   }
 }, 60_000);
 
-it('keeps the cap with the owner’s price for a model Orbit has no price for', async () => {
+it('keeps the cap with the owner’s price for a model Pagoda has no price for', async () => {
   await service.addKeys({ provider: 'mistral', text: 'mistral-test-000000000000000000001' });
   model({ src: 'new.md', test: 'new.md' });
   const rate = { input: 2, output: 10 };

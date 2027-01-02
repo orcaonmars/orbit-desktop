@@ -192,7 +192,7 @@ it('keeps both versions when a picture is tried again', async () => {
   expect(requests).toHaveLength(3);
 });
 
-it('says a picture may have been charged when Orbit closed before it arrived', async () => {
+it('says a picture may have been charged when Pagoda closed before it arrived', async () => {
   let saved = '';
   const thread = chat();
   await begin(thread, { save: async () => { saved ||= JSON.stringify({ threads: [thread] }); } }).result;

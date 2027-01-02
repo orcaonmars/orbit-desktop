@@ -53,8 +53,8 @@ export type FleetAutonomy = 'review' | 'auto';
 /** One change or command waiting for the owner. Only the request is stored, never the result. */
 export type FleetBrowse = 'ask' | 'allow';
 
-/** An agent program the owner can choose for a task. It is separate from Orbit and has its own sign-in and bill. */
-export interface FleetAgentChoice { id: string; name: string; /** What Orbit starts, for the owner to read. */ command: string; found: boolean; /** Added by the owner. */ own?: true; /** Orbit gives it one of the owner's Anthropic keys. */ key?: true }
+/** An agent program the owner can choose for a task. It is separate from Pagoda and has its own sign-in and bill. */
+export interface FleetAgentChoice { id: string; name: string; /** What Pagoda starts, for the owner to read. */ command: string; found: boolean; /** Added by the owner. */ own?: true; /** Pagoda gives it one of the owner's Anthropic keys. */ key?: true }
 /** One request from an agent, and what became of it. */
 export interface FleetAgentNote { at: number; title: string; answer: 'approved' | 'declined' | 'refused' | 'rule'; reason?: string }
 export interface FleetTaskAgent {
@@ -94,7 +94,7 @@ export interface FleetApproval {
 export type FleetApprovalFlag = 'network' | 'automation' | 'package' | 'build' | 'script' | 'server';
 export const fleetApprovalFlags: readonly FleetApprovalFlag[] = ['network', 'automation', 'package', 'build', 'script', 'server'];
 
-/** A project folder that Orbit reaches through the owner's own ssh. */
+/** A project folder that Pagoda reaches through the owner's own ssh. */
 export interface FleetServer {
   /** The name or address the owner uses with ssh. */
   host: string;
@@ -106,7 +106,7 @@ export interface FleetServer {
 
 /** A task's own checkout: a git worktree on its own branch, made from the owner's folder. */
 export interface FleetWorktree {
-  /** The checkout's folder, inside Orbit's data folder. */
+  /** The checkout's folder, inside Pagoda's data folder. */
   root: string;
   branch: string;
   /** The owner's folder the copy was made from. */
@@ -160,7 +160,7 @@ export interface FleetTask {
   id: string;
   title: string;
   goal: string;
-  /** `agent` never takes a key or a model from Orbit, and no other provider ever stands in for it. */
+  /** `agent` never takes a key or a model from Pagoda, and no other provider ever stands in for it. */
   provider: ProviderKind | 'any' | 'agent';
   agent?: FleetTaskAgent;
   model: string;
@@ -249,7 +249,7 @@ export interface FleetScheduleRun {
   note?: string;
 }
 
-/** A task that starts again and again while Orbit is open. Each run is an ordinary fleet task. */
+/** A task that starts again and again while Pagoda is open. Each run is an ordinary fleet task. */
 export interface FleetSchedule {
   id: string;
   title: string;
@@ -366,7 +366,7 @@ export const fleetLimits = {
 
 /** The plain notes shown when a task pauses to keep its spending cap. */
 export const spendCapNote = 'Spending cap reached.';
-export const spendUnpricedNote = 'Paused to keep the spending cap: this model reported no usage Orbit can price.';
+export const spendUnpricedNote = 'Paused to keep the spending cap: this model reported no usage Pagoda can price.';
 
 /** A dollar amount for a spending cap, as millionths of a dollar. Undefined means no cap. */
 export function spendCapFromUsd(usd: unknown): number | undefined {

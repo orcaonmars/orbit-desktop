@@ -137,7 +137,7 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
     }
     if (step.status !== 'running' && step.status !== 'pending') continue;
     step.status = 'interrupted';
-    step.output = 'Interrupted when Orbit closed. Request a fresh review to continue.';
+    step.output = 'Interrupted when Pagoda closed. Request a fresh review to continue.';
     if (step.callId && !thread.messages.some(turn => turn.toolId === step.callId)) {
       tree = addChild(tree, thread.messages.at(-1)?.id ?? null,
         { id: randomUUID(), role: 'tool', toolId: step.callId, text: step.output, status: 'done' });
@@ -162,7 +162,7 @@ function recoverThread(value: unknown, connections: AppData['connections']): Thr
           [item.carried, item.full].every(value => Number.isSafeInteger(value) && value > 0)))) delete turn.relay;
     if (turn.status === 'streaming' && turn.id !== entry?.messageId) {
       turn.status = 'cancelled';
-      // Orbit closed without a goodbye. A hosted service may still have counted this request.
+      // Pagoda closed without a goodbye. A hosted service may still have counted this request.
       const connection = connections.find(item => item.id === thread.connectionId);
       if (turn.picture) turn.usage ??= { costUnknown: true };
       else if (connection && mayBeBilled({ ...connection, model: turn.model ?? connection.model }, undefined)) turn.usage ??= { costUnknown: true };

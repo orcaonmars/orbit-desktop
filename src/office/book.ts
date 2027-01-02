@@ -21,7 +21,7 @@ const isTotal = (row: Cell[]) => { const first = row.find(value => value !== nul
 /** Makes an Excel file. Formulas stay formulas, and Excel works them out when it opens the file. */
 export async function makeBook(sheets: Sheet[], { title, font }: { title: string; font: string }): Promise<Uint8Array> {
   const book = new Workbook();
-  book.creator = book.lastModifiedBy = 'Orbit';
+  book.creator = book.lastModifiedBy = 'Pagoda';
   book.title = title;
   book.calcProperties.fullCalcOnLoad = true;
   for (const sheet of sheets) {

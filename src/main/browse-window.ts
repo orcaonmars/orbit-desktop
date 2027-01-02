@@ -322,7 +322,7 @@ class PageSession {
       signal?.throwIfAborted();
       await wait(100);
     }
-    // Then wait for background requests to finish, for a short while. A page that keeps a connection open won't hold Orbit up.
+    // Then wait for background requests to finish, for a short while. A page that keeps a connection open won't hold Pagoda up.
     const quiet = Math.min(deadline, Date.now() + browseLimits.networkMs);
     const pending = () => this.browser.pending(contents.id);
     let idleSince = pending() ? 0 : Date.now();
@@ -349,7 +349,7 @@ class PageSession {
       ]).catch(error => {
         // A page that started rendering is still worth reading. A page that never arrived is not.
         if (signal?.aborted || !contents.getURL() || contents.getURL() === 'about:blank') {
-          throw error instanceof Error && /ERR_/.test(error.message) ? new Error('Orbit could not open that page.') : error;
+          throw error instanceof Error && /ERR_/.test(error.message) ? new Error('Pagoda could not open that page.') : error;
         }
       });
     } finally {

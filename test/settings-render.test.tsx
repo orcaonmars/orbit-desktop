@@ -39,7 +39,7 @@ describe('settings sections', () => {
   it('shows every section heading in order', () => {
     const html = render(defaultData());
     const headings = [...html.matchAll(/<h2(?: [^>]*)?>([^<]*)<\/h2>/g)].map(match => match[1]);
-    expect(headings).toEqual(['General', 'Settings agent', 'Models', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'Files and commands', 'Commands Orbit never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats', 'About Orbit']);
+    expect(headings).toEqual(['General', 'Settings agent', 'Models', 'Fleet keys', 'MCP servers', 'Screen and voice control', 'Files and commands', 'Commands Pagoda never runs', 'Full autonomy', 'Resume interrupted replies', 'Appearance', 'Personal', 'Memory', 'Profiles', 'Archived chats', 'About Pagoda']);
   });
 
   it('offers update checks only in a copy that can update itself, and never turned on before an answer', () => {
@@ -65,7 +65,7 @@ describe('settings sections', () => {
   it('keeps safety switches and warnings out of Advanced', () => {
     const open = render(defaultData()).replace(/<details[\s\S]*?<\/details>/g, '');
     for (const text of ['Only these apps', 'Never these apps', 'Always refused: terminals, password managers', 'Let tasks use Drive', 'risky steps with F8',
-      'Enable Drive until I leave Settings', 'Orbit asks before commands you haven’t allowed', 'change only the project and its sandbox', 'You confirm every click',
+      'Enable Drive until I leave Settings', 'Pagoda asks before commands you haven’t allowed', 'change only the project and its sandbox', 'You confirm every click',
       'Nothing can allow these', 'This is a safety net, not a sandbox', 'Let the lead work without asking me', 'may charge again']) {
       expect(open).toContain(text);
     }
@@ -89,7 +89,7 @@ describe('settings sections', () => {
     expect(render(defaultData())).not.toContain('whats-new-reopen');
   });
 
-  it('says that answers can be wrong once, in About Orbit', () => {
+  it('says that answers can be wrong once, in About Pagoda', () => {
     const html = render(defaultData());
     expect(html.match(/Answers can be wrong/g)).toHaveLength(1);
     expect(html.indexOf('Answers can be wrong')).toBeGreaterThan(html.indexOf('id="settings-about"'));

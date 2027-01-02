@@ -5,7 +5,7 @@ import { Bucket } from '../bridge/policy';
 import { cliEnvironment, stopped } from '../installed-cli';
 
 /**
- * Orbit's own client for the Agent Client Protocol, version 1: JSON-RPC 2.0 over the standard input and output of one
+ * Pagoda's own client for the Agent Client Protocol, version 1: JSON-RPC 2.0 over the standard input and output of one
  * program, one message per line. It offers the agent no file and no terminal methods, so the only thing an agent can ask
  * for is a person's permission. Everything it sends is untrusted and bounded.
  */
@@ -45,13 +45,13 @@ export interface ProgramOwner {
 }
 export interface AcpHandlers extends ProgramOwner {
   notification(method: string, params: Json): void;
-  /** Answers a request, or gives undefined for a method Orbit doesn't offer. `signal` ends when the answer no longer matters. */
+  /** Answers a request, or gives undefined for a method Pagoda doesn't offer. `signal` ends when the answer no longer matters. */
   request(method: string, params: Json, signal: AbortSignal): Promise<Json> | undefined;
   /** The program is gone, or broke the rules. Called once. */
   ended?(error: Error): void;
 }
 
-/** Where an agent's settings and sign-in are, when the owner moved them. Orbit passes the place on and never looks there. */
+/** Where an agent's settings and sign-in are, when the owner moved them. Pagoda passes the place on and never looks there. */
 const agentFolders = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_GIT_BASH_PATH'];
 export function agentEnvironment() {
   const { CODEX_HOME: _codex, ...env } = cliEnvironment();
@@ -116,7 +116,7 @@ export abstract class AgentProgram {
       child.once('close', () => { lost(); void Promise.resolve(cleaned).then(done); });
     });
     child.stdin.on('error', () => {});
-    // What it writes for people can hold anything, so Orbit neither shows nor keeps it.
+    // What it writes for people can hold anything, so Pagoda neither shows nor keeps it.
     child.stderr.on('error', () => {}).resume();
     child.stdout.setEncoding('utf8').on('error', () => {}).on('data', (chunk: string) => {
       if (this.#failure) return;
@@ -141,7 +141,7 @@ export abstract class AgentProgram {
 
   #read(chunk: string) {
     const { name } = this.#owner;
-    const tooMuch = () => new AgentError(`${name} sent more than Orbit accepts, so Orbit ended it. Its copy is kept.`);
+    const tooMuch = () => new AgentError(`${name} sent more than Pagoda accepts, so Pagoda ended it. Its copy is kept.`);
     this.#total += chunk.length;
     if (this.#total > acpLimits.total) throw tooMuch();
     this.#pending += chunk;
@@ -155,7 +155,7 @@ export abstract class AgentProgram {
   }
 
   #message(line: string) {
-    const unreadable = () => new AgentError(`${this.#owner.name} sent a message Orbit can’t read, so Orbit ended it. Its copy is kept.`);
+    const unreadable = () => new AgentError(`${this.#owner.name} sent a message Pagoda can’t read, so Pagoda ended it. Its copy is kept.`);
     if (!line.startsWith('{')) {
       if (++this.#noise > acpLimits.noise) throw unreadable();
       return;

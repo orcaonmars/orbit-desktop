@@ -59,7 +59,7 @@ export default function DriveRow({ actions, output, step, open, instructed }: { 
   </details></>;
 }
 
-/** One step at a time: the window, and a ring where Orbit acted. */
+/** One step at a time: the window, and a ring where Pagoda acted. */
 export function StepViewer({ actions, shots, at, move }: { actions: readonly DriveAction[]; shots: readonly (DriveShot | null)[]; at: number; move: (index: number) => void }) {
   const title = useId(), box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.scrollIntoView({ block: 'center' }), []);

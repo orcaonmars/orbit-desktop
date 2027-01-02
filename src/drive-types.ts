@@ -1,4 +1,4 @@
-/** One Drive start. Drive works in the window directly behind Orbit, if the app lists allow it. */
+/** One Drive start. Drive works in the window directly behind Pagoda, if the app lists allow it. */
 export interface DriveRequest {
   mode: 'dry' | 'guide' | 'ask' | 'drive' | 'semantic';
   goal: string;
@@ -55,7 +55,7 @@ export interface DriveTiming {
 }
 export interface DriveDraft { name: string; goal: string }
 
-/** One thing Orbit did in an app. Names a control, never what was typed. */
+/** One thing Pagoda did in an app. Names a control, never what was typed. */
 export interface DriveAction {
   op: 'click' | 'type' | 'press' | 'scroll' | 'wait' | 'view' | 'keys';
   target: string;
@@ -89,7 +89,7 @@ export interface DriveView {
   next: string;
   /** What allowing the step leads to. */
   question?: string;
-  /** A name in the window spoke to the model, and Orbit left it out. */
+  /** A name in the window spoke to the model, and Pagoda left it out. */
   instructed?: boolean;
   /** Ordered names for the read-only marks shown in the selected window. */
   marks?: string[];
@@ -114,7 +114,7 @@ export function companionText(view: DriveView) {
   return {
     title: where,
     heading: view.state === 'confirm' && view.question || headings[view.state],
-    next: ended ? view.message : view.state === 'paused' ? 'Orbit reads the window again either way. Every step then waits for F8.' : view.next,
+    next: ended ? view.message : view.state === 'paused' ? 'Pagoda reads the window again either way. Every step then waits for F8.' : view.next,
     hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? ''
       : view.state === 'confirm' ? 'F8 allows it once. Esc twice stops.' : view.state === 'countdown' ? 'F8 runs it now. Esc cancels.' : 'Move to pause. Esc twice to stop.',
     working: !ended,

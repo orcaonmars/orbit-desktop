@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { streamChat } from '../src/main/provider';
 import { presets, type Attachment, type Connection, type Message, type ProviderKind } from '../src/shared';
 
-const attribution = { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Orbit' };
+const attribution = { 'HTTP-Referer': 'https://github.com/orcaonmars/orbit-desktop', 'X-Title': 'Pagoda' };
 
 type Captured = { url: string; init: RequestInit; body: Record<string, unknown> };
 

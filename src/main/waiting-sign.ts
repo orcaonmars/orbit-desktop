@@ -2,8 +2,8 @@ import { nativeText } from './native-text';
 
 /** The window's name in the taskbar. It says how many Fleet tasks wait for an answer. */
 export function windowTitle(count: number): string {
-  if (!count) return 'Orbit';
-  return (count === 1 ? nativeText('1 needs you') : nativeText('{0} need you', String(count))) + ' - Orbit';
+  if (!count) return 'Pagoda';
+  return (count === 1 ? nativeText('1 needs you') : nativeText('{0} need you', String(count))) + ' - Pagoda';
 }
 
 /** A filled circle for the taskbar button, as the blue, green, red and alpha bytes that nativeImage reads. */

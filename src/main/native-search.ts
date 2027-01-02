@@ -20,7 +20,7 @@ export function anthropicSearchTool(model: string) {
   const match = /claude-(?:opus|sonnet|haiku|fable|mythos)-(\d+)(?:-(\d{1,2}))?(?!\d)/i.exec(model);
   const major = Number(match?.[1] ?? 0), minor = Number(match?.[2] ?? 0);
   const current = major > 4 || (major === 4 && minor >= 6);
-  // With filtering, the raw results the filter already read are dropped from the reply; Orbit only shows citations.
+  // With filtering, the raw results the filter already read are dropped from the reply; Pagoda only shows citations.
   return current ? { type: 'web_search_20260318', name: 'web_search', max_uses: nativeSearchLimits.uses, response_inclusion: 'excluded' }
     : { type: 'web_search_20250305', name: 'web_search', max_uses: nativeSearchLimits.uses };
 }
@@ -61,7 +61,7 @@ export function geminiBody(turns: readonly Turn[], system?: string) {
   return { contents, ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}), tools: [{ google_search: {} }] };
 }
 
-/** The native endpoint next to the OpenAI-compatible base URL that Orbit stores. */
+/** The native endpoint next to the OpenAI-compatible base URL that Pagoda stores. */
 export function nativeSearchUrl(kind: NativeKind, base: string, model: string) {
   if (kind === 'anthropic') return base + '/messages';
   return base.replace(/\/openai$/, '') + '/models/' + encodeURIComponent(model.replace(/^models\//, '')) + ':streamGenerateContent?alt=sse';

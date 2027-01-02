@@ -69,7 +69,7 @@ it('uses the colors of the app in the dark theme', () => {
     'icon-192.png', 'icon-512.png', 'icon-mask.png', 'icon.svg', 'manifest.webmanifest', 'mark.svg']);
 });
 
-it('links the code signing policy, and the policy names what Orbit does by itself', () => {
+it('links the code signing policy, and the policy names what Pagoda does by itself', () => {
   for (const file of ['README.md', 'README.zh-CN.md']) expect(text(file)).toContain('](docs/CODE-SIGNING-POLICY.md)');
   const policy = text('docs/CODE-SIGNING-POLICY.md');
   for (const role of ['Authors', 'Reviewers', 'Approvers']) expect(policy).toContain(`| ${role} | [Orcaonmars](https://github.com/orcaonmars) |`);
@@ -100,11 +100,11 @@ it('names the same Fleet controls in the guide and the app', () => {
 
 it('links the phone settings and keeps the verification commands in the fact sheet current', () => {
   const faq = text('docs/FAQ.md');
-  for (const path of ['Never auto sleeping apps', 'Orbit > Battery > Unrestricted', 'Permissions > Background autostart', 'Orbit > No restrictions']) {
+  for (const path of ['Never auto sleeping apps', 'Pagoda > Battery > Unrestricted', 'Permissions > Background autostart', 'Pagoda > No restrictions']) {
     expect(faq).toContain(path);
   }
   // A warning must lead to a check, never to switching protection off.
-  const flagged = faq.split('**Antivirus or SmartScreen flagged Orbit. Is it safe?**')[1]?.split('\n**Do I need')[0];
+  const flagged = faq.split('**Antivirus or SmartScreen flagged Pagoda. Is it safe?**')[1]?.split('\n**Do I need')[0];
   for (const words of ['SHA256SUMS.txt', 'Get-FileHash <file>', 'gh attestation verify <file> -R orcaonmars/orbit-desktop', "don't turn it off"]) {
     expect(flagged).toContain(words);
   }

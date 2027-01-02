@@ -3,7 +3,7 @@ import { compile, type TopLevelSpec } from 'vega-lite';
 import { expressionInterpreter } from 'vega-interpreter';
 import { drawingColors } from './options';
 
-/** Series colors in a fixed order. Neighbours stay apart for color-blind readers on Orbit's own surfaces. */
+/** Series colors in a fixed order. Neighbours stay apart for color-blind readers on Pagoda's own surfaces. */
 const series = {
   dark: ['#338CED', '#E76624', '#00A888', '#D28E05', '#E24D8B', '#0AAC23', '#9887EF', '#EB6263'],
   light: ['#257DE0', '#F47230', '#00B894', '#F2A600', '#EE7FAC', '#008A17', '#6A4CE2', '#EC4647'],
@@ -29,7 +29,7 @@ export function chartConfig(dark: boolean): Config {
   } as Config;
 }
 
-const refuse = () => Promise.reject(new Error('A chart in Orbit can only use data written in it.'));
+const refuse = () => Promise.reject(new Error('A chart in Pagoda can only use data written in it.'));
 /** Charts hold their own data. Nothing is fetched, opened or linked. */
 const closed: Loader = { options: undefined, load: refuse, sanitize: refuse, http: refuse, file: refuse } as unknown as Loader;
 

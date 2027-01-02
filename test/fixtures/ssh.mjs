@@ -1,4 +1,4 @@
-// Stands in for ssh on a PC without a server: it runs what Orbit sends in this PC's own sh. `mode` picks what goes wrong.
+// Stands in for ssh on a PC without a server: it runs what Pagoda sends in this PC's own sh. `mode` picks what goes wrong.
 import { spawn, execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';

@@ -114,7 +114,7 @@ module.exports = async ({ win, run, click, until, profile, stage, metadataCalls 
   }
 
   const folder = join(profile, 'fleet-lead-proof-project');
-  const git = (...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=Orbit Fixture',
+  const git = (...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=Pagoda Fixture',
     '-c', 'user.email=fixture@orbit.invalid', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' }).trim();
   // The suite reuses only its synthetic profile between children.
   await mkdir(folder, { recursive: true });

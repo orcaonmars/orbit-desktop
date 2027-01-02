@@ -191,7 +191,7 @@ describe('the request', () => {
     expect(good.ask).toHaveBeenCalledTimes(1);
     expect(collision.mock.calls.flat().map((item: Connection) => item.id)).toEqual([paid.id, free.id]);
     const unavailable = setup('{"none":"models"}', () => {}, async () => { throw new Error('private details'); });
-    await expect(unavailable.agent.ask('Version 9876', false)).rejects.toThrow('Orbit couldn’t check your saved keys. Nothing was sent.');
+    await expect(unavailable.agent.ask('Version 9876', false)).rejects.toThrow('Pagoda couldn’t check your saved keys. Nothing was sent.');
     expect(unavailable.ask).not.toHaveBeenCalled();
   });
 
@@ -419,7 +419,7 @@ describe('automatic switching and its daily amount', () => {
     expect(rows((await run({ relayDailyUsd: 1 }, route([paid, ollama], { auto: { pcOnly: true } }))).card)).toEqual({ relayDailyUsd: [null, 1], relayPcOnly: [true, false] });
     expect((await run({ relayPcOnly: false }, route([paid, ollama], { auto: { pcOnly: true } }))).card!.risk).toBe('high');
     expect((await run({ relayAuto: false }, auto({}))).card!.risk).toBe('medium');
-    // A free model outside this PC is fine while Orbit asks, and high when nobody looks.
+    // A free model outside this PC is fine while Pagoda asks, and high when nobody looks.
     expect((await run({ relay: ['m5', 'm4'] })).card!.risk).toBe('medium');
     expect((await run({ relay: ['m5', 'm1', 'm4'] }, route([openai, local], { auto: {} }))).card!.risk).toBe('high');
   });
@@ -431,7 +431,7 @@ describe('automatic switching and its daily amount', () => {
       expect(card!.risk, from + ' to ' + to).toBe(level);
       expect(card!.alone, from + ' to ' + to).toBe(level === 'high' ? true : undefined);
     }
-    // While Orbit asks before each switch, the owner sees what goes along.
+    // While Pagoda asks before each switch, the owner sees what goes along.
     expect((await run({ relayCarry: 'full' }, route(order, { carry: 'light' }))).card!.risk).toBe('medium');
     const { agent, data } = setup(several({ relayCarry: 'full' }), item => { item.settingsAgent!.auto = 'medium'; item.relay = route(order, { carry: 'light', ...auto }); });
     await agent.ask('Send the whole chat', false);

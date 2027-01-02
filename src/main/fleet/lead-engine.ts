@@ -45,7 +45,7 @@ export interface LeadAskError extends Error { costMicros?: number }
 
 export interface LeadEngineOptions {
   fleet: Fleet;
-  /** Orbit's data folder. Worker copies and the saved run live here, never inside the project. */
+  /** Pagoda's data folder. Worker copies and the saved run live here, never inside the project. */
   directory: string;
   /** One model request without tools. `hold` is absent when the price isn't known. */
   ask: (use: LeadModel, messages: LeadMessage[], signal: AbortSignal, hold?: LeadHold) => Promise<LeadReply>;
@@ -160,7 +160,7 @@ interface LeadRun {
   /** Written before the ref moves, so a crash in between is told apart from someone else moving it. */
   next?: { commit: string; task: number; outcome?: 'accepted' | 'unreviewed'; reason?: string };
   branch?: string; problem?: string; log: LeadDecision[]; createdAt: number;
-  /** The commit Orbit last put on the branch. It moves only from there. */
+  /** The commit Pagoda last put on the branch. It moves only from there. */
   shown?: string;
   /** A finished run is open again for one task. This is how that task stood. */
   again?: { task: number; state: LeadTaskState; paths: string[] };
@@ -181,7 +181,7 @@ interface LeadRun {
   notes?: LeadNote[];
   /** Files the owner's branch changed too, found by the last review. */
   clash?: string[];
-  /** The goal came with a screenshot. Until a model described it, the picture is in Orbit's data folder; after that only the text is left. */
+  /** The goal came with a screenshot. Until a model described it, the picture is in Pagoda's data folder; after that only the text is left. */
   shot?: { text?: string };
   /** The commit that takes in the owner's newer branch, written before the ref moves. After a crash the ref goes back, so the owner can choose again. */
   update?: string;
@@ -212,7 +212,7 @@ const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms));
 const branchBusy = (branch: string) => 'The branch ' + branch + ' is open in a folder. Switch that folder to another branch first.';
 const reviewUndo = 'Review the changes again before undoing them.';
 const reviewPull = 'Review the pull request again before publishing it.';
-const tipChanged = 'The saved results changed outside Orbit. Start a new run.';
+const tipChanged = 'The saved results changed outside Pagoda. Start a new run.';
 const message = (error: unknown) => (error instanceof Error ? error.message : 'The step failed.').slice(0, 300);
 const dollars = (micros: number) => 'US$' + (micros / 1_000_000).toFixed(2);
 const wholeCents = (micros: number) => Math.ceil(micros / 10_000) * 10_000;
@@ -381,7 +381,7 @@ export class LeadEngine {
     run.sent = [...run.sent?.filter(item => item.task !== number) ?? [], call];
     try {
       await this.#save();
-      if (!this.#live(run)) throw new Error('Orbit is closing.');
+      if (!this.#live(run)) throw new Error('Pagoda is closing.');
     } catch (error) {
       // It was never sent.
       run.sent = run.sent?.filter(item => item !== call);
@@ -554,7 +554,7 @@ export class LeadEngine {
 
   /**
    * Name each task that starts again after a paid worker was cut short, with what all its workers had cost. It is worked out from the
-   * saved record on every start, so it holds however often Orbit closes, and for a run that an older version saved.
+   * saved record on every start, so it holds however often Pagoda closes, and for a run that an older version saved.
    */
   #namePaid(run: LeadRun) {
     const list = (run.sent ?? []).filter(item => !item.idle).map(({ paid: _old, ...item }): LeadUnfinished => item);
@@ -565,7 +565,7 @@ export class LeadEngine {
       const bill = task.bill?.worker === last.worker ? task.bill : undefined, { provider, model, effort } = run.models[last.model];
       const local = isLocalProvider(provider);
       if (local && !bill?.unpriced && staysHere(run, run.models[last.model])) continue;
-      // Orbit can learn only later that Ollama passed a model on. Replies from before then came with a cost of zero.
+      // Pagoda can learn only later that Ollama passed a model on. Replies from before then came with a cost of zero.
       const unknown = !bill?.sure || Boolean(bill.unpriced || (local && bill.replied));
       if (!unknown && !bill!.micros) continue;
       // An earlier worker can have such a model too.
@@ -753,7 +753,7 @@ export class LeadEngine {
     if (workerCap && workerCap > capMicros) throw new Error('The cap for one worker can’t be higher than the cap for the run.');
     const reader = picture && leadReader([chosen, ...allowed]);
     if (picture && !reader) throw new Error('None of these models can read a screenshot. Choose one that can, or start without it.');
-    if (picture && !this.#options.picture) throw new Error('Orbit can’t read a screenshot here.');
+    if (picture && !this.#options.picture) throw new Error('Pagoda can’t read a screenshot here.');
     const shot = picture && this.#options.picture!(picture), id = randomUUID();
     this.#starting = true;
     try {
@@ -766,7 +766,7 @@ export class LeadEngine {
         if (problem) throw new Error(problem);
         if (maxOutputUsd !== undefined && !isLocalProvider(use.provider)) {
           const price = facts.price ?? use.rate;
-          if (!price) throw new Error('Orbit doesn’t know the price of ' + use.model + ', so it can’t keep your price ceiling.');
+          if (!price) throw new Error('Pagoda doesn’t know the price of ' + use.model + ', so it can’t keep your price ceiling.');
           if (price.output > maxOutputUsd) throw new Error(use.model + ' costs more than your price ceiling.');
         }
         if (localFirst && localReady(use, facts)) local.push(models.length);
@@ -783,7 +783,7 @@ export class LeadEngine {
       await this.#settled();
       if (shot) await this.#keepShot(id, shot);
       for (const item of gone) await this.#cleanUp(item);
-      if (this.#disposed) throw new Error('Orbit is closing.');
+      if (this.#disposed) throw new Error('Pagoda is closing.');
       this.#forgetReviews();
       this.#more.clear();
       this.#controller = new AbortController();
@@ -831,7 +831,7 @@ export class LeadEngine {
     this.#options.changed();
   }
 
-  /** Worker copies live in Orbit's data folder, and Git keeps their results in the project. */
+  /** Worker copies live in Pagoda's data folder, and Git keeps their results in the project. */
   async #room(folder: string, need?: number) {
     const problem = await spaceProblem([this.#options.directory, folder], need, this.#options.free);
     if (problem) throw new Error(problem);
@@ -842,7 +842,7 @@ export class LeadEngine {
     run.revision = undefined;
     run.approval = undefined;
     this.#planning = this.#plan(run, correction).catch(error => {
-      // While Orbit closes, leave the phase as it is: the next start reports the interruption.
+      // While Pagoda closes, leave the phase as it is: the next start reports the interruption.
       if (!this.#disposed && this.#run === run && run.phase === 'planning') this.#end(run, 'failed', message(error));
     }).then(() => this.#save()).catch(error => this.#options.onError?.(error)).finally(() => this.#options.changed());
   }
@@ -1040,7 +1040,7 @@ export class LeadEngine {
     if (task?.state !== 'entered' || run.tasks[(number as number) - 1] !== task) throw new Error('This version isn’t waiting for a choice.');
     if (this.#checkStop) throw new Error('Wait for the checks to finish, or stop them first.');
     const first = task.race!;
-    if (this.#ops.has(first)) throw new Error('Orbit is still adding a version to the result. Try again in a moment.');
+    if (this.#ops.has(first)) throw new Error('Pagoda is still adding a version to the result. Try again in a moment.');
     if (this.#racers(run, first).some(item => item.task.state !== 'entered' && !terminal(item.task.state))) throw new Error('Wait for every model in this race to finish, or leave it out.');
     for (const racer of this.#racers(run, first)) if (racer.task.state === 'entered') Object.assign(racer.task, { trips: undefined, note: undefined });
     let problem: unknown;
@@ -1283,7 +1283,7 @@ export class LeadEngine {
     // Only the PC names the requests, so only the PC can accept paying for them twice.
     if (run.sent?.length && !(by === 'owner' && mayBillAgain)) {
       throw new Error((run.sent.every(item => item.idle) ? 'A paid worker of this run was cut off, and starting it again costs more.'
-        : 'A paid request of this run was not finished, and sending it again may be billed a second time.') + ' Try again in Orbit on the PC.');
+        : 'A paid request of this run was not finished, and sending it again may be billed a second time.') + ' Try again in Pagoda on the PC.');
     }
     const add = note === undefined || note === '' ? undefined : this.#readNote(run, note);
     this.#starting = true;
@@ -1292,7 +1292,7 @@ export class LeadEngine {
       await this.#room(run.pin.folder);
       if (await readRef(run.pin.folder, leadRef(run.id)) !== run.tip) throw new Error(tipChanged);
       if (run.branch) {
-        if (await readRef(run.pin.folder, 'refs/heads/' + run.branch) !== run.tip) throw new Error('The branch ' + run.branch + ' changed outside Orbit. Finish it yourself, or start a new run.');
+        if (await readRef(run.pin.folder, 'refs/heads/' + run.branch) !== run.tip) throw new Error('The branch ' + run.branch + ' changed outside Pagoda. Finish it yourself, or start a new run.');
         if (await branchOpen(run.pin.folder, run.branch)) throw new Error(branchBusy(run.branch));
       }
     } finally { this.#starting = false; }
@@ -1332,14 +1332,14 @@ export class LeadEngine {
       kept: undefined, verdict: undefined, tell: undefined, carry: kept ? { notes: [takeOver] } : undefined });
   }
 
-  /** Continue after Orbit closed mid-run. A paid worker that was between replies hands its copy on. Other interrupted attempts start again from the accepted work, in a new copy. */
+  /** Continue after Pagoda closed mid-run. A paid worker that was between replies hands its copy on. Other interrupted attempts start again from the accepted work, in a new copy. */
   async resume(by: LeadActor, mayBillAgain = false) {
     const run = this.#at('interrupted');
     if (by === 'lead' && !run.full) throw new Error('Continue this run yourself.');
     // Only the PC names the requests, so only the PC can accept paying for them twice.
     if (run.sent && !(by === 'owner' && mayBillAgain)) {
-      throw new Error((run.sent.every(item => item.idle) ? 'Orbit closed before a paid worker was finished, and starting it again costs more.'
-        : 'Orbit closed before a paid request was finished, and sending it again may be billed a second time.') + ' Continue this run in Orbit on the PC.');
+      throw new Error((run.sent.every(item => item.idle) ? 'Pagoda closed before a paid worker was finished, and starting it again costs more.'
+        : 'Pagoda closed before a paid request was finished, and sending it again may be billed a second time.') + ' Continue this run in Pagoda on the PC.');
     }
     await openPinned(run.pin);
     await this.#room(run.pin.folder);
@@ -1378,7 +1378,7 @@ export class LeadEngine {
   }
 
   #end(run: LeadRun, phase: 'stopped' | 'failed', problem?: string) {
-    // What Orbit cut off when it closed may still be billed, so a later try has to ask about it, as Continue does.
+    // What Pagoda cut off when it closed may still be billed, so a later try has to ask about it, as Continue does.
     if (run.phase !== 'interrupted') delete run.sent;
     run.phase = phase;
     run.problem = problem;
@@ -1456,7 +1456,7 @@ export class LeadEngine {
     return { run: run.id, copies, ...(run.branch ? { branch: run.branch } : {}) };
   }
 
-  /** Forget a finished run, and with it the goal's other projects. The candidate branch stays; Orbit's own copies and bookkeeping go. `id` is the run the owner was asked about. */
+  /** Forget a finished run, and with it the goal's other projects. The candidate branch stays; Pagoda's own copies and bookkeeping go. `id` is the run the owner was asked about. */
   async dismiss(id?: string) {
     const run = this.#run;
     if (id !== undefined && id !== run?.id) throw new Error('This run changed. Look at the list again.');
@@ -1512,7 +1512,7 @@ export class LeadEngine {
 
   async #prepared(run: LeadRun) {
     if (!run.tip || !run.branch) throw new Error('There is nothing to apply.');
-    if (await readRef(run.pin.folder, 'refs/heads/' + run.branch) !== run.tip) throw new Error('The candidate branch changed outside Orbit. Review and merge it yourself.');
+    if (await readRef(run.pin.folder, 'refs/heads/' + run.branch) !== run.tip) throw new Error('The candidate branch changed outside Pagoda. Review and merge it yourself.');
     const { tip } = run;
     const prepared = await prepareApply(run.pin, tip).catch(async error => {
       if (error instanceof SharedFiles && this.#run === run && run.phase === 'ready' && run.tip === tip) {
@@ -1548,7 +1548,7 @@ export class LeadEngine {
     if (!tip || !branch) throw new Error('There is nothing to apply.');
     this.#applying = true;
     try {
-      if (await readRef(folder, 'refs/heads/' + branch) !== tip) throw new Error('The branch ' + branch + ' changed outside Orbit. Finish it yourself, or start a new run.');
+      if (await readRef(folder, 'refs/heads/' + branch) !== tip) throw new Error('The branch ' + branch + ' changed outside Pagoda. Finish it yourself, or start a new run.');
       if (await readRef(folder, leadRef(run.id)) !== tip) throw new Error(tipChanged);
       if (await branchOpen(folder, branch)) throw new Error(branchBusy(branch));
       await this.#room(folder);
@@ -1622,7 +1622,7 @@ export class LeadEngine {
     const asked = checkOutput(note);
     if (!asked && !step) throw new Error('Write what should change.');
     const { folder } = run.pin, branch = run.branch;
-    if (await readRef(folder, 'refs/heads/' + branch) !== run.tip) throw new Error('The branch ' + branch + ' changed outside Orbit. Finish it yourself, or start a new run.');
+    if (await readRef(folder, 'refs/heads/' + branch) !== run.tip) throw new Error('The branch ' + branch + ' changed outside Pagoda. Finish it yourself, or start a new run.');
     if (await branchOpen(folder, branch)) throw new Error(branchBusy(branch));
     if (this.#at('ready') !== run) throw new Error('This run changed. Review it again.');
     busy();
@@ -1710,7 +1710,7 @@ export class LeadEngine {
     if (this.#checkStop || this.#applying) throw new Error('Wait for the current checks, or stop them first.');
     const { folder } = run.pin;
     const commands = readChecks(value, folder);
-    if (commands.length && !this.#options.checks) throw new Error('Orbit can’t run checks here.');
+    if (commands.length && !this.#options.checks) throw new Error('Pagoda can’t run checks here.');
     const saved = { ...this.#checks };
     delete saved[folder];
     this.#checks = Object.fromEntries([...Object.entries(saved), ...(commands.length ? [[folder, commands] as const] : [])].slice(-leadLimits.picks));
@@ -1736,8 +1736,8 @@ export class LeadEngine {
     if (typeof on !== 'boolean') throw new Error('Choose on or off.');
     const { folder } = run.pin, commands = this.#checks[folder];
     if (on) {
-      if (!commands?.length) throw new Error('Run checks on a finished result once first, so Orbit knows the commands.');
-      if (!this.#options.checks) throw new Error('Orbit can’t run checks here.');
+      if (!commands?.length) throw new Error('Run checks on a finished result once first, so Pagoda knows the commands.');
+      if (!this.#options.checks) throw new Error('Pagoda can’t run checks here.');
       this.#auto = Object.fromEntries([...Object.entries(this.#auto).filter(([key]) => key !== folder), [folder, [...commands]] as [string, string[]]].slice(-leadLimits.picks));
       this.#log(run, 'owner', 'checks-started', undefined, clean('Before each result joins: ' + commands.join(', ')));
     } else if (this.#auto[folder]) {
@@ -1874,7 +1874,7 @@ export class LeadEngine {
     this.#log(run, 'owner', 'undone', undefined, branch + ' ' + to.slice(0, 12));
   }
 
-  /** Orbit may have closed between changing the owner's branch and saving that. Git says which of the two happened. Throws when the project can't be read. */
+  /** Pagoda may have closed between changing the owner's branch and saving that. Git says which of the two happened. Throws when the project can't be read. */
   async #settleApply(run: LeadRun) {
     if (!run.tip) return;
     const work = { id: run.id, pin: run.pin, tip: run.tip };
@@ -1899,7 +1899,7 @@ export class LeadEngine {
     if (run?.undoing) { await this.#settleApply(run); await this.#saved(); }
     if (run?.phase !== 'applied') throw new Error('There is no applied work to undo.');
     if (run.undone) throw new Error('This work was already undone.');
-    if (!run.applied || !run.tip) throw new Error('Orbit has no proof of how this work got into your branch, so it can’t undo it.');
+    if (!run.applied || !run.tip) throw new Error('Pagoda has no proof of how this work got into your branch, so it can’t undo it.');
     const prepared = await prepareUndo({ id: run.id, pin: run.pin, tip: run.tip }, run.applied);
     if (this.#run !== run || run.undone || this.#applying) throw new Error('This run changed. Review it again.');
     this.#undo = { id: randomUUID(), expires: this.#now() + leadLimits.reviewMs, prepared, run: run.id };
@@ -1947,7 +1947,7 @@ export class LeadEngine {
     this.#pull = undefined;
     if (!run.tip || !run.branch) throw new Error('There is no finished work to publish.');
     const { tip } = run;
-    if (await readRef(run.pin.folder, 'refs/heads/' + run.branch) !== tip) throw new Error('The candidate branch changed outside Orbit. Publish it yourself.');
+    if (await readRef(run.pin.folder, 'refs/heads/' + run.branch) !== tip) throw new Error('The candidate branch changed outside Pagoda. Publish it yourself.');
     const prepared = await preparePull(run.pin, run.id, tip);
     const same = () => this.#run === run && run.phase === 'ready' && run.tip === tip && !this.#applying;
     if (!same()) throw new Error(reviewPull);
@@ -2002,7 +2002,7 @@ export class LeadEngine {
 
   async dispose() {
     this.#disposed = true;
-    this.#controller.abort(new Error('Orbit is closing.'));
+    this.#controller.abort(new Error('Pagoda is closing.'));
     await this.#settled();
     await Promise.allSettled(this.#marks);
     await this.#writes;
@@ -2070,7 +2070,7 @@ export class LeadEngine {
   /** In Full autonomy nobody is asked to choose, so when nothing else is left to do the run waits. Continue tries the same choice again. */
   #pause(run: LeadRun, number: number) {
     run.phase = 'interrupted';
-    run.problem = clean('Orbit couldn’t add the chosen version of task ' + number + ' to the result: ' + run.tasks[number - 1].note, 500);
+    run.problem = clean('Pagoda couldn’t add the chosen version of task ' + number + ' to the result: ' + run.tasks[number - 1].note, 500);
     delete run.sent;
     void this.#save().catch(error => this.#options.onError?.(error));
     this.#options.changed();
@@ -2090,7 +2090,7 @@ export class LeadEngine {
       else this.#end(run, 'failed', message(error));
     }).then(async () => {
       if (run.phase === 'failed' || run.phase === 'ready') await this.#publish(run).catch(error => { if (run.phase === 'ready') run.problem ??= message(error); });
-      // While Orbit closes, the step was cut short and its requests stay on the list.
+      // While Pagoda closes, the step was cut short and its requests stay on the list.
       if (!this.#disposed) run.sent = run.sent?.filter(item => item.task !== number || (item.kind === 'work' && this.#working(run, number)));
       await this.#save();
     }).catch(error => this.#options.onError?.(error)).finally(() => {
@@ -2155,7 +2155,7 @@ export class LeadEngine {
 
   /** Finished work that can't be read any more is done again in a new copy. */
   #lostCopy(task: LeadTask) {
-    this.#record(task, 'interrupted', 'Its copy is gone or was changed outside Orbit.');
+    this.#record(task, 'interrupted', 'Its copy is gone or was changed outside Pagoda.');
     this.#reset(task);
   }
 
@@ -2218,7 +2218,7 @@ export class LeadEngine {
   async #carryOn(run: LeadRun, task: LeadTask, number: number) {
     const workspace = await Workspace.open(taskFolder(task));
     // Checked on the folder that was opened. Fleet keeps its worker in exactly that one.
-    if (!this.#ours(run, taskFolder(task)) || relative(await this.#realPlace(taskFolder(task)), workspace.directory)) throw new Error('This task’s copy was changed outside Orbit.');
+    if (!this.#ours(run, taskFolder(task)) || relative(await this.#realPlace(taskFolder(task)), workspace.directory)) throw new Error('This task’s copy was changed outside Pagoda.');
     // After a restart nobody else knows which files the earlier worker changed.
     const list = task.carry!.fix ? [] : await changes(task).catch(() => []);
     if (!this.#live(run)) return;
@@ -2671,7 +2671,7 @@ export class LeadEngine {
     const paid = !isLocalProvider(use.provider), billed = !staysHere(run, use);
     if (paid && free <= 0) throw new Unaffordable('The spending cap is used up.');
     const price = replyPrice(use.provider, use.model, run.models.find(item => item.provider === use.provider && item.model === use.model) ?? use);
-    // The most this request can cost. The reply is limited to that. Without a price Orbit can only set a part of the cap aside.
+    // The most this request can cost. The reply is limited to that. Without a price Pagoda can only set a part of the cap aside.
     const usual = Math.ceil(run.capMicros / 10), held = !paid ? 0 : price ? holdFor(price, messages.map(({ role, content }) => ({ role, content })), free, usual, messages.filter(item => item.picture).length * pictureTokens(use.provider)) : Math.min(free, usual);
     if (held === undefined) throw new Unaffordable('Too little of the spending cap is left for this request.');
     run.asking += held;
@@ -2714,7 +2714,7 @@ export class LeadEngine {
     const unpriced = !staysHere(run, use) && reply.costMicros === undefined;
     this.#count(run, kind, use, staysHere(run, use) ? 0 : Math.ceil(reply.costMicros ?? 0), unpriced ? held : undefined, addServed([], reply.served));
     if (unpriced) {
-      const problem = 'This model reported no usage Orbit can price, so the spending cap can’t be kept.';
+      const problem = 'This model reported no usage Pagoda can price, so the spending cap can’t be kept.';
       if (!this.#disposed && this.#run === run && leadActive(run.phase)) this.#end(run, 'failed', problem);
       throw new Error(problem);
     }
@@ -2749,7 +2749,7 @@ export class LeadEngine {
     const done = run.tasks.filter((task, index) => task.state === 'done' && planned(task, index));
     if (done.length < 2 || !run.tip) return;
     if (run.whole?.commit === run.tip) {
-      if (run.whole.state === 'asked') this.#unread(run, run.tip, 'Orbit closed before this review ended. It was not sent again, because that could cost twice.');
+      if (run.whole.state === 'asked') this.#unread(run, run.tip, 'Pagoda closed before this review ended. It was not sent again, because that could cost twice.');
       return;
     }
     const commit = run.tip, other = reviewerFor(run.lead, run.models, ...done.map(task => run.models[task.model]));
@@ -2813,16 +2813,16 @@ export class LeadEngine {
     }
   }
 
-  /** Put the candidate branch at the last accepted result. It is created once and later moves only from where Orbit left it. */
+  /** Put the candidate branch at the last accepted result. It is created once and later moves only from where Pagoda left it. */
   async #publish(run: LeadRun) {
     if (!run.tip) return;
     const branch = leadBranch(run.id);
     if (run.branch) {
       if (run.shown === undefined || run.shown === run.tip) return;
-      // Orbit may have closed between moving the branch and saving that.
+      // Pagoda may have closed between moving the branch and saving that.
       if (await readRef(run.pin.folder, 'refs/heads/' + branch) === run.tip) { run.shown = run.tip; return; }
       if (await branchOpen(run.pin.folder, branch)) throw new Error(branchBusy(branch));
-      try { await moveRef(run.pin.folder, 'refs/heads/' + branch, run.tip, run.shown); } catch { throw new Error('The branch ' + branch + ' changed outside Orbit, so it doesn’t have the last change. Review changes still shows it.'); }
+      try { await moveRef(run.pin.folder, 'refs/heads/' + branch, run.tip, run.shown); } catch { throw new Error('The branch ' + branch + ' changed outside Pagoda, so it doesn’t have the last change. Review changes still shows it.'); }
       run.shown = run.tip;
       return;
     }

@@ -243,7 +243,7 @@ describe('command environment and output', () => {
   it('keeps output at exactly the limit and formats the count of characters left out', () => {
     expect(outputForModel('x'.repeat(100), 100)).toBe('x'.repeat(100));
     const cut = outputForModel('a'.repeat(1_234_567), 1000);
-    expect(cut).toContain('[1,233,567 characters left out by Orbit]');
+    expect(cut).toContain('[1,233,567 characters left out by Pagoda]');
     const [head, tail] = cut.split(/\n\[[^\]]+\]\n/);
     expect(head).toHaveLength(375);
     expect(tail).toHaveLength(625);

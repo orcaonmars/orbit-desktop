@@ -50,7 +50,7 @@ describe('sanitizeTask', () => {
   it('keeps finished and stopped tasks as they were', () => {
     expect(sanitizeTask({ ...base, status: 'done', healthNote: 'All good' })).toMatchObject({ status: 'done', healthNote: 'All good' });
     expect(sanitizeTask({ ...base, status: 'stopped' })?.status).toBe('stopped');
-    expect(sanitizeTask({ ...base, status: 'waiting-key' })).toMatchObject({ status: 'paused', healthNote: 'Paused when Orbit closed. Resume to continue.' });
+    expect(sanitizeTask({ ...base, status: 'waiting-key' })).toMatchObject({ status: 'paused', healthNote: 'Paused when Pagoda closed. Resume to continue.' });
   });
 
   it('drops damaged turns, keeps the newest 200 and treats unknown turn states as done', () => {

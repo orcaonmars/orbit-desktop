@@ -4,15 +4,15 @@ import { isPrivateAddress } from './browse';
 
 /**
  * Clash, sing-box and similar VPNs can answer every name lookup on this PC with a stand-in address from 198.18.0.0/15 and
- * find the real one themselves. So for these addresses Orbit can't see where a site is, and asks a public service instead.
+ * find the real one themselves. So for these addresses Pagoda can't see where a site is, and asks a public service instead.
  */
 export function isStandInAddress(address: string) {
   return isIP(address) === 4 && /^198\.1[89]\./.test(address);
 }
 
-const inward = 'Orbit does not open pages on this computer or your local network.';
-const plain = 'Your VPN hides where sites are, so Orbit opens only https pages while it is on.';
-const unchecked = 'Your VPN hides where sites are, and Orbit could not check this one. Try again.';
+const inward = 'Pagoda does not open pages on this computer or your local network.';
+const plain = 'Your VPN hides where sites are, so Pagoda opens only https pages while it is on.';
+const unchecked = 'Your VPN hides where sites are, and Pagoda could not check this one. Try again.';
 
 // Encrypted, and reached by address, so the VPN's own name service has no say in the answer. The second one works in mainland China.
 const services = ['https://1.1.1.1/dns-query', 'https://223.5.5.5/resolve'];
@@ -75,5 +75,5 @@ export async function checkSite(url: string, { lookup: find, real = realAddresse
 }
 
 export class NoSuchSite extends Error {
-  constructor() { super('Orbit could not find that site.'); }
+  constructor() { super('Pagoda could not find that site.'); }
 }

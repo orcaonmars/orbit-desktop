@@ -8,7 +8,7 @@ import { documentWord } from './word';
 
 declare global { interface Window { orbitDocument?: Promise<DocumentResult> } }
 
-// Runs on a page of its own with no network, no Orbit access and nothing on screen (src/main/document-maker.ts).
+// Runs on a page of its own with no network, no Pagoda access and nothing on screen (src/main/document-maker.ts).
 // The scripts that draw, if the document needs them, come after this one and add themselves here.
 const drawers: Drawers = window.orbitDrawers = {};
 const job = JSON.parse(document.getElementById('job')!.textContent!) as DocumentJob;

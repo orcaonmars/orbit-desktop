@@ -72,7 +72,7 @@ it('lists how each worker ended, and says when older ones may be gone', () => {
   expect(line(text, '- 2026-01-02 03:06:00 Task 1, attempt 1')).toMatch(/: \*\*Rejected in review\*\* · Ollama · qwen3:8b · `a{12}`: No test • see /);
   expect(line(text, '- 2026-01-02 03:06:00 Task 1, attempt 2')).toBe('- 2026-01-02 03:06:00 Task 1, attempt 2, fix 1: **Accepted** · OpenAI · gpt-5-mini · `aaaaaaaaaaaa` → `bbbbbbbbbbbb`');
   expect(text).not.toMatch(/Jane|earlier ones can be missing/);
-  expect(runRecord({ ...base, tasks: [{ ...task, attempts: Array.from({ length: leadLimits.attempts }, () => one) }] })).toContain('Task 1: Orbit keeps the last 20 workers, so earlier ones can be missing.');
+  expect(runRecord({ ...base, tasks: [{ ...task, attempts: Array.from({ length: leadLimits.attempts }, () => one) }] })).toContain('Task 1: Pagoda keeps the last 20 workers, so earlier ones can be missing.');
   expect(runRecord(base)).toContain('None are recorded.');
 });
 

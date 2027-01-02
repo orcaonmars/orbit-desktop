@@ -144,7 +144,7 @@ describe('the reply of each service', () => {
     expect(await plan(connections.anthropic, readKey, goal, reading, [], AbortSignal.timeout(5000))).toEqual({ op: 'click', id: 2 });
   });
 
-  it('refuses a first action outside Orbit’s own, and drops everything after a later one', async () => {
+  it('refuses a first action outside Pagoda’s own, and drops everything after a later one', async () => {
     const bad: [Service, object][] = [
       ['anthropic', anthropic(['double_click', { coordinate: [30, 20] }])],
       ['anthropic', anthropic(['left_click', { coordinate: [30, 20], text: 'ctrl' }])],
@@ -231,7 +231,7 @@ describe('without a computer tool', () => {
   const lines = (content: string) => new Response('data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\ndata: [DONE]\n\n',
     { headers: { 'content-type': 'text/event-stream' } });
 
-  it('lets any vision model point in Orbit’s own lines, with the same snapping', async () => {
+  it('lets any vision model point in Pagoda’s own lines, with the same snapping', async () => {
     const local: Connection = { id: 'l', kind: 'lmstudio', name: 'Local', url: '', model: 'fixture' };
     let send = answer(lines('click @920,20\n'));
     expect(await steps(local)).toEqual([{ op: 'click', id: 4 }]);

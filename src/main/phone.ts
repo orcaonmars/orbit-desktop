@@ -120,11 +120,11 @@ export function decodeChatBackup(text: string) {
       : object(JSON.parse(text.replace(/^\uFEFF/, '')));
   } catch (error) {
     if (text.trimStart().startsWith(chatPrefix) && error instanceof Error) throw error;
-    throw new Error(otherCode(text) ?? 'This is not a valid Orbit chat backup. Choose the backup file again, or copy the whole chat code.');
+    throw new Error(otherCode(text) ?? 'This is not a valid Pagoda chat backup. Choose the backup file again, or copy the whole chat code.');
   }
   if (data.format === 'hydrogen-chat-backup' && typeof data.version === 'number' && data.version > 1) throw new Error(importCodeMessage('chat backup', 'newer'));
   if (data.format !== 'hydrogen-chat-backup' || (data.version !== undefined && data.version !== 1) || !Array.isArray(data.conversations)) {
-    throw new Error('This is not a supported Orbit chat backup. Choose a backup that Orbit or the Orbit phone app made.');
+    throw new Error('This is not a supported Pagoda chat backup. Choose a backup that Pagoda or the Pagoda phone app made.');
   }
   const chats = new Map<string, Thread>();
   for (const raw of data.conversations) {

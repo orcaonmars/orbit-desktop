@@ -10,7 +10,7 @@ export type { PluginInfo, PluginReview } from '../shared';
 
 /**
  * A plugin is a folder with an orbit-plugin.json manifest that adds skills and sub-agents. Both are
- * Markdown instructions, so a plugin never runs code. Installing copies only those files into Orbit's
+ * Markdown instructions, so a plugin never runs code. Installing copies only those files into Pagoda's
  * data folder and pins a digest of them. A plugin whose files change afterwards is switched off until
  * the owner reviews it again, and its skills and sub-agents follow the same Task controls as the owner's own.
  */
@@ -70,7 +70,7 @@ export async function readPlugin(folder: string): Promise<Bundle> {
   let manifestData: Buffer;
   try { manifestData = await scope.bytes(pluginManifestFile, pluginLimits.manifestBytes); }
   catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('This folder has no orbit-plugin.json, so it is not an Orbit plugin.');
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error('This folder has no orbit-plugin.json, so it is not a Pagoda plugin.');
     throw error;
   }
   const manifest = parseManifest(manifestData.toString('utf8'));
@@ -124,7 +124,7 @@ const root = (dataFolder: string) => path.join(dataFolder, pluginsFolder);
 
 /** Reads the list for a change. An unreadable list must not look empty, or saving would drop every other plugin. */
 async function readIndexToChange(dataFolder: string) {
-  return readIndex(dataFolder, () => { throw new Error('Orbit could not read the list of installed plugins, so nothing was changed. Try again.'); });
+  return readIndex(dataFolder, () => { throw new Error('Pagoda could not read the list of installed plugins, so nothing was changed. Try again.'); });
 }
 
 async function readIndex(dataFolder: string, unreadable = (): IndexEntry[] => []): Promise<IndexEntry[]> {
@@ -165,7 +165,7 @@ async function writeIndex(dataFolder: string, entries: readonly IndexEntry[]) {
 export async function reviewPlugin(dataFolder: string, folder: string): Promise<PluginReview> {
   const { review } = await readPlugin(folder);
   const installed = (await readIndex(dataFolder)).find(entry => entry.name === review.name);
-  if (!installed && (await readIndex(dataFolder)).length >= pluginLimits.plugins) throw new Error('Orbit holds up to ' + pluginLimits.plugins + ' plugins. Remove one first.');
+  if (!installed && (await readIndex(dataFolder)).length >= pluginLimits.plugins) throw new Error('Pagoda holds up to ' + pluginLimits.plugins + ' plugins. Remove one first.');
   return installed ? { ...review, replaces: installed.version } : review;
 }
 
@@ -175,7 +175,7 @@ export async function installPlugin(dataFolder: string, folder: string, digest: 
   if (bundle.review.digest !== digest) throw new Error('The plugin changed after you reviewed it. Review it again before installing.');
   const entries = await readIndexToChange(dataFolder);
   const others = entries.filter(entry => entry.name !== bundle.review.name);
-  if (others.length >= pluginLimits.plugins) throw new Error('Orbit holds up to ' + pluginLimits.plugins + ' plugins. Remove one first.');
+  if (others.length >= pluginLimits.plugins) throw new Error('Pagoda holds up to ' + pluginLimits.plugins + ' plugins. Remove one first.');
   await ensureStore(dataFolder);
   const target = path.join(root(dataFolder), bundle.review.name);
   const staging = path.join(root(dataFolder), '.staging-' + randomUUID());

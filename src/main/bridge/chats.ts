@@ -32,7 +32,7 @@ function shared(message: Message) {
     && message.status !== 'streaming' && Boolean(words(message).trim());
 }
 
-/** Files never travel. Their names do, in the form an Orbit chat backup uses. */
+/** Files never travel. Their names do, in the form a Pagoda chat backup uses. */
 const files = (message: Message) => (message.attachments ?? []).map(file => '[file: ' + file.name + ']').join('\n\n');
 const words = (message: Message) => [message.text, files(message)].filter(Boolean).join('\n\n');
 /** The PC never sends a hidden key, so a phone that echoes the hidden form did not change the message. */

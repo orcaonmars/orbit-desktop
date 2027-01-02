@@ -11,13 +11,13 @@ const protectedBackends: ReadonlySet<string> = new Set(['gnome_libsecret', 'kwal
 const keyStoreTag = 'v11';
 
 export const keyStoreMessages = {
-  none: "Orbit found no supported key store, so it can’t protect saved keys. Install GNOME Keyring, then start Orbit with --password-store=gnome-libsecret.",
-  unknown: "Orbit couldn’t check whether this desktop protects saved keys, so it didn’t save or open one. Restart Orbit to try again, or use a local model without a key.",
-  locked: "Your system key store is locked or missing, so the key wasn’t saved or opened. Open it, or install GNOME Keyring or KWallet, then restart Orbit.",
-  changed: "Orbit can’t open this key with the current key store. Switch back to the one that saved it and restart, or enter the key again. The saved file is unchanged.",
+  none: "Pagoda found no supported key store, so it can’t protect saved keys. Install GNOME Keyring, then start Pagoda with --password-store=gnome-libsecret.",
+  unknown: "Pagoda couldn’t check whether this desktop protects saved keys, so it didn’t save or open one. Restart Pagoda to try again, or use a local model without a key.",
+  locked: "Your system key store is locked or missing, so the key wasn’t saved or opened. Open it, or install GNOME Keyring or KWallet, then restart Pagoda.",
+  changed: "Pagoda can’t open this key with the current key store. Switch back to the one that saved it and restart, or enter the key again. The saved file is unchanged.",
 } as const;
 
-/** Linux only: a key Orbit did not save or open because the system key store did not protect it. */
+/** Linux only: a key Pagoda did not save or open because the system key store did not protect it. */
 export class KeyStoreError extends Error {
   constructor(readonly reason: keyof typeof keyStoreMessages) {
     super(keyStoreMessages[reason]);
@@ -31,7 +31,7 @@ export function requireKeyStore(store: SafeStorage) {
   try { backend = store.getSelectedStorageBackend(); }
   catch { throw new KeyStoreError('unknown'); }
   if (backend === 'basic_text') throw new KeyStoreError('none');
-  // Electron says unknown before the app is ready. A name Orbit does not know is not proof either.
+  // Electron says unknown before the app is ready. A name Pagoda does not know is not proof either.
   if (!protectedBackends.has(backend)) throw new KeyStoreError('unknown');
 }
 

@@ -94,7 +94,7 @@ async function changeCall(directory: string, item: Json | undefined): Promise<Js
   return { title: verb + names.join(', '), kind, content, locations };
 }
 
-/** Turns a question of the App Server into the request that Orbit's rules know. Undefined can't be read. */
+/** Turns a question of the App Server into the request that Pagoda's rules know. Undefined can't be read. */
 export async function codexCall(directory: string, method: string, params: Json, item?: Json): Promise<Json | undefined> {
   if (method === 'item/fileChange/requestApproval') {
     if (params.grantRoot !== undefined && params.grantRoot !== null) throw new Error('It asks for a whole folder instead of one change.');
@@ -113,8 +113,8 @@ export async function codexCall(directory: string, method: string, params: Json,
     const script = codexScript(command), cwd = text(params.cwd), reason = text(params.reason);
     return { title: script, kind: 'execute', rawInput: { command: script, ...(cwd && relative(directory, cwd) ? { cwd } : {}), ...(reason ? { reason } : {}) } };
   }
-  if (method === 'item/permissions/requestApproval') throw new Error('Orbit doesn’t give an agent more rights for later steps.');
-  if (method === 'mcpServer/elicitation/request') throw new Error('Orbit doesn’t pass on questions from Codex’s tool servers.');
+  if (method === 'item/permissions/requestApproval') throw new Error('Pagoda doesn’t give an agent more rights for later steps.');
+  if (method === 'mcpServer/elicitation/request') throw new Error('Pagoda doesn’t pass on questions from Codex’s tool servers.');
 }
 
 /** A no in the words of each question. The App Server continues with the turn. */
@@ -154,7 +154,7 @@ async function check(command: AgentCommand, name: string, signal: AbortSignal) {
     const code = await runCli(cli, [...codexSwitches, 'features', 'list'], active, { stdout: chunk => { list = (list + chunk).slice(-100_000); } });
     // Without this switch, a program that was allowed once could be sent more commands without a question.
     if (code !== 0 || !new RegExp('^' + codexTerminals + '\\s.*\\bfalse\\s*$', 'm').test(list)) {
-      throw new AgentError(`This version of ${name} can’t ask Orbit before each step. Update Codex, then choose Resume. Or start a new task with ChatGPT · Codex CLI as its provider.`);
+      throw new AgentError(`This version of ${name} can’t ask Pagoda before each step. Update Codex, then choose Resume. Or start a new task with ChatGPT · Codex CLI as its provider.`);
     }
     if (await codexSignIn(cli, active) === 'signed-out') throw new AgentError(`${name} needs you to sign in. Start codex in a terminal, sign in there, then choose Resume.`);
   } catch (error) {
@@ -165,7 +165,7 @@ async function check(command: AgentCommand, name: string, signal: AbortSignal) {
 
 /**
  * Runs the owner's own `codex` program on one task through its App Server, unmodified and signed in by the owner through the
- * program itself. Orbit never asks it for the account. Every question comes back through the same gate as for other agents.
+ * program itself. Pagoda never asks it for the account. Every question comes back through the same gate as for other agents.
  */
 export const runCodex: typeof runAgent = async ({ task, command, signal, alive, hooks, version }): Promise<AgentEnd> => {
   const { name } = task.agent!, directory = task.workspace!;
@@ -262,12 +262,12 @@ export const runCodex: typeof runAgent = async ({ task, command, signal, alive, 
     } finally { await detach(); }
   };
   try {
-    await server.request('initialize', { clientInfo: { name: 'orbit-desktop', title: 'Orbit Desktop', version }, capabilities: { experimentalApi: false, requestAttestation: false } }, signal, acpLimits.startMs);
+    await server.request('initialize', { clientInfo: { name: 'orbit-desktop', title: 'Pagoda Desktop', version }, capabilities: { experimentalApi: false, requestAttestation: false } }, signal, acpLimits.startMs);
     server.notify('initialized', {});
     // It starts read-only, because a start with write access would mark the project as trusted in the owner's own settings.
     const opened = await server.request('thread/start', { cwd: directory, approvalPolicy: 'untrusted', approvalsReviewer: 'user', sandbox: 'read-only', ephemeral: true }, signal, acpLimits.startMs);
     if (!isObject(opened) || !isObject(opened.thread) || !text(opened.thread.id)) throw new AgentError(`${name} did not open a session.`);
-    if (opened.approvalPolicy !== 'untrusted' || opened.approvalsReviewer !== 'user') throw new AgentError(`${name} did not start in the mode that asks you first, so Orbit ended it.`);
+    if (opened.approvalPolicy !== 'untrusted' || opened.approvalsReviewer !== 'user') throw new AgentError(`${name} did not start in the mode that asks you first, so Pagoda ended it.`);
     thread = String(opened.thread.id);
     for (let message = firstMessage(task, hooks.guidance()); ;) {
       working = true;

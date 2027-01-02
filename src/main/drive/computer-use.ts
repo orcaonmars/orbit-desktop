@@ -7,7 +7,7 @@ import { controlAt, focusedEditor, type PictureSize } from './pointing';
 import type { Control, Reading } from './screen';
 
 /**
- * The computer tools of Anthropic, OpenAI and Google, used only to choose steps. A reply is turned into Orbit's own few actions on
+ * The computer tools of Anthropic, OpenAI and Google, used only to choose steps. A reply is turned into Pagoda's own few actions on
  * controls that Windows listed. Whatever doesn't fit is dropped, and every step still goes through the gate and the Windows helper.
  */
 type Json = Record<string, unknown>;
@@ -20,7 +20,7 @@ const models = {
   openai: /^gpt-(?:5\.[4-9]|[6-9](?:\.\d+)?)(?:-|$)/,
   google: /^(?:models\/)?gemini-(?:3-flash-preview|3\.5-flash|3\.8-flash|4)(?:[.-]|$)/,
 };
-/** Models whose service answered that it can't use the computer tool. They write Orbit's own lines until Orbit restarts. */
+/** Models whose service answered that it can't use the computer tool. They write Pagoda's own lines until Pagoda restarts. */
 const without = new Set<string>();
 const nameOf = ({ kind, model }: Connection) => kind + ' ' + model;
 
@@ -37,7 +37,7 @@ export function pictureSize(connection: Connection): PictureSize {
   return service && !older ? { edge: 1920, kilopixels: 3700 } : { edge: 1568, kilopixels: 1150 };
 }
 
-/** One thing a service asked for, before Orbit looks for the control it means. */
+/** One thing a service asked for, before Pagoda looks for the control it means. */
 type Wish =
   | { do: 'click'; x: number; y: number }
   | { do: 'type'; text: string; enter: boolean }
@@ -61,7 +61,7 @@ const point = (value: unknown) => {
 const empty = (value: unknown) => value === undefined || value === null || value === '' || (Array.isArray(value) && !value.length);
 const typed = (value: unknown, enter = false): Wish | undefined => typeof value === 'string'
   ? { do: 'type', text: value.replace(/\r?\n$/, ''), enter: enter || value.endsWith('\n') } : undefined;
-/** One to five wheel steps. Up is positive, as in Orbit's own lines. */
+/** One to five wheel steps. Up is positive, as in Pagoda's own lines. */
 const scrolled = (amount: number, up: boolean, at?: { x: number; y: number }): Wish | undefined => amount > 0
   ? { do: 'scroll', ticks: Math.min(5, Math.max(1, Math.round(amount))) * (up ? 1 : -1), at } : undefined;
 
@@ -233,7 +233,7 @@ const rules = () => [
 
 /**
  * Steps chosen with the service's own computer tool, or undefined when this model has none, there is no picture, or the service says it
- * can't use the tool. The caller then asks for Orbit's own lines instead. OpenAI and Google are told not to store the request.
+ * can't use the tool. The caller then asks for Pagoda's own lines instead. OpenAI and Google are told not to store the request.
  */
 export async function computerSteps(connection: Connection, key: string | undefined, reading: Reading, task: string,
   signal: AbortSignal): Promise<Step[] | undefined> {

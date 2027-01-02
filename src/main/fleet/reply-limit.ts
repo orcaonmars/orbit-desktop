@@ -16,7 +16,7 @@ export interface ChatBody { messages: { role?: string; content?: unknown }[]; to
 const useful = 2_000;
 /** What a plan, review or answer of the lead can count on when the cap has room for it. */
 const roomy = 8_000;
-/** Above this providers charge more for the same model, and Orbit doesn't know how much. */
+/** Above this providers charge more for the same model, and Pagoda doesn't know how much. */
 const longInput = 200_000;
 /** Instructions that a provider adds and bills by itself. Tools bring more of them. */
 const added = { plain: 500, tools: 2_000 };

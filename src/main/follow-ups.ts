@@ -7,7 +7,7 @@ const joined = (held: string, draft: string) => [held, draft].filter(Boolean).jo
 const starts = (draft: string, held: string) => draft === held || draft.startsWith(held + '\n');
 const draftOf = (drafts: Drafts, thread: Thread) => drafts.chatDrafts.find(([slot]) => slot === draftSlot(thread.id))?.[1] ?? '';
 
-/** The saved follow-ups of one chat. Orbit sends these on its own, so a text the owner must decide on never stays here. */
+/** The saved follow-ups of one chat. Pagoda sends these on its own, so a text the owner must decide on never stays here. */
 export function setQueue(thread: Thread, values: string[]) {
   const list = values.map(item => item.trim()).filter(Boolean).slice(0, maxQueued);
   if (list.length) thread.queued = list; else delete thread.queued;

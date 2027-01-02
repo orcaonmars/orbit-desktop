@@ -178,7 +178,7 @@ export async function documentWord({ title, heading: name, markdown, words }: Om
   const heading = (size: number, before: number) => ({ run: { font, size, bold: true, color: ink },
     paragraph: { spacing: { before, after: 100 }, keepNext: true } });
   const file = new Document({
-    title, creator: 'Orbit', description: '',
+    title, creator: 'Pagoda', description: '',
     styles: {
       default: {
         document: { run: { font, size: 21, color: ink, language: { value: 'en-US', eastAsia: language === 'en' ? 'zh-CN' : language } },

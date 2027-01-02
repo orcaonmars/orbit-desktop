@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
-// The Orbit app icon: a flat tile with the mark from docs/brand/source, one tilted ellipse with a gap around one dot.
+// The Pagoda app icon: a flat tile with the mark from docs/brand/source, one tilted ellipse with a gap around one dot.
 // The tile is 72 units wide, from (18, 18) to (90, 90), the middle of the 108 units that the Android icon has.
 
 /** Windows asks for these at 100% to 400% in the taskbar, title bar, Start and file lists. */

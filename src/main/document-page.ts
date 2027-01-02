@@ -43,7 +43,7 @@ export function drawingsIn(markdown: string): DrawingKind[] {
   return [...found];
 }
 
-/** The page that makes one document. Like a drawing's page it can't reach a network, a file or Orbit, and runs only known scripts. */
+/** The page that makes one document. Like a drawing's page it can't reach a network, a file or Pagoda, and runs only known scripts. */
 export function documentPage(job: DocumentJob, scripts: readonly string[]): PreviewPage {
   for (const script of scripts) if (/<\/script|<!--|\r/i.test(script)) throw new Error('The document script cannot be placed in a page.');
   const hashes = scripts.map(script => "'sha256-" + createHash('sha256').update(script).digest('base64') + "'").join(' ');

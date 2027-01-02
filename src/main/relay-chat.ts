@@ -23,7 +23,7 @@ type Run = {
   retry: () => boolean; pause: (on: boolean) => void; waiting: (on: boolean) => void;
   text: (text: string) => void; thinking: (text: string) => void; usage: (usage: ReplyUsage) => void; uncounted: () => void;
 };
-/** A reviewed order acts only on a refusal Orbit recognizes word for word. An automatic one also on the status, or on no answer at all. */
+/** A reviewed order acts only on a refusal Pagoda recognizes word for word. An automatic one also on the status, or on no answer at all. */
 function refusal(error: unknown, automatic: boolean): RelayReason | undefined {
   if (error instanceof HttpStatusError) return error.relay ?? (automatic && !error.interrupted ? error.automatic : undefined);
   return automatic && error instanceof UnreachedError ? 'outage' : undefined;

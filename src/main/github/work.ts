@@ -30,7 +30,7 @@ export interface PullWorkers {
 
 export interface GithubOptions {
   workers?: PullWorkers;
-  /** Orbit's data folder. */
+  /** Pagoda's data folder. */
   directory: string;
   changed?: () => void;
   onError?: (error: unknown) => void;
@@ -56,7 +56,7 @@ const fixMessage = 'Fix failed checks';
 interface Clock { since: number; head?: string }
 
 /**
- * Works on pull requests with the owner's own gh and Git. Orbit's code takes each step. No model decides one, and what
+ * Works on pull requests with the owner's own gh and Git. Pagoda's code takes each step. No model decides one, and what
  * GitHub sends, such as titles and check names, is only ever shown or compared.
  */
 export class GithubWorks {
@@ -158,7 +158,7 @@ export class GithubWorks {
 
   /**
    * Merge one pull request, now or once its checks have passed. The yes is for the commit that `confirm` shows. If anyone
-   * pushes another one, Orbit stops.
+   * pushes another one, Pagoda stops.
    */
   async merge(folder: unknown, input: { number?: unknown; head?: unknown; method?: unknown; wait?: unknown }, confirm: (question: MergeQuestion) => Promise<boolean>): Promise<boolean> {
     this.#store.check();
@@ -207,7 +207,7 @@ export class GithubWorks {
 
   /**
    * Work through these pull requests in this order. Each one gets the newest target branch, has to pass, is merged, and then the
-   * target branch has to pass before the next. The yes covers the commits it names and what Orbit itself adds to them. A change
+   * target branch has to pass before the next. The yes covers the commits it names and what Pagoda itself adds to them. A change
    * that a model made still needs its own review.
    */
   async mergeList(folder: unknown, input: { pulls?: unknown; method?: unknown; each?: unknown; use?: unknown; attempts?: unknown }, confirm: (question: ListQuestion) => Promise<boolean>): Promise<boolean> {

@@ -1,6 +1,6 @@
 import { basename, dirname } from 'node:path';
 
-// Chromium ships about 55 UI locale packs; Orbit's interface is English or Simplified Chinese only.
+// Chromium ships about 55 UI locale packs; Pagoda's interface is English or Simplified Chinese only.
 export const keptChromiumLocales = new Set(['en-us.pak', 'zh-cn.pak']);
 const excludeFromPayload = new Set(['.cache', 'default_app.asar']);
 

@@ -190,7 +190,7 @@ async function dispatch(approved: ReturnType<typeof plan>, { signal, reader, che
     const reason = signal.aborted ? 'Stopped.' : revision.aborted ? 'The model changed.'
       : error instanceof BatchProblem ? error.message : error instanceof HttpStatusError
         ? cantReadImages(error.message) ? error.message : 'The provider returned HTTP ' + error.status + '.'
-      : 'Orbit could not confirm the last reply.';
+      : 'Pagoda could not confirm the last reply.';
     const status = reason + ' Confirmed notes for ' + notes.length + ' of ' + files.length + ' photos. '
       + (last && notes.length < last ? 'Photos ' + (notes.length + 1) + ' to ' + last + ' may have been received. ' : '')
       + (last && last < files.length ? 'No photos after ' + last + ' were sent. ' : '')

@@ -32,8 +32,8 @@ export const dangerReasons = {
   sharedReset: branchRisk,
   database: 'Deletes database tables or their data',
   gitmove: 'Moves the project’s Git history away',
-  unclear: 'Deletes a folder Orbit can’t identify',
-  hidden: 'Hides what it runs, so Orbit can’t check it',
+  unclear: 'Deletes a folder Pagoda can’t identify',
+  hidden: 'Hides what it runs, so Pagoda can’t check it',
 } as const;
 export type Danger = keyof typeof dangerReasons;
 
@@ -295,7 +295,7 @@ function quietly(context: Context, work: (context: Context) => void) {
   for (const danger of found) if (danger !== 'hidden') context.found.add(danger);
 }
 
-/** Program text passed on the command line. Only the actions Orbit recognises in it are flagged. */
+/** Program text passed on the command line. Only the actions Pagoda recognises in it are flagged. */
 function inlineCode(code: string, context: Context) {
   const literals = [...code.matchAll(/(["'`])((?:\\.|(?!\1).)*)\1/gs)].map(match => match[2]);
   if (/system|popen|subprocess|exec|spawn|child_process|`|%x/i.test(code)) {
@@ -948,7 +948,7 @@ function powershell(name: string, args: readonly string[], stage: Stage, context
       return runText(args.slice(index).join(' '), 'ps', context);
     }
     if (option === 'ec' || 'encodedcommand'.startsWith(option)) {
-      // Always stopped. Orbit reads it too, so the reason can name what it does.
+      // Always stopped. Pagoda reads it too, so the reason can name what it does.
       context.found.add('encoded');
       const text = args[index + 1] ?? '';
       const decoded = /^[a-z0-9+/]+=*$/i.test(text) ? Buffer.from(text, 'base64').toString('utf16le') : '';
@@ -1049,7 +1049,7 @@ export function setNeverRun(next: NeverRun | undefined) { rules = { patterns: [.
 function collect(work: (found: Set<Danger>, line: Line) => void): Danger[] {
   const found = new Set<Danger>();
   const line = freshLine();
-  // Text built to exhaust the reader is text Orbit can't check.
+  // Text built to exhaust the reader is text Pagoda can't check.
   try { work(found, line); } catch { found.add('hidden'); }
   if (line.opaque && line.fetch) found.add('download');
   if (line.opaque && line.decode) found.add('encoded');
@@ -1087,7 +1087,7 @@ const nameParts = (name: string) => name.replace(/([a-z])([A-Z])/g, '$1_$2').toL
 const label = (key: string) => key.toLowerCase().replace(/[^a-z]/g, '');
 
 /**
- * A call to an external tool. Orbit can't see what the tool does with its input, so this looks at text the tool
+ * A call to an external tool. Pagoda can't see what the tool does with its input, so this looks at text the tool
  * is likely to run. A relative path can't be placed, because the tool's own folder
  * isn't known.
  */
@@ -1146,7 +1146,7 @@ const hard = new Set<Danger>([...defaultStops, 'custom', 'sharedReset']);
 /** The sentence for a command no approval can start, or nothing when a person may decide. A default the owner removed asks every time. */
 export function stopText(dangers: readonly Danger[]): string | undefined {
   const stops = dangers.filter(danger => hard.has(danger) && !rules.off.some(item => item === danger));
-  return stops.length ? 'Blocked. Orbit never runs this, even with approval: ' + reasonsFor(stops).join('. ') + '.' : undefined;
+  return stops.length ? 'Blocked. Pagoda never runs this, even with approval: ' + reasonsFor(stops).join('. ') + '.' : undefined;
 }
 
 /** What a saved permission for an external tool is worth for this one call. “Allow” covers a tool, not one of these actions. */
@@ -1159,5 +1159,5 @@ export function reviewTool(tool: string, input: unknown, saved: 'ask' | 'allow' 
 
 /** Nobody is asked before a program that settings start by themselves, so one of these actions is refused there. */
 export function refuseDangers(dangers: readonly Danger[], what: string) {
-  if (dangers.length) throw new Error(what + ' ' + (stopText(dangers) ?? reasonsFor(dangers).join('. ') + '. Orbit only runs this after you approve that exact command.'));
+  if (dangers.length) throw new Error(what + ' ' + (stopText(dangers) ?? reasonsFor(dangers).join('. ') + '. Pagoda only runs this after you approve that exact command.'));
 }

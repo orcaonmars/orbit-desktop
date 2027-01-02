@@ -44,12 +44,12 @@ jobs:
         shell: bash
         run: |
           sudo installer -pkg "$(find native-artifacts -name '*.pkg' -print -quit)" -target /
-          node scripts/check-package.mjs '/Applications/Orbit Desktop.app/Contents/MacOS/Electron' --tamper
-          bash scripts/smoke-native.sh '/Applications/Orbit Desktop.app/Contents/MacOS/Electron'
+          node scripts/check-package.mjs '/Applications/Pagoda Desktop.app/Contents/MacOS/Electron' --tamper
+          bash scripts/smoke-native.sh '/Applications/Pagoda Desktop.app/Contents/MacOS/Electron'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name == 'push'
         with:
-          name: Orbit-native-${{ matrix.os }}
+          name: Pagoda-native-${{ matrix.os }}
           path: native-artifacts/*
           if-no-files-found: error
           retention-days: 14

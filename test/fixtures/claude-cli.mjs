@@ -1,4 +1,4 @@
-// A stand-in for the `claude` program. It speaks its documented stream-json format and contacts nothing but Orbit's own server.
+// A stand-in for the `claude` program. It speaks its documented stream-json format and contacts nothing but Pagoda's own server.
 import { spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

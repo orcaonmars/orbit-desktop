@@ -59,7 +59,7 @@ describe('the files on disk', () => {
   let fixture: string | undefined;
   afterEach(async () => { if (fixture) await rm(fixture, { recursive: true, force: true }); fixture = undefined; });
 
-  it('change only when they are still as Orbit left them', async () => {
+  it('change only when they are still as Pagoda left them', async () => {
     await mkdir(path.resolve('.cache/tests'), { recursive: true });
     fixture = await mkdtemp(path.resolve('.cache/tests/orbit-undo-'));
     const folder = path.join(fixture, 'workspace');
