@@ -326,4 +326,18 @@ async function focusStaysClearOfJumpToLatest(_client, page, show) {
   assert.deepEqual(problems, []);
 }
 
-export const keyboardChecks = [focusStaysClearOfJumpToLatest, openingAStepKeepsItsPlace, replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, taskListKeys, changesAreAnnouncedOnce];
+/** Announce the new screen, reach its first action, and return to the same navigation control. */
+async function libraryReturnsToItsOpener(_client, page, show) {
+  await show('sidebar');
+  const opener = page.locator('.sidebar').getByRole('button', { name: 'Library', exact: true });
+  await press(page, opener);
+  const title = page.getByRole('heading', { name: 'Library', exact: true });
+  await until(() => holds(title), 'Opening Library did not focus its heading');
+  await page.keyboard.press('Tab');
+  const close = button(page, 'Close library');
+  await until(() => holds(close), 'Tab from the Library heading did not reach Close');
+  await page.keyboard.press('Enter');
+  await until(() => holds(opener), 'Closing Library did not return focus to its opener');
+}
+
+export const keyboardChecks = [libraryReturnsToItsOpener, focusStaysClearOfJumpToLatest, openingAStepKeepsItsPlace, replyCostOpensOnFocus, refreshStaysWithItsModelField, everyControlIsReachable, dialogsKeepAndReturnFocus, setUpAndChatWithKeysOnly, fleetWithKeysOnly, taskListKeys, changesAreAnnouncedOnce];

@@ -7,6 +7,7 @@ import { Icon } from './visuals';
 import { HistoryPicker } from './history-picker';
 import { ErrorNote } from './error-note';
 import { moveFocus } from './keyboard';
+import { rememberOpener } from './focus-return';
 import { useTabFade } from './motion';
 import { itemName } from './personal';
 import { phoneDot } from './phone-health';
@@ -18,6 +19,15 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
   data: AppData; update: React.Dispatch<React.SetStateAction<AppData>>; close: () => void; usePrompt: (value: string) => void; openChat?: (id: string) => void;
   initial?: 'prompts' | 'persona' | 'backups' | 'plugins'; reviewPlugin?: boolean;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    const restore = rememberOpener();
+    const page = heading.current?.closest('section');
+    heading.current?.focus();
+    return () => {
+      if (document.activeElement === document.body || page?.contains(document.activeElement)) restore();
+    };
+  }, []);
   const [tab, setTab] = useState(initial);
   const panel = useTabFade(tab);
   const [code, setCode] = useState('');
@@ -78,7 +88,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
     } else note('');
   }
   return <section className="settings scroll library-page" aria-labelledby="library-title"><div className="page-inner">
-    <div className="page-heading"><div><h1 id="library-title">{uiText(en.library)}</h1><p>{uiText(en.keep_the_prompts_personas_and_tools_you_use_again)}</p></div><button className="icon-plain" aria-label={uiText(en.close_library)} title={uiText(en.close_library)} onClick={close}><Icon name="close"/></button></div>
+    <div className="page-heading"><div><h1 id="library-title" tabIndex={-1} ref={heading}>{uiText(en.library)}</h1><p>{uiText(en.keep_the_prompts_personas_and_tools_you_use_again)}</p></div><button className="icon-plain" aria-label={uiText(en.close_library)} title={uiText(en.close_library)} onClick={close}><Icon name="close"/></button></div>
     <div className="segment library-tabs" role="group" aria-label={uiText(en.library_section)} onKeyDown={event => moveFocus(event, 'horizontal')}>{(['prompts', 'persona', 'plugins', 'backups'] as const).map(value => <button key={value} className={value === tab ? 'selected' : ''} disabled={blocked} aria-pressed={value === tab} onClick={() => { setTab(value); setCode(''); setCodeInvalid(false); note(''); }}>{value === 'persona' ? uiText(en.personas) : value === 'backups' ? uiText(en.chat_backups) : value === 'plugins' ? uiText(en.plugins) : uiText(en.saved_prompts)}</button>)}</div>
     {status && (error ? <ErrorNote id="library-error" error={status}/> : <p className="page-notice" role="status">{status}</p>)}
     <div ref={panel}>

@@ -15,6 +15,10 @@ function library(data: AppData, initial?: 'prompts' | 'persona' | 'backups') {
 }
 
 describe('Library', () => {
+  it('offers its heading as a keyboard focus destination outside the tab order', () => {
+    expect(library(defaultData())).toContain('<h1 id="library-title" tabindex="-1">Library</h1>');
+  });
+
   it('shows the editor first, but opens persona import when there is nothing to select', () => {
     expect(library(defaultData())).toContain('<details class="setting-card library-import"><summary>Import a prompt pack</summary>');
     expect(library(defaultData(), 'persona')).toContain('<details class="setting-card library-import" open="">');
