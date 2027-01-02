@@ -4596,7 +4596,7 @@ async function ready() {
   setNeverRun(state.neverRun);
   drafts = new ComposerDrafts(state, snapshot => fixtureMode ? Promise.resolve() : storage.writeDrafts(snapshot), error => {
     diagnostics?.record('save-failed');
-    if (window && !closingUploads && error instanceof SaveError) offerReload(window, error.message, undefined, 'Close');
+    if (window && !closingUploads && error instanceof SaveError) offerReload(window, error.message, undefined, 'Keep working');
   });
   if (!fixtureMode) {
     drafts.restore(await storage.readDrafts());
@@ -4693,7 +4693,7 @@ async function ready() {
     // The saved accent, so the opening screen never shows another one first.
     await window.loadURL(origin + '/?accent=' + state.accent);
     if (storage.draftsReadOnly && !storage.sessionOnly) {
-      offerReload(window, 'Orbit couldn’t open saved drafts. Copy any new drafts before closing Orbit, then try again.', undefined, 'Close');
+      offerReload(window, 'Orbit couldn’t open saved drafts. Copy any new drafts before closing Orbit, then try again.', undefined, 'Keep working');
     }
     if (state.zoom && zoomLevels.includes(state.zoom)) window.webContents.setZoomFactor(state.zoom);
     void recoverChats().catch(() => undefined);
@@ -4764,7 +4764,7 @@ function mainFailure(event: DiagnosticEvent, reason?: unknown) {
   if (!(reason instanceof SaveError)) { diagnostics?.record(event); crashes?.record(event, reason); }
   // Once the window is up, a stray error should not close Orbit and lose what is on screen.
   if (event !== 'startup-failed' && window && !window.isDestroyed() && !fixtureMode) {
-    if (reason instanceof SaveError) offerReload(window, reason.message, undefined, 'Close');
+    if (reason instanceof SaveError) offerReload(window, reason.message, undefined, 'Keep working');
     else offerReload(window, mainProblemMessage, 'Reload', 'Keep working');
     return;
   }
