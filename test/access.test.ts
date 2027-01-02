@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accessOf, answerOffer, countEdit, editCounts, editFolders, offerAfter, rememberEdit, runsUnseen, stepPermission, withAccess, type Access, type EditCounts } from '../src/access';
 import { decodeHistory, defaultData } from '../src/main/history-codec';
-import { fullAccess, grants, remindOnce, respond, taskNotes } from '../src/main/index';
+import { fullAccess, grants, remindOnce, respond, takeQueued, taskNotes } from '../src/main/index';
 import { withTrust, type TrustLevel } from '../src/main/folder-trust';
+import { queueFromPhone } from '../src/main/follow-ups';
 import { streamChat } from '../src/main/provider';
 import { stepLimit } from '../src/main/run-limits';
 import { agentInstructions, toolNames } from '../src/main/tools';
@@ -91,6 +92,46 @@ it('also says so when the last step is one that only answers the model', async (
 });
 const write: Call = { name: 'write_file', arguments: { path: 'more.txt', text: 'more' } };
 const command: Call = { name: 'run_command', arguments: { command: 'Get-ChildItem' } };
+
+describe('a message from a paired phone', () => {
+  async function queued(from: 'phone' | 'desktop', how: 'during the work' | 'after it', asked = edit) {
+    const scope = await Workspace.open(folder);
+    const connection: Connection = { id: 'local', kind: 'custom', name: 'Local', model: 'local', url: 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/v1' };
+    const thread: Thread = { id: randomUUID(), title: 'Task', updated: 0, mode: 'act', connectionId: 'local', workspace: scope.directory, workspaceId: scope.id,
+      messages: [{ id: 'q', role: 'user', text: 'Go', status: 'done' }] };
+    const data = { ...defaultData(), connections: [connection], threads: [thread], approveReads: true, folderTrust: withTrust(undefined, scope, trust) };
+    const go = () => respond(thread, connection, undefined, () => {}, { data, controller: new AbortController(), stream: streamChat, save: async () => {}, prompt: async () => 'Work.' });
+    fullAccess.add(thread.id);
+    if (from === 'phone') queueFromPhone(thread, 'Change the notes'); else thread.queued = ['Change the notes'];
+    if (how === 'during the work') {
+      // The task reads a file first. The waiting message joins after that step.
+      calls = [{ name: 'read_file', arguments: { path: 'notes.txt' } }, asked];
+    } else {
+      calls = [asked];
+      takeQueued(thread, 'Change the notes');
+      thread.messages.push({ id: 'next', role: 'user', text: 'Change the notes', status: 'done' });
+    }
+    await go();
+    return { thread, go, steps: () => thread.steps!.map(step => step.name + ' ' + step.status) };
+  }
+  it.each(['during the work', 'after it'] as const)('still asks in a task with Full access when its turn comes %s', async how => {
+    const task = await queued('phone', how);
+    expect(task.thread.queued).toBeUndefined();
+    expect(task.steps().at(-1)).toBe('edit_file pending');
+    expect(await notes()).toBe('old');
+  });
+  it.each(['during the work', 'after it'] as const)('leaves Full access to one typed here, sent %s', async how => {
+    expect((await queued('desktop', how)).steps().at(-1)).toBe('edit_file approved');
+    expect(await notes()).toBe('new');
+  });
+  it('gives Full access back to the next work started here', async () => {
+    const task = await queued('phone', 'after it', { name: 'read_file', arguments: { path: 'notes.txt' } });
+    expect(task.steps()).toEqual(['read_file approved']);
+    calls = [edit, { name: 'read_file', arguments: { path: 'notes.txt' } }];
+    await task.go();
+    expect(task.steps()).toEqual(['read_file approved', 'edit_file approved', 'read_file approved']);
+  });
+});
 
 describe('the tools each level lets through', () => {
   it.each(['ask', 'edit', 'full'] as const)('offers Plan no way to write or run at %s, and refuses one it asks for anyway', async level => {
