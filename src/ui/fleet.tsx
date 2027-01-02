@@ -415,7 +415,7 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
   function apply<T>(result: Result<T>, done?: (value: T) => void) {
     setConfirmation('');
     if (result.ok) { setNotice(''); done?.(result.value); }
-    else setNotice(localFleetNote(result.error));
+    else setNotice(result.error);
   }
   async function refresh() {
     // A slow refresh must not overwrite a newer reply or queue up reads on every tick.
@@ -561,7 +561,7 @@ export function Fleet({ close, openSettings, browsePages, focusTask }: { close: 
     <p className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{announcement}</p>
     {cameBack && snapshot && <FleetRecap key={cameBack.at} tasks={tasks} back={cameBack}/>}
     <AutonomyBadge status={snapshot?.lead}/>
-    {notice && <><ErrorNote error={notice}/><SettingLink error={notice} open={openSettings}/></>}
+    {notice && <><ErrorNote error={localFleetNote(notice)}/><SettingLink error={notice} open={openSettings}/></>}
     {confirmation && !notice && <p className="fleet-confirmation" role="status">{confirmation}</p>}
     {loadError && <div className="fleet-recover">
       <ErrorNote error={loadError}/>

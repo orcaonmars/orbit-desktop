@@ -24,6 +24,7 @@ export async function startProvider() {
     const text = typeof said === 'string' ? said : said.filter(part => part.type === 'text').map(part => part.text).join(' ');
     const last = body.messages.at(-1);
     requests.push({ text, tools: (body.tools ?? []).map(tool => tool.function.name), last });
+    if (provider.refusing) { res.writeHead(401).end(); return; }
     if (/\bfail\b/.test(text)) {
       res.writeHead(500, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: 'The test server failed on purpose.' } }));
       return;
@@ -50,10 +51,13 @@ export async function startProvider() {
   server.on('connection', socket => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
-  return {
+  const provider = {
+    /** Turns down every chat request, as for a wrong key. */
+    refusing: false,
     url: 'http://127.0.0.1:' + server.address().port + '/v1',
     requests,
     sent: text => requests.filter(request => request.text === text).length,
     stop: () => { for (const socket of sockets) socket.destroy(); return new Promise(done => server.close(done)); },
   };
+  return provider;
 }

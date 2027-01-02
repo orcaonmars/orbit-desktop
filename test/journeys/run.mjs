@@ -183,6 +183,22 @@ const journeys = {
     await visible(page.getByText(/Nothing answered at/).first());
     await visible(page.locator('#message-box'));
   },
+  'an error in Chinese still leads to its setting': async ({ page, provider }) => {
+    await connect(page, provider.url);
+    for (const text of ['first', 'second', 'third', 'fourth', 'fifth']) {
+      await send(page, text);
+      await visible(page.getByText('Echo: ' + text, { exact: true }));
+    }
+    await button(page, 'Settings').click();
+    await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-CN');
+    await button(page, '关闭设置').click();
+    provider.refusing = true;
+    await page.locator('#message-box').fill('/compact');
+    await page.keyboard.press('Enter');
+    await visible(page.getByRole('alert').filter({ hasText: '拒绝' }));
+    await button(page, '打开设置').click();
+    await visible(page.locator('#connection-url'));
+  },
 };
 
 await rm(results, { recursive: true, force: true });
