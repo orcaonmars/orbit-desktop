@@ -136,7 +136,9 @@ const journeys = {
     await connect(page, provider.url);
     await button(page, 'Phone').click();
     await visible(page.getByText('Off. Nothing on this PC listens for phones.'));
-    assert.equal(await button(page, 'Show pairing code').isDisabled(), true);
+    // One press turns the access on and shows the code. The page says so first.
+    assert.equal(await button(page, 'Show pairing code').isEnabled(), true);
+    await visible(page.getByText('This also turns on “Let paired phones connect”, so paired phones can reach this PC.', { exact: true }));
     assert.equal(await page.getByRole('img', { name: 'Pairing code' }).count(), 0);
   },
 
