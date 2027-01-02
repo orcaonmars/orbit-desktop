@@ -58,7 +58,7 @@
     "vega-lite": "6.5.0"
   },
   "devDependencies": {
-    "@electron/asar": "3.4.1",
+    "@electron/asar": "4.3.4",
     "@electron/fuses": "2.1.3",
     "@electron/get": "5.1.1",
     "@types/node": "24.19.2",
