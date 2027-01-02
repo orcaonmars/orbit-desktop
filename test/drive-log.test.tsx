@@ -76,19 +76,27 @@ it('drops a damaged list and keeps the chat', () => {
 function run(execute: (session: DriveSession) => Promise<unknown>) {
   const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), listening: vi.fn(), identify: vi.fn(), again: vi.fn(), point: vi.fn(), execute: vi.fn(() => execute(session)), read: vi.fn().mockResolvedValue(reading) };
   const next = vi.fn().mockResolvedValueOnce({ op: 'click', id: 1 }).mockResolvedValue({ op: 'done' });
-  const session: DriveSession = new DriveSession(() => port as never, next);
-  return { session, done: session.runForTask({ mode: 'drive', goal: 'Sort it', vision: false }, local, vi.fn(), vi.fn()) };
+  const check = vi.fn().mockResolvedValue(false); // This fixture has no visible sorted-list outcome.
+  const session: DriveSession = new DriveSession(() => port as never, next, undefined, undefined, undefined, undefined, undefined, undefined, undefined, check);
+  return { session, check, done: session.runForTask({ mode: 'drive', goal: 'Sort it', vision: false }, local, vi.fn(), vi.fn()) };
 }
 
 it('records a finished step, a failed one, and nothing for a step the owner stopped', async () => {
-  const good = run(async () => undefined);
-  await good.done;
-  expect(good.session.lastRecord('task')?.actions).toEqual([{ op: 'click', target: 'Sort' }]);
-  expect(good.session.lastRecord('settings')).toBeUndefined();
-  const bad = run(async () => { throw new Error(); });
-  await bad.done;
-  expect(bad.session.lastRecord('task')?.actions).toEqual([{ op: 'click', target: 'Sort', failed: true }]);
-  const stopped = run(async session => { session.stop(); throw new Error(); });
-  await stopped.done;
-  expect(stopped.session.lastRecord('task')?.actions).toEqual([]);
+  const network = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected provider call'));
+  try {
+    const good = run(async () => undefined);
+    expect(await good.done).toContain('did not confirm the requested result. Done before that: Sort');
+    expect(good.check).toHaveBeenCalledOnce();
+    expect(good.session.lastRecord('task')?.actions).toEqual([{ op: 'click', target: 'Sort' }]);
+    expect(good.session.lastRecord('settings')).toBeUndefined();
+    const bad = run(async () => { throw new Error(); });
+    await bad.done;
+    expect(bad.session.lastRecord('task')?.actions).toEqual([{ op: 'click', target: 'Sort', failed: true }]);
+    expect(bad.check).not.toHaveBeenCalled();
+    const stopped = run(async session => { session.stop(); throw new Error(); });
+    await stopped.done;
+    expect(stopped.session.lastRecord('task')?.actions).toEqual([]);
+    expect(stopped.check).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
+  } finally { network.mockRestore(); }
 });

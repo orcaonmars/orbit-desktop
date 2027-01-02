@@ -20,7 +20,7 @@ Orbit Desktop is an open-source app for Windows and Linux. Give it one goal: a l
 
 ## Download
 
-Get the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest) for a 64-bit PC. On Windows, run **Orbit-Setup**, or extract **Orbit-Portable** and open `Orbit.exe`. On Debian or Ubuntu, install the `.deb` package. The [install guide](INSTALL-WINDOWS.md) helps if Windows shows a warning.
+Get the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest) for a 64-bit PC. On Windows, run **Orbit-Setup**, or extract **Orbit-Portable** and open `Orbit.exe`. On Debian or Ubuntu, install the `.deb` package; [tasks can't run commands there yet](docs/NATIVE-PACKAGES.md#commands). The [install guide](INSTALL-WINDOWS.md) helps if Windows shows a warning.
 
 To see that this repository built your file, run `gh attestation verify <file> -R orcaonmars/orbit-desktop` with the [GitHub CLI](https://cli.github.com). [Other checks](SECURITY.md#verify-a-download) · [Code signing policy](docs/CODE-SIGNING-POLICY.md)
 

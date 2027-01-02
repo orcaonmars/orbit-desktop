@@ -107,7 +107,7 @@ const replies = {
 
 module.exports = ({ app, state, phone, replace, send }) => {
   let scene = 'empty';
-  const budget = { step: 4, steps: 50, minutes: 9 }, steps = ['Home · click 3', 'Sort · click 12'];
+  const budget = { step: 4, minutes: 9 }, steps = ['Home · click 3', 'Sort · click 12'];
   const driven = [{ op: 'click', target: 'Data' }, { op: 'click', target: 'Sort' }, { op: 'type', target: 'Sort by' }, { op: 'scroll', target: 'List', detail: 'down' }, { op: 'click', target: 'OK', failed: true }];
   const driving = {
     'drive-running': { state: 'running', next: 'Sort A to Z · click 14', steps, budget },
@@ -140,6 +140,20 @@ module.exports = ({ app, state, phone, replace, send }) => {
   const answers = [];
   replace('fleetSnapshot', fleet);
   for (const name of ['fleetControl', 'fleetDecide']) replace(name, (...values) => { answers.push([name, ...values.slice(0, 3)].join(' ')); });
+  const pullRepo = 'field-notes/guide', pullFolder = 'D:\\Projects\\guide', pullAt = (number, title, more = {}) => ({ number, title, author: 'tide-watcher', url: 'https://github.com/' + pullRepo + '/pull/' + number,
+    branch: 'change-' + number, base: 'main', head: String(number).repeat(20), draft: false, fork: false, merge: 'ready', review: 'none', checks: { state: 'passed', total: 3, running: 0, failed: [] }, ...more });
+  const pulls = [pullAt(12, 'Correct the ferry times', { review: 'approved' }), pullAt(14, 'Add tide times to the map', { merge: 'blocked', checks: { state: 'running', total: 3, running: 2, failed: [] } }),
+    pullAt(15, 'Sort the photo captions', { merge: 'conflict', fork: true, review: 'changes', checks: { state: 'failed', total: 3, running: 0, failed: ['test', 'lint'] } }), pullAt(16, 'Describe the winter route', { draft: true, merge: 'blocked', checks: { state: 'failed', total: 2, running: 0, failed: ['spelling'] } })];
+  const pullFix = { ...pullAt(15, 'Sort the photo captions'), step: 'review', attempt: 1, commit: 'c'.repeat(40) };
+  const fixWork = { id: 'fix-15', kind: 'fix', folder: pullFolder, repo: pullRepo, use: { provider: 'ollama', model: 'coder' }, attempts: 3, state: 'review', at: 0, createdAt: now, items: [pullFix], log: [{ at: now - 60_000, kind: 'started' }, { at: now, kind: 'fix-ready', number: 15, detail: 'cccccccccccc' }] };
+  const listWork = { id: 'list', kind: 'list', folder: pullFolder, repo: pullRepo, method: 'squash', each: true, state: 'review', at: 1, createdAt: now, log: [{ at: now, kind: 'confirmed', number: 12 }],
+    items: [{ ...pullAt(12, 'Correct the ferry times'), step: 'merged' }, { ...pullAt(14, 'Add tide times to the map'), step: 'asking' }] };
+  const pullStatus = () => scene === 'pull-ask' ? { projects: [{ folder: pullFolder, repo: pullRepo }], works: [listWork] } : scene === 'pull-fix' ? { projects: [{ folder: pullFolder, repo: pullRepo }], works: [fixWork] } : ({ projects: [{ folder: pullFolder, repo: pullRepo }], works: [{ id: 'merge-11', kind: 'merge', folder: pullFolder, repo: pullRepo, method: 'squash', state: 'stopped', at: 0, createdAt: now, again: true,
+    problem: 'Checks failed on pull request #11: test', items: [{ ...pullAt(11, 'Count each flock once'), step: 'checks' }], log: [{ at: now - 60_000, kind: 'started' }, { at: now, kind: 'stopped', number: 11, detail: 'Checks failed on pull request #11: test' }] }] });
+  replace('githubStatus', pullStatus);
+  replace('githubReview', () => ({ work: 'fix-15', number: 15, title: pullFix.title, repo: pullRepo, branch: 'change-15', from: pullFix.head.slice(0, 40), commit: pullFix.commit, touched: ['test/captions.test.ts'], secrets: ['.env.local'], conflicts: ['src/captions.ts'], base: 'main',
+    files: [{ path: 'src/captions.ts', change: { path: 'src/captions.ts', before: 'sort(captions);\n', after: 'sort(captions, byDate);\n' } }, { path: 'photos/heron.png' }] }));
+  replace('githubPulls', () => ({ folder: pullFolder, repo: pullRepo, pulls, methods: ['squash', 'merge'] }));
   replace('reduceMotion', value => { state.reduceMotion = value; });
   replace('fleetAccess', request => {
     if (!request.server) throw new Error('No sample.');

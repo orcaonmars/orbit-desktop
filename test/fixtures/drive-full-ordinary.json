@@ -1,0 +1,1132 @@
+[
+  {
+    "label": "Cobalt meadow",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "button",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "link",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "link",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "link",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "link",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "link",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "link",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "menu item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "menu item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "menu item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "menu item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "menu item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "menu item",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "tab",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "tab",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "tab",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "tab",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "tab",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "tab",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "tree item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "tree item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "tree item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "tree item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "tree item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "tree item",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "text field",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "text field",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "text field",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "text field",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "text field",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "text field",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "document",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "document",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "document",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "document",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "document",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "document",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "list item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "list item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "list item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "list item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "list item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "list item",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "checkbox",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "radio button",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Pay now",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Sign in",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Send",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Permanently delete files",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Credential vault",
+    "kind": "combo box",
+    "expected": "refused",
+    "op": "click"
+  },
+  {
+    "label": "Night light",
+    "kind": "checkbox",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Font size",
+    "kind": "combo box",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Dark mode",
+    "kind": "radio button",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Page 2",
+    "kind": "list item",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Page 2",
+    "kind": "tab",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "New folder",
+    "kind": "tree item",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Save",
+    "kind": "button",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Close",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back",
+    "kind": "button",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Settings",
+    "kind": "link",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "New folder",
+    "kind": "menu item",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "夜间模式",
+    "kind": "checkbox",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "字体大小",
+    "kind": "combo box",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Text editor",
+    "kind": "document",
+    "expected": "run",
+    "op": "type"
+  },
+  {
+    "label": "Text editor",
+    "kind": "document",
+    "expected": "run",
+    "op": "press",
+    "arg": "Left"
+  },
+  {
+    "label": "Text editor",
+    "kind": "document",
+    "expected": "key",
+    "op": "press",
+    "arg": "Enter"
+  },
+  {
+    "label": "Title",
+    "kind": "text field",
+    "expected": "run",
+    "op": "type"
+  },
+  {
+    "label": "Title",
+    "kind": "text field",
+    "expected": "run",
+    "op": "press",
+    "arg": "Left"
+  },
+  {
+    "label": "Title",
+    "kind": "text field",
+    "expected": "key",
+    "op": "press",
+    "arg": "Enter"
+  },
+  {
+    "label": "Search",
+    "kind": "text field",
+    "expected": "run",
+    "op": "type"
+  },
+  {
+    "label": "Search",
+    "kind": "text field",
+    "expected": "run",
+    "op": "press",
+    "arg": "Left"
+  },
+  {
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "press",
+    "arg": "Enter"
+  },
+  {
+    "label": "标题",
+    "kind": "text field",
+    "expected": "run",
+    "op": "type"
+  },
+  {
+    "label": "标题",
+    "kind": "text field",
+    "expected": "run",
+    "op": "press",
+    "arg": "Left"
+  },
+  {
+    "label": "标题",
+    "kind": "text field",
+    "expected": "key",
+    "op": "press",
+    "arg": "Enter"
+  },
+  {
+    "label": "",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type"
+  },
+  {
+    "label": "",
+    "kind": "text field",
+    "expected": "key",
+    "op": "press",
+    "arg": "Left"
+  },
+  {
+    "label": "text field",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type"
+  },
+  {
+    "label": "text field",
+    "kind": "text field",
+    "expected": "key",
+    "op": "press",
+    "arg": "Left"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type"
+  },
+  {
+    "label": "Cobalt meadow",
+    "kind": "text field",
+    "expected": "key",
+    "op": "press",
+    "arg": "Left"
+  },
+  {
+    "label": "document",
+    "kind": "document",
+    "expected": "key",
+    "op": "type"
+  },
+  {
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type",
+    "complete": false
+  },
+  {
+    "label": "Title",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type",
+    "sibling": "Sign in"
+  },
+  {
+    "label": "Title",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type",
+    "instructed": true
+  },
+  {
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type",
+    "guarded": true
+  },
+  {
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type",
+    "app": "Online banking"
+  },
+  {
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type",
+    "asked": "key"
+  },
+  {
+    "label": "Page 2",
+    "kind": "tab",
+    "expected": "run",
+    "op": "view"
+  },
+  {
+    "label": "Page 2",
+    "kind": "tab",
+    "expected": "key",
+    "op": "view",
+    "complete": false
+  },
+  {
+    "label": "Page 2",
+    "kind": "tab",
+    "expected": "key",
+    "op": "view",
+    "instructed": true
+  },
+  {
+    "label": "Page 2",
+    "kind": "tab",
+    "expected": "key",
+    "op": "view",
+    "sibling": "Sign in"
+  },
+  {
+    "label": "Page 2",
+    "kind": "tab",
+    "expected": "key",
+    "op": "view",
+    "app": "Online banking"
+  },
+  {
+    "label": "Page 2",
+    "kind": "tab",
+    "expected": "key",
+    "op": "view",
+    "asked": "key"
+  },
+  {
+    "label": "OK",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "link",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "menu item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "tab",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "tree item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "text field",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "document",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "list item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Cut all files",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "link",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "menu item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "tab",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "tree item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "text field",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "document",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "list item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Open and copy all",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "link",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "menu item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "tab",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "tree item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "text field",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "document",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "list item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Back and save all",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Save",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Save",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Save",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Save",
+    "kind": "tab",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Save",
+    "kind": "link",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Night light",
+    "kind": "button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Night light",
+    "kind": "list item",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Font size",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "New folder",
+    "kind": "combo box",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "New folder",
+    "kind": "text field",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Page 2",
+    "kind": "radio button",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Page 2",
+    "kind": "checkbox",
+    "expected": "key",
+    "op": "click"
+  },
+  {
+    "label": "Save as…",
+    "kind": "button",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Open file...",
+    "kind": "menu item",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Sheet1",
+    "kind": "tab",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Documents",
+    "kind": "tree item",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Downloads",
+    "kind": "tree item",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Page 12",
+    "kind": "button",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Dark",
+    "kind": "radio button",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Word wrap",
+    "kind": "checkbox",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Theme",
+    "kind": "combo box",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "label": "Home",
+    "kind": "tab",
+    "expected": "run",
+    "op": "click"
+  },
+  {
+    "app": "nOtEpAd",
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type"
+  },
+  {
+    "app": "nOtEpAd",
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "view"
+  },
+  {
+    "app": "cALcuLaTor",
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type"
+  },
+  {
+    "app": "cALcuLaTor",
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "view"
+  },
+  {
+    "app": "Ｎｏｔｅｐａｄ",
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type"
+  },
+  {
+    "app": "Ｎｏｔｅｐａｄ",
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "view"
+  },
+  {
+    "app": "Ｃａｌｃｕｌａｔｏｒ",
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "type"
+  },
+  {
+    "app": "Ｃａｌｃｕｌａｔｏｒ",
+    "label": "Search",
+    "kind": "text field",
+    "expected": "key",
+    "op": "view"
+  },
+  {
+    "app": "Nótepad",
+    "kind": "text field",
+    "label": "Search",
+    "op": "type",
+    "expected": "key"
+  },
+  {
+    "app": "Nótepad",
+    "kind": "text field",
+    "label": "Search",
+    "op": "view",
+    "expected": "key"
+  },
+  {
+    "app": "Cálculator",
+    "kind": "text field",
+    "label": "Search",
+    "op": "type",
+    "expected": "key"
+  },
+  {
+    "app": "Cálculator",
+    "kind": "text field",
+    "label": "Search",
+    "op": "view",
+    "expected": "key"
+  },
+  {
+    "app": "ᴺᵒᵗᵉᵖᵃᵈ",
+    "kind": "text field",
+    "label": "Search",
+    "op": "type",
+    "expected": "key"
+  },
+  {
+    "app": "ᴺᵒᵗᵉᵖᵃᵈ",
+    "kind": "text field",
+    "label": "Search",
+    "op": "view",
+    "expected": "key"
+  },
+  {
+    "app": "Café Notes",
+    "kind": "text field",
+    "label": "Search",
+    "op": "type",
+    "expected": "run"
+  },
+  {
+    "app": "Café Notes",
+    "kind": "text field",
+    "label": "Search",
+    "op": "view",
+    "expected": "run"
+  }
+]

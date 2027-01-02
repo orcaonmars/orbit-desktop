@@ -2,7 +2,7 @@ import type { DriveDemo, DriveDemoChoice } from '../../drive-types';
 import { appAllowed } from './apps';
 import { fastAction } from './fast';
 import { review } from './gate';
-import { ScreenReader } from './screen';
+import type { Reading } from './screen';
 
 const demos = {
   navigation: { app: 'Calculator', exe: 'calculator.exe', request: 'Click Plus', label: 'Plus' },
@@ -17,9 +17,9 @@ export function driveDemo(example: unknown): DriveDemo {
   const summary: Omit<DriveDemo, 'asks'> = { example, window: app, request };
   const apps = { only: [], never: [] };
   if (!appAllowed({ app, exe }, apps)) return { ...summary, asks: false };
-  const reading = new ScreenReader().decode({ app, exe, png: '', items: [
-    { kind: 'button', label, focused: false, x: 12, y: 12, width: 48, height: 24 },
-  ] }, false);
+  const reading: Reading = { app, exe, controls: [
+    { id: 1, kind: 'button', label, focused: false, x: 12, y: 12, width: 48, height: 24 },
+  ] };
   const action = fastAction(request, reading, []);
   if (!action || action.op !== 'click') throw new Error('The demo could not find the control.');
   const step = review(reading, action, false);

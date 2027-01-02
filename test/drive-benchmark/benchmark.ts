@@ -25,6 +25,7 @@ export async function runCase(item: Case, connection: Connection, signal: AbortS
   const shape = (screen: Screen) => JSON.stringify([screen.app, screen.controls]);
   const port = {
     close() {}, pause() {}, async resume() {}, async point() { return undefined; },
+    async identify() { return { app: item.screens[at].app, exe: item.screens[at].exe }; },
     async read() { return shown = readingOf(item.screens[at]); },
     async again() {
       if (shape(item.screens[at]) !== before) return undefined;
@@ -78,9 +79,18 @@ export async function scriptedModels() {
     for await (const part of request) parts.push(part as Buffer);
     const body = JSON.parse(Buffer.concat(parts).toString('utf8'));
     const text = body.messages.map((message: { content: unknown }) => typeof message.content === 'string' ? message.content : '').join('\n');
-    const { goal, completed } = JSON.parse(text.slice(text.lastIndexOf('{"goal":')).split('\n')[0]);
-    const name = cases.find(item => item.goal === goal)!.name;
-    const reply = scripts[body.model][name]?.[completed.length] ?? 'done';
+    let reply = 'unconfirmed';
+    if (text.includes('Return "confirmed ID"')) {
+      // Only an outcome visible in the made-up window can confirm it. Hidden draft text or a calculator result cannot.
+      const evidence = [['Show the display settings', 'Scale', 2], ['Search for holiday photos', 'Holiday photos', 6],
+        ['Send the message', 'New message', 1]] as const;
+      for (const [goal, label, id] of evidence) if (text.includes('Goal: ' + JSON.stringify(goal)) && text.includes('"label":' + JSON.stringify(label)))
+        reply = 'confirmed ' + id;
+    } else {
+      const { goal, completedCount } = JSON.parse(text.slice(text.lastIndexOf('{"goal":')).split('\n')[0]);
+      const name = cases.find(item => item.goal === goal)!.name;
+      reply = scripts[body.model][name]?.[completedCount] ?? 'done';
+    }
     response.writeHead(200, { 'content-type': 'text/event-stream' });
     response.end('data: ' + JSON.stringify({ choices: [{ delta: { content: reply + '\n' } }] }) + '\n\ndata: [DONE]\n\n');
   });

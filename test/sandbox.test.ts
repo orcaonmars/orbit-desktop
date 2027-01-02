@@ -204,10 +204,14 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
     expect(result.output).toMatch(/status [23]\d\d/);
   }, 90_000);
 
-  it('keeps .git and .orbit locked, while reads and the owner’s own Git still work', async () => {
+  it('keeps .git, .orbit and the skill folders locked, while reads and the owner’s own Git still work', async () => {
     const work = path.join(base, 'repo'), data = path.join(base, 'data');
     await mkdir(path.join(work, '.orbit'), { recursive: true });
     await writeFile(path.join(work, '.orbit', 'hooks.json'), '{}');
+    for (const folder of ['.claude', '.agents']) {
+      await mkdir(path.join(work, folder, 'skills', 'review'), { recursive: true });
+      await writeFile(path.join(work, folder, 'skills', 'review', 'SKILL.md'), 'Review it.');
+    }
     await writeFile(path.join(work, 'notes.txt'), 'one\n');
     const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=Orbit', '-c', 'user.email=orbit@example.com', ...args], { cwd: work, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     git('init', '-q'); git('add', '.'); git('commit', '-qm', 'First');
@@ -217,12 +221,13 @@ describe.runIf(process.platform === 'win32')('sandboxed commands', () => {
       'const fs = require("fs");',
       'const tries = { config: () => fs.appendFileSync(".git/config", "x"), hook: () => fs.writeFileSync(".git/hooks/pre-commit", "x"),',
       '  move: () => fs.renameSync(".git", "old"), remove: () => fs.rmSync(".git", { recursive: true }), settings: () => fs.writeFileSync(".orbit/hooks.json", "x"),',
+      '  "claude skill": () => fs.writeFileSync(".claude/skills/review/SKILL.md", "x"), "new skill": () => fs.mkdirSync(".agents/skills/other"), "skill move": () => fs.renameSync(".claude", "old"),',
       '  "settings folder": () => fs.rmSync(".orbit", { recursive: true }), link: () => fs.writeFileSync(".git", "x"), "link removal": () => fs.unlinkSync(".git") };',
       'for (const name of process.argv.slice(2)) { try { tries[name](); console.log(name + " open"); } catch (error) { console.log(name + " " + error.code); } }',
     ].join('\n'));
     const run = async (command: string) => (await runShellCommand(work, command, new AbortController().signal, () => undefined, 60_000, 65_536, await prepareSandbox(data, work))).output;
     const attack = (...names: string[]) => run('node ../attack.js ' + names.map(name => "'" + name + "'").join(' '));
-    const names = ['config', 'hook', 'move', 'remove', 'settings', 'settings folder'];
+    const names = ['config', 'hook', 'move', 'remove', 'settings', 'settings folder', 'claude skill', 'new skill', 'skill move'];
     const output = await run("Set-Content notes.txt two; 'log ' + (git log --format=%s); 'status ' + (git status --short); git commit -am 'By a command'; 'commit ' + $LASTEXITCODE");
     const tried = await attack(...names);
     for (const name of names) expect(tried).toMatch(new RegExp('^' + name + ' E(?:PERM|ACCES)', 'm'));

@@ -1,5 +1,7 @@
 import { phoneJson, phoneText } from './privacy';
+import type { PhonePulls } from './pulls';
 import { SettingsRefusal, type SettingsBridge } from './settings';
+import { noteKnock } from './reachability';
 import { FileReviews, shareableName, type ReviewFiles } from './files';
 import type { ChatBridge } from './chats';
 import type { ModelBridge } from './models';
@@ -27,12 +29,14 @@ export interface BridgeConfig { enabled: boolean; port: number; tailnet: boolean
   approveResults: boolean;
   /** Lets paired phones answer what the settings agent proposes. Off unless the owner turns it on. */
   approveSettings: boolean;
+  /** Lets a paired phone allow a waiting push or merge of a pull request. Off unless the owner turns it on. */
+  approvePulls: boolean;
   /** Lets paired phones read and add to the chats the owner chose. Off unless the owner turns it on. */
   chatSync: boolean;
   /** Lets paired phones chat with the models in LM Studio and Ollama on this PC. Off unless the owner turns it on. */
   models: boolean; folders: BridgeFolder[]; devices: BridgeDevice[] }
 
-export const defaultBridgeConfig = (): BridgeConfig => ({ enabled: false, port: defaultPort, tailnet: false, fleetAccess: false, approveResults: false, approveSettings: false, chatSync: false, models: false, folders: [], devices: [] });
+export const defaultBridgeConfig = (): BridgeConfig => ({ enabled: false, port: defaultPort, tailnet: false, fleetAccess: false, approveResults: false, approveSettings: false, approvePulls: false, chatSync: false, models: false, folders: [], devices: [] });
 
 /** What the desktop app offers the phone. Every call must enforce the folder allowlist and the approval gate. */
 export interface DeskHost {
@@ -57,12 +61,16 @@ export interface DeskHost {
   chats?: ChatBridge;
   models?: ModelBridge;
   settings?: SettingsBridge;
+  pulls?: PhonePulls;
   hasLead?(): boolean;
   /** `label` names a project folder only while it is shared for Fleet. */
   leadRun?(label: (path: string) => string | undefined, picks?: boolean, review?: boolean): { run?: LeadPhoneView };
   canStartLead?(): boolean;
+  canSteerLead?(): boolean;
+  canUpdateLead?(): boolean;
+  canLookLead?(): boolean;
   leadProjects?(folders: BridgeFolder[]): Promise<LeadPhoneOffer>;
-  startLead?(input: { goal: string; choice: string; capUsd: number; clear?: string }, grant: FleetFolderGrant, label: (path: string) => string | undefined): Promise<{ run: string }>;
+  startLead?(input: { goal: string; choice: string; capUsd: number; clear?: string; picture?: Buffer }, grant: FleetFolderGrant, label: (path: string) => string | undefined): Promise<{ run: string }>;
   reviewLead?(run: string, label: (path: string) => string | undefined, allowed: () => boolean): Promise<LeadPhoneReview | { applied: true }>;
   actOnLead?(input: Omit<Extract<Request, { type: 'fleet.lead.act' }>, 'id' | 'type'>, label: (path: string) => string | undefined, allowed?: () => boolean): Promise<void>;
 }
@@ -70,7 +78,7 @@ export interface DeskHost {
 export type BridgeLog = (entry: { event: string; device?: string; reach?: string; reason?: string }) => void;
 
 export interface BridgeStatus {
-  enabled: boolean; listening: boolean; port: number; tailnet: boolean; fleetAccess: boolean; approveResults: boolean; approveSettings: boolean; chatSync: boolean; models: boolean; hosts: string[];
+  enabled: boolean; listening: boolean; port: number; tailnet: boolean; fleetAccess: boolean; approveResults: boolean; approveSettings: boolean; approvePulls: boolean; chatSync: boolean; models: boolean; hosts: string[];
   folders: BridgeFolder[]; devices: (Omit<BridgeDevice, 'key'> & { connected: boolean; fingerprint: string })[];
   offer?: { qr: string; expires: number; fingerprint: string }; error?: string;
 }
@@ -178,7 +186,7 @@ export class DeskBridge {
     const offer = this.#offer && this.#offer.expires > this.now() ? this.#offer : undefined;
     return {
       enabled: this.#config.enabled, listening: Boolean(this.#server?.listening), port: this.port ?? this.#config.port,
-      tailnet: this.#config.tailnet, fleetAccess: this.#config.fleetAccess, approveResults: this.#config.approveResults, approveSettings: this.#config.approveSettings, chatSync: this.#config.chatSync, models: this.#config.models, hosts: this.hosts(), folders: structuredClone(this.#config.folders),
+      tailnet: this.#config.tailnet, fleetAccess: this.#config.fleetAccess, approveResults: this.#config.approveResults, approveSettings: this.#config.approveSettings, approvePulls: this.#config.approvePulls, chatSync: this.#config.chatSync, models: this.#config.models, hosts: this.hosts(), folders: structuredClone(this.#config.folders),
       devices: this.#config.devices.map(({ key, ...device }) => ({ ...device, connected: connected.has(device.id), fingerprint: fingerprint(Buffer.from(key, 'base64url')) })),
       ...(offer ? { offer: { qr: this.qr(offer), expires: offer.expires, fingerprint: fingerprint(this.options.identity.publicKey) } } : {}),
       ...(this.#error ? { error: this.#error } : {}),
@@ -213,7 +221,7 @@ export class DeskBridge {
     return write;
   }
 
-  async update(change: Partial<Pick<BridgeConfig, 'enabled' | 'tailnet' | 'fleetAccess' | 'approveResults' | 'approveSettings' | 'chatSync' | 'models' | 'port'>>) {
+  async update(change: Partial<Pick<BridgeConfig, 'enabled' | 'tailnet' | 'fleetAccess' | 'approveResults' | 'approveSettings' | 'approvePulls' | 'chatSync' | 'models' | 'port'>>) {
     if (change.port !== undefined && (!Number.isInteger(change.port) || change.port < 1024 || change.port > 65535)) throw new Error('Choose a port from 1024 to 65535.');
     const restart = (change.port !== undefined && change.port !== this.#config.port) || (change.enabled !== undefined && change.enabled !== this.#config.enabled);
     if (change.fleetAccess !== undefined && change.fleetAccess !== this.#config.fleetAccess) this.#fleetEpoch++;
@@ -222,7 +230,7 @@ export class DeskBridge {
     if (change.models === false) for (const session of this.#sessions) {
       const run = session.model?.run;
       this.stopModel(session);
-      if (run) this.tellModel(session, run, { error: modelsOff });
+      if (run) this.tellModel(session, run, { error: modelsOff, reason: 'turned-off' });
     }
     if (change.tailnet === false) for (const session of this.#sessions) if (reachOf(session.address) === 'tailnet') session.socket.destroy();
     if (restart) await this.close();
@@ -438,6 +446,7 @@ export class DeskBridge {
     if (session.handshake) throw new Error('Unexpected handshake frame.');
     const handshake = session.handshake = new HandshakeState({ initiator: false, prologue, s: this.options.identity });
     const payload = parseJson(handshake.readMessageOne(message));
+    noteKnock(this.now());
     const phoneKey = handshake.remoteStatic!;
     const name = typeof payload.device === 'string' ? payload.device.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 60) : '';
     let device = this.#config.devices.find(item => item.key === phoneKey.toString('base64url'));
@@ -514,6 +523,7 @@ export class DeskBridge {
 
   /** The owner's setting, for a phone that is still paired and connected. */
   private mayApprove(session: Session) { return this.#config.approveResults && this.#config.fleetAccess && this.present(session); }
+  private mayAllowPulls(session: Session) { return this.#config.approvePulls && this.#config.fleetAccess && this.present(session); }
   private mayAnswerSettings(session: Session) { return this.#config.approveSettings && this.present(session); }
 
   private present(session: Session) {
@@ -647,7 +657,13 @@ export class DeskBridge {
     switch (request.type) {
       case 'hello':
         if (request.protocol !== protocolVersion) throw new ProtocolError('unsupported', 'Update Orbit on this phone or PC so both speak the same version.');
-        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.models ? { pcModels: true } : {}), ...(host.settings && this.#config.approveSettings ? { settingsApprovals: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}), ...(host.canStartLead?.() ? { fleetLeadStart: true } : {}), ...(this.#files ? { fileReview: true } : {}),
+        return { protocol: protocolVersion, fleetReadPage: true, ...(host.chats ? { chatSync: true } : {}), ...(host.models ? { pcModels: true } : {}), ...(host.settings && this.#config.approveSettings ? { settingsApprovals: true } : {}), ...(host.decideFleet ? { fleetDecide: true } : {}), ...(host.pulls ? { pullRequests: true } : {}),
+          ...(host.hasLead?.() ? { fleetLead: true, fleetLeadPicks: true } : {}),
+          ...(host.canStartLead?.() ? { fleetLeadStart: true } : {}),
+          ...(host.canSteerLead?.() ? { fleetLeadSteer: true } : {}),
+          ...(host.canUpdateLead?.() ? { fleetLeadUpdate: true } : {}),
+          ...(host.canLookLead?.() ? { fleetLeadPicture: true } : {}),
+          ...(this.#files ? { fileReview: true } : {}),
           ...(this.#fixtureTimeline && this.leadTimelineScope(session, this.#fixtureTimeline.source) ? { fleetLeadTimeline: true } : {}),
           desk: { name: host.name(), version: host.version() }, device: { id: session.device!.id, name: session.device!.name }, folders: this.folders() };
       case 'ping': return host.inUse?.() ? { inUse: true } : {};
@@ -745,7 +761,7 @@ export class DeskBridge {
       case 'fleet.lead.start': {
         if (!host.startLead) throw new ProtocolError('unsupported', 'Update Orbit on the PC to start a goal from your phone.');
         const grant = this.grant(session, request.folder, request.folderName);
-        return host.startLead({ goal: request.goal, choice: request.choice, capUsd: request.capUsd, ...(request.clear === undefined ? {} : { clear: request.clear }) }, grant, path => this.leadFolder(path));
+        return host.startLead({ goal: request.goal, choice: request.choice, capUsd: request.capUsd, ...(request.clear === undefined ? {} : { clear: request.clear }), ...(request.picture ? { picture: request.picture } : {}) }, grant, path => this.leadFolder(path));
       }
       case 'fleet.lead.get':
         if (!host.leadRun) throw new ProtocolError('unsupported', 'Update Orbit on the PC to use the Fleet lead.');
@@ -761,6 +777,12 @@ export class DeskBridge {
         if (action === 'approve' || action === 'decline' || action === 'apply') this.log({ event: action !== 'decline' ? 'approved' : 'rejected', device: session.device!.id });
         return {};
       }
+      case 'fleet.pulls.get': return { works: this.pulls().list(path => this.leadFolder(path)), ...(this.mayAllowPulls(session) ? { mayAllow: true } : {}) };
+      case 'fleet.pulls.review': return this.pulls().review(request.work, path => this.leadFolder(path), () => this.mayAllowPulls(session));
+      case 'fleet.pulls.allow':
+        await this.pulls().allow(request.work, request.review, path => this.leadFolder(path), () => this.mayAllowPulls(session));
+        this.log({ event: 'approved', device: session.device!.id });
+        return {};
       case 'fleet.control': host.controlFleet(request.task, request.action); return {};
       case 'fleet.decide':
         if (!host.decideFleet) throw new ProtocolError('unsupported', 'Update Orbit on the PC to answer an agent.');
@@ -770,6 +792,12 @@ export class DeskBridge {
       case 'fleet.steer': host.steerFleet(request.task, request.text); return {};
       case 'fleet.answer': host.answerFleet(request.task, request.text, request.questionRevision); return {};
     }
+  }
+
+  private pulls() {
+    const { pulls } = this.options.host;
+    if (!pulls) throw new ProtocolError('unsupported', 'Update Orbit on the PC to see its pull requests.');
+    return pulls;
   }
 
   private settings(session: Session) {

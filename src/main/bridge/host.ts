@@ -5,6 +5,7 @@ import { formatBudget, type AgentAsk, type FleetTask } from '../../fleet-types';
 import { createTwoFilesPatch, formatPatch } from 'diff';
 import { currentPlan, planRevision, type StreamEvent, type Thread, type ToolStep, type WorkspaceChange } from '../../shared';
 import { fleetQuestionLimit, ProtocolError, type FleetAction, type FleetStartInput, type FleetTaskView, type MessageView, type StepView, type TaskEvent, type TaskSnapshot, type TaskSummary } from './protocol';
+import { PhonePulls, type PullsBridge } from './pulls';
 import type { SettingsBridge } from './settings';
 import type { BridgeFolder, DeskHost } from './server';
 import type { ChatBridge } from './chats';
@@ -47,6 +48,8 @@ export interface HostDeps {
   models?: ModelBridge;
   /** What the settings agent waits for. A phone can only answer it. */
   settings?: SettingsBridge;
+  /** Work on pull requests. Missing until Orbit has read what it saved. */
+  pulls?(): PullsBridge | undefined;
   name(): string;
   version(): string;
   /** True while someone types or moves the mouse on this PC. */
@@ -321,6 +324,7 @@ export class PhoneHost implements DeskHost {
   }
 
   get settings() { return this.deps.settings; }
+  get pulls() { const pulls = this.deps.pulls?.(); return pulls && new PhonePulls(pulls, phonePatch); }
 
   hasLead() { return Boolean(this.deps.fleet?.lead); }
 
@@ -339,7 +343,10 @@ export class PhoneHost implements DeskHost {
     if (!allowed()) throw new ProtocolError('denied', reviewOff);
     let review: Awaited<ReturnType<LeadBridge['review']>>;
     // The lead's reasons can name files or Git errors. They are on the PC's own screen.
-    try { review = await lead.review(); } catch { throw new ProtocolError('denied', 'Orbit can’t prepare this review right now. Open it on the PC.'); }
+    try { review = await lead.review(); } catch {
+      if (lead.update && lead.status().run?.clash) throw new ProtocolError('denied', 'Your branch changed some of the same files. Have a worker redo them first.');
+      throw new ProtocolError('denied', 'Orbit can’t prepare this review right now. Open it on the PC.');
+    }
     if (!allowed()) throw new ProtocolError('denied', reviewOff);
     return review === 'applied' ? { applied: true } : leadPhoneReview(run.id, review, phonePatch);
   }
@@ -352,7 +359,13 @@ export class PhoneHost implements DeskHost {
     await actOnLead(lead, folder, input, allowed && (() => allowed() && label(run!.folder) !== undefined));
   }
 
+  canSteerLead() { return Boolean(this.deps.fleet?.lead?.steer && this.deps.fleet.lead.retry); }
+
+  canUpdateLead() { return Boolean(this.deps.fleet?.lead?.update); }
+
   canStartLead() { return Boolean(this.deps.fleet?.lead?.startShared); }
+
+  canLookLead() { return this.canStartLead() && Boolean(this.deps.fleet?.lead?.looks); }
 
   /** The shared projects a goal can start in, with the models the owner chose for each on the PC. */
   async leadProjects(folders: BridgeFolder[]): Promise<LeadPhoneOffer> {

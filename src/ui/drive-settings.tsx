@@ -7,6 +7,7 @@ import type { DriveAction, DriveAppNote, DriveApps, DriveDraft, DriveGrant, Driv
 import type { Connection } from '../shared';
 import { Advanced } from './advanced';
 import { TalkButton } from './drive-voice';
+import { FullAutoHint, FullAutoSwitch } from './drive-full-auto';
 import { DriveDemoPanel } from './drive-demo';
 import { DriveSetupPanel } from './drive-setup';
 import { DriveLauncherPanel } from './drive-launcher';
@@ -80,6 +81,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
   const [timing, setTiming] = useState<DriveTiming>();
   const [{ actions, instructed }, setActions] = useState<{ actions: DriveAction[]; instructed: boolean }>({ actions: [], instructed: false });
   const [mode, setMode] = useState<DriveRequest['mode']>('dry');
+  const [fullAuto, setFullAuto] = useState(false);
   const [vision, setVision] = useState(false);
   const [speakGuide, setSpeakGuide] = useState(false);
   const [listen, setListen] = useState(false);
@@ -100,6 +102,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
     setEnabled(result.ok && value);
     setNotice(result.ok ? '' : result.error);
     setMode('dry');
+    setFullAuto(false);
     setListen(false);
     if (!value) setGoal('');
     setVision(false);
@@ -116,7 +119,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
     try {
       setSpeakGuide(false);
       setNoteConsent('');
-      const result = await window.orbit.driveRun({ mode, goal: goal.trim(), vision: mode === 'semantic' ? false : vision, ...(mode !== 'semantic' && useNotes && { useNotes: true }), ...(acts && listen && { listen: true }), ...(mode === 'guide' && speakGuide && { speakGuide: true }) });
+      const result = await window.orbit.driveRun({ mode, ...(mode === 'drive' && fullAuto && { fullAuto: true as const }), goal: goal.trim(), vision: mode === 'semantic' ? false : vision, ...(mode !== 'semantic' && useNotes && { useNotes: true }), ...(acts && listen && { listen: true }), ...(mode === 'guide' && speakGuide && { speakGuide: true }) });
       setNotice(result.ok ? result.value : result.error);
       if (result.ok) {
         const did = await window.orbit.driveActions();
@@ -146,13 +149,14 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
         {' '}{uiText(en.never_include_passwords_or_private_information)}</p>
       {mode !== 'semantic' && recipient && <p className="muted">{rich(en.request_destination, <strong>{recipient}</strong>)}</p>}
       <div className="form-grid">
-        <label>{uiText(en.mode)}<select disabled={busy} value={mode} onChange={event => setMode(event.target.value as DriveRequest['mode'])}>
+        <label>{uiText(en.mode)}<select disabled={busy} value={mode} onChange={event => { setFullAuto(false); setMode(event.target.value as DriveRequest['mode']); }}>
           <option value="dry">{uiText(en.dry_run)}</option><option value="guide">{uiText(en.guide)}</option><option value="ask">{uiText(en.ask_each_step)}</option><option value="drive">{uiText(en.drive)}</option>
           <option value="semantic">{uiText(en.pointer_free)}</option>
         </select></label>
-        <label className="wide">{uiText(en.what_should_drive_do)}<input disabled={busy} value={goal} autoComplete="off" spellCheck={false}
-          maxLength={240} placeholder={uiText(en.click_plus)} onChange={event => setGoal(event.target.value)}/></label>
+        <label className="wide">{uiText(en.what_should_drive_do)}<textarea className="drive-request" rows={2} disabled={busy} value={goal} autoComplete="off" spellCheck={false}
+          maxLength={1200} placeholder={uiText(en.click_plus)} onChange={event => setGoal(event.target.value.replace(/\s*[\r\n]+\s*/g, ' '))}/></label>
       </div>
+      {mode === 'drive' && <FullAutoSwitch value={fullAuto} disabled={busy} change={setFullAuto}/>}
       {!busy && <TalkButton connection={connection} setGoal={setGoal} setActive={setSpeaking}/>}
       {mode !== 'semantic' && Boolean(notes?.length) && <label className="checkbox"><input type="checkbox" checked={useNotes} disabled={busy}
         onChange={event => setNoteConsent(event.target.checked ? notesScope : '')}/>{uiText(en.share_the_matching_app_note_for_this_request)}</label>}
@@ -171,7 +175,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       <p className="muted">{mode === 'dry' ? uiText(en.preview_one_step_without_sending_input)
         : mode === 'guide' ? uiText(en.mark_up_to_three_controls_in_order_you_do)
         : mode === 'semantic' ? uiText(en.name_a_visible_navigation_button_or_tab_such_as)
-        : mode === 'ask' ? uiText(en.press_f8_to_confirm_each_step) : uiText(en.drive_runs_safe_steps_and_counts_down)}
+        : mode === 'ask' ? uiText(en.press_f8_to_confirm_each_step) : fullAuto ? <FullAutoHint/> : uiText(en.drive_runs_safe_steps_and_counts_down)}
         {' '}{uiText(mode === 'ask' || mode === 'drive' ? en.move_to_pause_press_esc_twice_to_stop_sessions : en.move_to_pause_press_esc_twice_to_stop)}</p>
       <div className="form-actions">
         {busy ? <button className="secondary" onClick={() => void window.orbit.driveStop()}>{uiText(en.stop_drive)}</button>
@@ -188,6 +192,7 @@ export function DriveSettings({ connection, apps, onApps, tasks, onTasks, notes,
       <DriveNotesEditor notes={notes} onSaved={onNotes}/>
       <DriveDraftsPanel values={drafts} enabled={enabled} draft={goal} busy={busy || speaking} onSaved={onDrafts} onLoad={text => {
         setMode('dry');
+        setFullAuto(false);
         setVision(false);
         setSpeakGuide(false);
         setNoteConsent('');

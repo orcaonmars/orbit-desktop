@@ -1,8 +1,8 @@
 import * as en from './locales/en';
-import { interfaceLanguage, message as uiText, translatedLibraryFileImportIssue, translatedLibraryImportIssue } from './locale';
+import { interfaceLanguage, message as uiText, translatedLibraryFileImportIssue, translatedLibraryImportIssue, translatedSetupIssue } from './locale';
 import { Note } from './text';
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import type { AppData, PhoneHealth, PhoneStatus } from '../shared';
+import type { AppData, PhoneHealth, PhoneCheck, PhoneStatus, SetupReply } from '../shared';
 import { Icon } from './visuals';
 import { HistoryPicker } from './history-picker';
 import { ErrorNote } from './error-note';
@@ -131,7 +131,7 @@ export function Library({ data, update, close, usePrompt, openChat, initial = 'p
   </div></section>;
 }
 
-type PhoneResult = { ok: true; value: PhoneStatus } | { ok: false; error: string };
+type PhoneResult = SetupReply<PhoneStatus>;
 const phoneRefreshFailed = en.phone_refresh_failed;
 
 function ago(time?: number) {
@@ -157,14 +157,17 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
   const request = useRef(0);
   const [now, setNow] = useState(Date.now());
   const [shownUntil, setShownUntil] = useState<number>();
+  /** No phone has got through for a while, so the firewall or the network may be in the way. */
+  const [unreached, setUnreached] = useState(false);
+  const [checked, setChecked] = useState<PhoneCheck>();
   function show(result: PhoneResult) {
     if (result.ok) {
-      setStatus(result.value); onHealth?.(phoneDot(result.value)); setNotice(result.value.error ?? '');
+      setStatus(result.value); onHealth?.(phoneDot(result.value)); setNotice(result.value.error ? translatedSetupIssue({ ...result.value, error: result.value.error }) : '');
       const offer = result.value.offer;
       // Remember when the last code ran out, so an expired code is explained instead of silently vanishing.
       setShownUntil(previous => offer ? offer.expires : previous !== undefined && previous <= Date.now() ? previous : undefined);
     }
-    else setNotice(result.error);
+    else setNotice(translatedSetupIssue(result));
   }
   async function refresh() {
     const order = ++request.current;
@@ -195,6 +198,32 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
   const offer = status?.offer && status.offer.expires > now ? status.offer : undefined;
   const left = offer ? Math.max(0, Math.round((offer.expires - now) / 1000)) : 0;
   const expired = pairingExpired(Boolean(offer), shownUntil, now);
+  const away = Boolean(status?.listening && status.devices?.length && !status.devices.some(device => device.connected));
+  const code = offer?.qr;
+  useEffect(() => {
+    setUnreached(false);
+    setChecked(undefined);
+    if (!code && !away) return;
+    const from = Date.now();
+    const timer = setTimeout(() => void window.orbit.phoneStatus().then(result => {
+      if (result.ok && !((result.value.knocked ?? 0) >= from)) setUnreached(true);
+    }).catch(() => undefined), code ? 25_000 : 30_000);
+    return () => clearTimeout(timer);
+  }, [code, away]);
+  async function check() {
+    setBusy(true);
+    const result = await window.orbit.phoneCheck().catch(() => undefined);
+    setBusy(false);
+    if (result?.ok) setChecked(result.value); else setNotice(uiText(en.phone_check_failed));
+  }
+  /** One click: a code is of no use while phones can't connect. */
+  async function pair(): Promise<PhoneResult> {
+    if (!status?.listening) {
+      const on = await window.orbit.phoneSettings({ enabled: true });
+      if (!on.ok || !on.value.listening) return on;
+    }
+    return window.orbit.phonePair();
+  }
   return <section className="settings scroll phone-page" aria-labelledby="phone-title"><div className="page-inner">
     <div className="page-heading"><div><h1 id="phone-title">{uiText(en.phone)}</h1><p>{uiText(en.start_and_follow_tasks_from_orbit_on_android_review)}</p></div><button className="icon-plain" aria-label={uiText(en.close_phone)} title={uiText(en.close_phone)} onClick={close}><Icon name="close"/></button></div>
     {notice && <ErrorNote error={notice}/>}
@@ -219,6 +248,9 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
       <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={Boolean(status?.approveSettings)} disabled={busy || !status}
         onChange={event => void act(() => window.orbit.phoneSettings({ approveSettings: event.target.checked }))}/>{uiText(en.phone_approve_settings)}</label>
       <Note className="muted font-note">{uiText(en.phone_approve_settings_help)}</Note></div>
+      <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={Boolean(status?.approvePulls)} disabled={busy || !status || (!status.fleetAccess && !status.approvePulls)}
+        onChange={event => void act(() => window.orbit.phoneSettings({ approvePulls: event.target.checked }))}/>{uiText(en.phone_approve_pulls)}</label>
+      <Note className="muted font-note">{uiText(en.phone_approve_pulls_help)}</Note></div>
       <div className="settings-toggle"><label className="checkbox"><input type="checkbox" checked={Boolean(status?.tailnet)} disabled={busy || !status}
         onChange={event => void act(() => window.orbit.phoneSettings({ tailnet: event.target.checked }))}/>{uiText(en.also_accept_phones_on_my_tailscale_network)}</label>
       <Note className="muted font-note">{uiText(en.off_by_default_with_it_on_phones_signed_in)}</Note></div>
@@ -238,9 +270,20 @@ export function Phone({ close, onHealth }: { close: () => void; onHealth?: (valu
             <button className="secondary" disabled={busy} onClick={() => void act(() => window.orbit.phoneCancelPair())}>{uiText(en.cancel)}</button></div></div>
       </div> : <>
         {expired && <p className="muted" role="status">{uiText(pairingExpiredNote)}</p>}
-        <button className="primary" disabled={busy || !status?.listening} aria-describedby={status?.listening ? undefined : 'pair-reason'}
-          onClick={() => void act(() => window.orbit.phonePair())}>{uiText(en.show_pairing_code)}</button></>}
-      {!status?.listening && <p id="pair-reason" className="muted">{uiText(en.turn_on_let_paired_phones_connect_to_show_a)}</p>}
+        <button className="primary" disabled={busy} aria-describedby={status?.listening ? undefined : 'pair-reason'}
+          onClick={() => void act(pair)}>{uiText(en.show_pairing_code)}</button></>}
+      {!status?.listening && <p id="pair-reason" className="muted">{uiText(en.phone_pair_turns_on)}</p>}
+      {unreached && (offer || away) && <div className="phone-unreached">
+        <p role="status">{uiText(window.orbit.platform === 'win32' ? en.phone_unreached : en.phone_unreached_other)}</p>
+        <div className="form-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={() => void check()}>{uiText(en.phone_check)}</button>
+          {window.orbit.platform === 'win32' && <button type="button" className="secondary" disabled={busy} onClick={() => void window.orbit.phoneFirewall().then(result => {
+            if (!result.ok) setNotice(uiText(en.phone_firewall_failed));
+          }).catch(() => setNotice(uiText(en.phone_firewall_failed)))}>{uiText(en.phone_open_firewall)}</button>}
+        </div>
+        {checked && <p role="status">{uiText(!checked.answers ? en.phone_check_silent : checked.network === 'public' ? en.phone_check_public
+          : checked.network === 'private' ? en.phone_check_private : en.phone_check_unknown)}</p>}
+      </div>}
     </section>
     <section className="setting-card">
       <div className="section-label"><div><h2>{uiText(en.paired_phones)}</h2><p>{uiText(en.check_that_the_code_matches_the_one_your_phone)}</p></div></div>

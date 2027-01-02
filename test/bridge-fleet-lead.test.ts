@@ -383,7 +383,9 @@ it('offers the shared projects with the models chosen on the PC, newest first an
   expect(view.projects.map(item => item.name)).toEqual(['Later', 'Receipts', 'Untouched']);
   expect(view.projects[0].use).toEqual({ lead: { provider: 'LM Studio', model: 'local', local: true }, workers: [{ provider: 'LM Studio', model: 'local', local: true }], preset: 'balanced', paid: false });
   expect(view.projects[1]).toMatchObject({ folder: shared, use: { paid: true, preset: 'cheapest', workers: [{ provider: 'Ollama', model: 'qwen3', local: true }, { provider: 'OpenAI', model: 'gpt-5-mini', effort: 'high' }] } });
-  expect(view.projects[2]).toEqual({ folder: expect.any(String), name: 'Untouched' });
+  // Nobody chose models for this one yet, so it starts with the newest choice and says so.
+  expect(view.projects[2]).toMatchObject({ name: 'Untouched', choice: view.projects[0].choice, use: { ...view.projects[0].use, defaults: true } });
+  expect(view.projects[0].use).not.toHaveProperty('defaults');
   expect(view).not.toHaveProperty('last');
   for (const hidden of ['Private', JSON.stringify(data).slice(1, -1)]) expect(JSON.stringify(view)).not.toContain(hidden);
 });
@@ -394,6 +396,24 @@ it('starts dictated words as one goal with exactly the models and cap that were 
   run = { ...run!, phase: 'applied', revision: undefined };
   expect(await begin({ goal: '  Add a total\nto  the receipt ' })).toEqual({ run: 'run-2' });
   expect(starts.at(-1)).toEqual({ cleared: 'run-1', current: true, input: { provider: 'openai', model: 'gpt-5-mini', models: chosen.models, preset: 'cheapest', maxOutputUsd: 5, goal: 'Add a total to the receipt', folder, capUsd: 2 } });
+});
+
+it('starts a first goal in a project with the default models it showed, and never with others', async () => {
+  await hello();
+  startable();
+  run = undefined;
+  picks = {};
+  expect((await offer()).projects).toEqual([{ folder: shared, name: 'Receipts' }]);
+  await expect(begin({ choice: 'any' })).rejects.toThrow('on the PC first');
+  picks = { [join(data, 'Private')]: chosen };
+  const { choice, use } = (await offer()).projects[0];
+  expect(use).toMatchObject({ defaults: true, paid: true, preset: 'cheapest' });
+  picks = { ...picks, [join(data, 'Other')]: { ...chosen, model: 'gpt-5' } };
+  await expect(begin({ choice })).rejects.toThrow('models for this project changed');
+  await expect(begin({ capUsd: undefined })).rejects.toThrow();
+  expect(starts).toEqual([]);
+  await begin();
+  expect(starts).toMatchObject([{ input: { model: 'gpt-5', models: chosen.models, folder, capUsd: 2 } }]);
 });
 
 it('refuses a new goal when the models, the folder or the goal text are not what they should be', async () => {
@@ -449,4 +469,77 @@ it('ends the permission to start when the phone is revoked or the folder is no l
   expect(current!()).toBe(true);
   await bridge.removeFolder(shared);
   expect(current!()).toBe(false);
+});
+
+it('guides a run and tries it again from the phone, only on a PC that can', async () => {
+  expect(parse({ run: 'r', action: 'steer', note: 'Use cents' })).toEqual({ id: 1, type: 'fleet.lead.act', run: 'r', action: 'steer', note: 'Use cents' });
+  expect(parse({ run: 'r', action: 'steer', note: 'Use cents', task: 2 })).toMatchObject({ task: 2 });
+  expect(parse({ run: 'r', action: 'retry' })).toEqual({ id: 1, type: 'fleet.lead.act', run: 'r', action: 'retry' });
+  for (const input of [{ action: 'steer' }, { action: 'steer', note: '' }, { action: 'steer', note: 'x'.repeat(501) }, { action: 'steer', note: 'x', task: 0 }, { action: 'steer', note: 'x', task: 13 },
+    { action: 'steer', note: 'x', full: true }, { action: 'retry', task: 1 }, { action: 'retry', note: 'x', revision: 'p' }]) expect(() => parse({ run: 'r', ...input }), JSON.stringify(input)).toThrow(ProtocolError);
+  expect(await hello()).not.toHaveProperty('fleetLeadSteer');
+  await expect(act({ action: 'steer', note: 'Use cents' })).rejects.toThrow(/Update Orbit/);
+  lead = { ...lead!, steer: async (...args) => { calls.push(['steer', ...args]); }, retry: async (...args) => { calls.push(['retry', ...args]); } };
+  expect(await hello()).toMatchObject({ fleetLeadSteer: true });
+  run = { ...run!, phase: 'running', revision: undefined };
+  await act({ action: 'steer', note: 'Use cents', task: 1 });
+  run = { ...run, phase: 'failed', canRetry: true, notes: [{ text: 'Use cents', task: 1 }, { text: 'The key is sk-test-000000000000000000000001' }] };
+  const view = (await get())!;
+  expect(view).toMatchObject({ canRetry: true, notes: [{ text: 'Use cents', task: 1 }, {}] });
+  expect(JSON.stringify(view)).not.toContain('sk-test-');
+  await act({ action: 'retry' });
+  await act({ action: 'retry', note: 'Smaller' });
+  expect(calls).toEqual([['steer', 'Use cents', 1], ['retry', undefined], ['retry', 'Smaller']]);
+  // The plan was made from the guidance, so a phone that can't show all of it can't approve that plan.
+  run = { ...run, phase: 'plan-review', revision: 'plan-2' };
+  expect(await get()).toMatchObject({ reviewOnPc: true });
+});
+
+it('names files the owner changed too and has them redone only for a phone that may approve', async () => {
+  expect(parse({ run: 'r', action: 'update' })).toEqual({ id: 1, type: 'fleet.lead.act', run: 'r', action: 'update' });
+  expect(() => parse({ run: 'r', action: 'update', note: 'x' })).toThrow(ProtocolError);
+  expect(await hello()).not.toHaveProperty('fleetLeadUpdate');
+  lead = { ...lead!, update: async () => { calls.push(['update']); }, review: async () => { throw new Error('Your branch changed src/a.md'); } };
+  expect(await hello()).toMatchObject({ fleetLeadUpdate: true });
+  run = { ...run!, phase: 'ready', revision: undefined, branch: 'orbit/lead-1', clash: ['src/a.md'] };
+  expect(await get()).not.toHaveProperty('clash');
+  await expect(act({ action: 'update' })).rejects.toThrow(/Turn on approving/);
+  await bridge.update({ approveResults: true });
+  expect(await get()).toMatchObject({ canReview: true, clash: ['src/a.md'] });
+  await expect(phone.request('fleet.lead.review', { run: 'run-1' })).rejects.toThrow(/Have a worker redo them first/);
+  await act({ action: 'update' });
+  expect(calls).toEqual([['update']]);
+});
+
+it('takes a screenshot with a goal, only on a PC that can use it, and names the one model that gets it', async () => {
+  const picture = Buffer.from('a picture').toString('base64');
+  expect(parse({ ...startShape, picture })).toEqual({ id: 1, ...startShape, picture: Buffer.from('a picture') });
+  for (const wrong of ['', 'not base64!', 'abc', 5, null, 'A'.repeat(3_400_000)]) expect(() => parse({ ...startShape, picture: wrong })).toThrow(ProtocolError);
+  startable();
+  run = undefined;
+  expect(await hello()).not.toHaveProperty('fleetLeadPicture');
+  expect((await offer()).projects[0]).not.toHaveProperty('look');
+  await expect(begin({ picture })).rejects.toThrow(/can read a screenshot/);
+  const given: unknown[] = [];
+  lead = { ...lead!, looks: true, startShared: async (_input, _grant, _cleared, file) => { given.push(file); run = { id: 'run-2', phase: 'planning' } as LeadRunView; } };
+  expect(await hello()).toMatchObject({ fleetLeadPicture: true });
+  expect((await offer()).projects[0].look).toEqual({ provider: 'OpenAI', model: 'gpt-5-mini' });
+  // The largest one still fits in one message with the rest of the request.
+  const large = Buffer.alloc(2_500_000, 7);
+  await begin({ picture: large.toString('base64') });
+  expect(large.equals(given[0] as Buffer)).toBe(true);
+  run = undefined;
+  picks = { [folder]: { ...chosen, model: 'o3-mini', models: [] } };
+  expect((await offer()).projects[0]).not.toHaveProperty('look');
+  await expect(begin({ picture })).rejects.toThrow(/can read a screenshot/);
+});
+
+it('shows what a model saw in the screenshot as part of the plan', async () => {
+  await hello();
+  run = { ...run!, shot: 'The total shows NaN.' };
+  expect(await get()).toMatchObject({ shot: 'The total shows NaN.', revision: 'plan-1' });
+  run = { ...run, shot: 'The page shows sk-test-000000000000000000000001' };
+  const view = await get();
+  expect(view).toMatchObject({ reviewOnPc: true });
+  expect(JSON.stringify(view)).not.toContain('sk-test-');
 });

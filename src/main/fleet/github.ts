@@ -34,18 +34,18 @@ async function findGh() {
   throw new Error('Install GitHub’s own program, gh, from cli.github.com. Then sign in with “gh auth login” in a terminal.');
 }
 
-/** One request through the owner's own gh program, with no shell and no questions. It uses gh's sign-in, which Orbit never sees. */
-export async function gh(args: string[], input?: string) {
+/** One request through the owner's own gh program, with no shell and no questions. It uses gh's sign-in, which Orbit never sees. With `tail`, only the end of a long answer is kept. */
+export async function gh(args: string[], input?: string, tail?: number) {
   const program = await findGh();
   const env = cliEnvironment();
   for (const name of ghSettings) if (process.env[name] !== undefined) env[name] = process.env[name];
   Object.assign(env, { GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' });
   let out = '', problem = '';
   const code = await runCli({ executable: program.executable, prefix: program.args }, args, AbortSignal.timeout(60_000), {
-    env, input, stdout: chunk => { out += chunk; if (out.length > outputLimit) throw new Error('GitHub sent more than Orbit can read.'); },
+    env, input, stdout: chunk => { out += chunk; if (tail) { if (out.length > tail * 2) out = out.slice(-tail); } else if (out.length > outputLimit) throw new Error('GitHub sent more than Orbit can read.'); },
     stderr: chunk => { problem = (problem + chunk).slice(-8000); },
   });
-  if (code === 0) return out;
+  if (code === 0) return tail ? out.slice(-tail) : out;
   if (code === 4) throw new Error('gh isn’t signed in to this GitHub server. Run “gh auth login” in a terminal, then try again.');
   const line = hideSecrets(problem.trim().split(/\r?\n/).filter(Boolean).at(-1) ?? '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').slice(0, 300);
   throw Object.assign(new Error('gh couldn’t finish. ' + line), { cause: problem });

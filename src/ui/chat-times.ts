@@ -1,11 +1,11 @@
 import * as en from './locales/en';
-import { dateLocale, message as uiText } from './locale';
+import { clockTime, dateLocale, message as uiText } from './locale';
 import type { Thread } from '../shared';
 
 /** "Today 09:05", "Mon 09:05" within the week, else "3 Dec 2026, 09:05". */
 export function chatTime(at: number, now = Date.now()) {
   const date = new Date(at);
-  const clock = date.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' });
+  const clock = clockTime(date);
   const day = date.toDateString();
   const referenceDay = new Date(now);
   if (day === referenceDay.toDateString()) return uiText(en.calendar_copy_0, clock);

@@ -20,7 +20,7 @@ const historyFiles: HistoryFiles = {
   read: readFile,
   async writeExclusive(path, bytes) {
     const file = await open(path, 'wx');
-    try { await file.writeFile(bytes); }
+    try { await file.writeFile(bytes); await file.sync(); }
     catch (error) {
       await file.close().catch(() => undefined);
       await rm(path, { force: true }).catch(() => undefined);
@@ -60,8 +60,17 @@ export function maskKey(key: string) {
   return '••••' + (key.length >= 8 ? key.slice(-4) : '');
 }
 
+/** Saves that overlap are written together, this long after the last write began. */
+const saveGap = 300;
+
 export class Storage {
   readonly #dir: string;
+  /** The chats and settings a waiting save will write, as they are when it begins. */
+  #unsaved?: AppData;
+  #waiting?: Promise<void>;
+  #saving?: Promise<void>;
+  #lastSave = -saveGap;
+  #hurry?: () => void;
   #queue: Promise<unknown> = Promise.resolve();
   #sessionOnly = false;
   #draftsReadOnly = false;
@@ -143,10 +152,37 @@ export class Storage {
     }
   }
 
+  /**
+   * Resolves once the data is on disk. A lone save starts at once. While one is running, any number of others
+   * share a single next one, so a large history is not turned into text again for each of them.
+   */
   write(data: AppData): Promise<void> {
     if (this.#sessionOnly) return Promise.resolve();
+    this.#unsaved = data;
+    if (this.#waiting) return this.#waiting;
+    if (!this.#saving) return this.#save();
+    const pause = new Promise<void>(resolve => {
+      const timer = setTimeout(resolve, Math.max(0, this.#lastSave + saveGap - performance.now()));
+      this.#hurry = () => { clearTimeout(timer); resolve(); };
+    });
+    return this.#waiting = Promise.all([pause, this.#saving]).then(() => this.#save());
+  }
+
+  /** Starts a waiting save now, and resolves when nothing is left to save. A failed save has already told its caller. */
+  async flush(): Promise<void> {
+    this.#hurry?.();
+    await (this.#waiting ?? this.#saving)?.catch(() => undefined);
+  }
+
+  #save(): Promise<void> {
+    const data = this.#unsaved!;
+    this.#unsaved = this.#waiting = this.#hurry = undefined;
+    this.#lastSave = performance.now();
     const snapshot = JSON.stringify({ ...data, threads: data.threads.filter(thread => !thread.temporary) });
-    return this.#enqueue(historyName, snapshot);
+    // Cleared before the caller hears of it, so its next save is not held back.
+    const saving = this.#enqueue(historyName, snapshot).finally(() => { this.#saving = undefined; });
+    this.#saving = saving.catch(() => undefined);
+    return saving;
   }
 
   async readDrafts(): Promise<unknown> {
@@ -223,7 +259,8 @@ export class Storage {
     const destination = join(this.#dir, name);
     const temp = destination + '.' + randomUUID() + '.tmp';
     try {
-      await writeFile(temp, contents, { flag: 'wx' });
+      // Without the flush, a power cut right after the rename can leave an empty file where the chats were.
+      await writeFile(temp, contents, { flag: 'wx', flush: true });
       // On Windows a reader can briefly prevent replacing the history file. Keep the old
       // snapshot intact and retry only the rename, in the original save queue.
       if (name !== historyName && name !== draftsName) return await rename(temp, destination);

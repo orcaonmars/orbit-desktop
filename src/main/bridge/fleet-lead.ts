@@ -4,10 +4,10 @@ import { phoneText } from './privacy';
 import { ProtocolError } from './protocol';
 import type { LeadStarter } from './lead-start';
 
-export type LeadPhoneAction = 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back';
+export type LeadPhoneAction = 'approve' | 'decline' | 'stop' | 'continue' | 'assign' | 'raise' | 'apply' | 'send-back' | 'steer' | 'retry' | 'update';
 
 /** What a phone may ask of the lead. There is no Full autonomy switch here, by design. */
-export interface LeadBridge extends Partial<Pick<LeadStarter, 'closing' | 'startShared'>> {
+export interface LeadBridge extends Partial<Pick<LeadStarter, 'closing' | 'startShared' | 'looks'>> {
   status(): LeadStatus;
   approve(revision: string): Promise<void>;
   decline(revision: string, note?: string): Promise<void>;
@@ -17,6 +17,12 @@ export interface LeadBridge extends Partial<Pick<LeadStarter, 'closing' | 'start
   raiseCap(task: number, raise: LeadRaise): Promise<void>;
   resume(): Promise<void>;
   stop(): Promise<void>;
+  /** Guide unfinished work, all of it or one task. */
+  steer?(note: string, task?: number): Promise<void>;
+  /** Go on with the unfinished tasks of a run that ended. */
+  retry?(note?: string): Promise<void>;
+  /** Redo the files the owner's branch changed too. Works only under the same setting as the next four. */
+  update?(): Promise<void>;
   /** The next four work only while the owner's setting lets a phone approve finished work. */
   review(): Promise<LeadApplyReview | 'applied'>;
   /** `allowed` is asked again right before the branch changes. */
@@ -46,12 +52,15 @@ const patchLimit = 60_000, reviewLimit = 600_000, fileLimit = 200;
 // Characters that can make a line look like something else.
 const misleading = /[^\P{Cc}\n\r\t]|\p{Bidi_Control}/u;
 
-export function leadPhoneReview(run: string, review: LeadApplyReview, patch: (change: WorkspaceChange) => string | undefined): LeadPhoneReview {
-  // The phone has no words for a task that another one overtook or for problems in the whole result, so those decisions stay on the PC.
-  let size = 0, whole = review.files.length <= fileLimit && review.open.every(item => item.outdatedBy === undefined) && review.whole?.state !== 'problems';
-  const files = review.files.slice(0, fileLimit).map(({ path, change }) => {
+/** A file name that looks the same wherever it is shown. */
+export const phoneName = (value: string) => phoneText(value).replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ');
+
+/** Changed files as a phone can show them. `whole` is false when anything was hidden, shortened or left out. */
+export function phoneFiles(list: { path: string; change?: WorkspaceChange }[], patch: (change: WorkspaceChange) => string | undefined) {
+  let size = 0, whole = list.length <= fileLimit;
+  const files = list.slice(0, fileLimit).map(({ path, change }): { path: string; patch?: string } => {
     const text = change && patch(change);
-    const shown = phoneText(path).replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').slice(0, 300);
+    const shown = phoneName(path).slice(0, 300);
     // A change without a hunk, such as a new empty file, has nothing to read here.
     if (shown === path && text?.includes('\n@@ ') && text.length <= patchLimit && size + text.length <= reviewLimit && phoneText(text) === text && !misleading.test(text)) {
       size += text.length;
@@ -60,8 +69,15 @@ export function leadPhoneReview(run: string, review: LeadApplyReview, patch: (ch
     whole = false;
     return { path: shown };
   });
+  return { files, whole };
+}
+
+export function leadPhoneReview(run: string, review: LeadApplyReview, patch: (change: WorkspaceChange) => string | undefined): LeadPhoneReview {
+  // The phone has no words for a task that another one overtook or for problems in the whole result, so those decisions stay on the PC.
+  const { files, whole: shown } = phoneFiles(review.files, patch);
+  const whole = shown && review.open.every(item => item.outdatedBy === undefined) && review.whole?.state !== 'problems';
   return { run, ...(whole && review.tested !== 'needed' ? { review: review.id } : {}), expires: review.expires, branch: phoneText(review.branch).slice(0, 200), from: review.from.slice(0, 12), to: review.to.slice(0, 12),
-    moved: review.moved, tested: review.tested, files, ...(review.touched.length ? { touched: review.touched.slice(0, 50).map(path => phoneText(path).replace(/[\p{Cc}\p{Bidi_Control}]/gu, ' ').slice(0, 300)) } : {}), ...(whole ? {} : { applyOnPc: true as const }) };
+    moved: review.moved, tested: review.tested, files, ...(review.touched.length ? { touched: review.touched.slice(0, 50).map(path => phoneName(path).slice(0, 300)) } : {}), ...(whole ? {} : { applyOnPc: true as const }) };
 }
 
 /** One run as a phone sees it. The project's path, keys and results stay on the PC. */
@@ -94,6 +110,14 @@ export interface LeadPhoneView {
   /** The plan waits for review, but part of it was hidden or shortened here, so only the PC can approve it. */
   reviewOnPc?: true;
   branch?: string;
+  /** The owner's guidance so far, oldest first. Without `task` it is for all unfinished tasks. An older phone ignores it. */
+  notes?: { text: string; task?: number }[];
+  /** What a model saw in the screenshot this goal came with. It is part of what the plan was made from. */
+  shot?: string;
+  /** The run ended with unfinished tasks, and `retry` goes on with them. */
+  canRetry?: true;
+  /** Files the owner's branch changed too, so the result can't be applied until `update` redid them. Only for a phone that may review. */
+  clash?: string[];
   /** This phone may review, approve and send back the finished work. */
   canReview?: true;
   /** Paid work that was not finished when Orbit closed, as the PC names it before Continue. `spentUsd` is what the task's workers had already
@@ -146,6 +170,9 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
         ...(picks ? { role: task.role, model: task.model, ...(task.race ? { race: task.race, why: 'Several models do this task. One version is kept.' } : task.why ? { why: show(task.why, 160) } : {}), ...(task.switching === undefined ? {} : { switching: task.switching }),
           ...(task.raise === undefined ? {} : { raise: task.raise }), ...(task.capped ? { capped: { spentMicros: task.capped.spentMicros, capMicros: task.capped.capMicros, ...(task.capped.raise ? { raise: task.capped.raise } : {}) } } : {}), ...(estimate ? { estimateUsd: [estimate[0] / 1_000_000, estimate[1] / 1_000_000] as [number, number] } : {}) } : {}) };
     }),
+    // Part of what the plan was made from, so an approval covers it.
+    ...(run.shot ? { shot: show(run.shot, 1500) } : {}),
+    ...(run.notes ? { notes: run.notes.map(({ text, task }) => ({ text: show(text, 500), ...(task ? { task } : {}) })) } : {}),
     log: [],
   };
   // Decided before the log and problem text: only what the approval covers has to be complete.
@@ -155,6 +182,8 @@ export function leadPhoneView(run: LeadRunView, folder: string, picks = false, r
   }
   if (run.branch) view.branch = run.branch;
   if (review && run.phase === 'ready') view.canReview = true;
+  if (review && run.phase === 'ready' && run.clash) view.clash = run.clash.map(path => show(path, 300));
+  if (run.canRetry) view.canRetry = true;
   if (run.phase === 'ready' && run.check) view.check = run.check.state;
   if (run.undone) view.undone = true;
   if (run.unfinished) view.unfinished = run.unfinished.map(({ kind, task, provider, model, effort, paid, idle }) => ({ kind, ...(task ? { task } : {}), provider: presets[provider].label, model: show(model, 256), ...(effort ? { effort } : {}),
@@ -181,11 +210,19 @@ export async function actOnLead(lead: LeadBridge, folder: string, input: { run: 
       if (!leadActive(run.phase)) throw new ProtocolError('denied', 'This run has already ended.');
       return await lead.stop();
     }
-    if (input.action === 'apply' || input.action === 'send-back') {
+    if (input.action === 'apply' || input.action === 'send-back' || input.action === 'update') {
       if (!allowed()) throw new ProtocolError('denied', reviewOff);
+      if (input.action === 'update') {
+        if (!lead.update) throw new ProtocolError('unsupported', 'Update Orbit on the PC to redo these files.');
+        return await lead.update();
+      }
       if (input.action === 'send-back') return await (input.file === undefined ? lead.sendBack(input.task!, input.note!, input.output === true) : lead.comment(input.file, input.line, input.note!));
       if (!await lead.apply(input.review!, allowed)) throw new ProtocolError('denied', reviewOff);
       return;
+    }
+    if (input.action === 'steer' || input.action === 'retry') {
+      if (!lead.steer || !lead.retry) throw new ProtocolError('unsupported', 'Update Orbit on the PC to guide this run.');
+      return await (input.action === 'steer' ? lead.steer(input.note!, input.task) : lead.retry(input.note));
     }
     if (input.action === 'continue') return await lead.resume();
     if (input.action === 'raise') return await lead.raiseCap(input.task!, input.raise!);

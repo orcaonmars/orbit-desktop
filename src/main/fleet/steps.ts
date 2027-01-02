@@ -1,6 +1,8 @@
+import { lookFor } from '../look';
 import { createHash, randomUUID } from 'node:crypto';
 import { relative } from 'node:path';
-import type { ToolName, WorkspaceChange } from '../../shared';
+import type { ToolCall, ToolName, WorkspaceChange } from '../../shared';
+import { notRun, separateCalls } from '../tool-calls';
 import { editedKept, type FleetApproval, type FleetApprovalFlag, type FleetAutonomy, type FleetServer, type FleetTask } from '../../fleet-types';
 import { actionProblem, checkBrowseUrl, controlActions, controlKey, controlLine, pageForModel, quietBrowserActions, siteOf,
   type BrowserAction, type PageControl, type PageRead } from '../browse';
@@ -8,12 +10,12 @@ import { reviewCommand, runApprovedCommand } from '../command';
 import { applyChanges, previewWrite } from '../journal';
 import { needsPerson } from '../danger';
 import { reviewServerCommand, reviewSandboxCommand, runShellCommand, outputForModel, usesNetwork, type ShellReview } from '../shell';
-import { prepareSandbox } from '../sandbox';
+import { commandsRunOn, prepareSandbox } from '../sandbox';
 import { parseTool, validateTool } from '../tools';
 import { requiresReview, Workspace } from '../workspace';
 import { criticalEditReason } from './edit-review-policy';
 import type { TurnOutcome } from './fleet';
-import { markStep } from './monitor';
+import { markStep, type StepMark } from './monitor';
 import { ServerFolder, ServerRefused } from './ssh';
 
 /** Tools a fleet task may use. General shell commands always require separate review. */
@@ -26,14 +28,16 @@ const workspaceRules = [
   '```',
   'Tools: list_files (path optional), read_file (path, start and end optional line numbers), search_files (pattern, path optional),',
   'edit_file (path, find, replace; find must match exactly once), write_file (path, text: the complete new file),',
-  'run_command (command: one short command such as a build, test or git status).',
 ];
-export const fleetToolRules = [
-  ...workspaceRules,
+const commandRule = 'run_command (command: one short command such as a build, test or git status).';
+const noCommandRule = 'You can\'t run commands on this computer. When you finish, name the ones the owner should run.';
+const toolRules = (commands: boolean) => [
+  ...workspaceRules, commands ? commandRule : noCommandRule,
   'You can also call ask_user (question) and finish (summary).',
   'Wait for each tool result before you continue. Changes may wait for the owner\'s approval first.',
   'When the goal is complete, use finish. Never ask for credentials.',
 ].join('\n');
+export const fleetToolRules = toolRules(true);
 
 /**
  * The private browser, shared with chats and handed in by the app, so this file never loads Electron. Each task has its
@@ -59,14 +63,21 @@ export function fleetToolNames(task: Pick<FleetTask, 'workspace' | 'server' | 'g
   return task.reviewAfterPage ? tools.filter(name => name !== 'ask_user' && name !== 'finish') : tools;
 }
 
+/** The tools a model is told about. A PC that can't run commands doesn't offer them, but a server still can. */
+export function offeredTools(task: Parameters<typeof fleetToolNames>[0], browsing: boolean, platform = process.platform): string[] {
+  const names = fleetToolNames(task, browsing);
+  return task.server || commandsRunOn(platform) ? names : names.filter(name => name !== 'run_command');
+}
+
 /** What `run_command` is for a task on a server. */
 export const serverCommandTool = 'Propose one single-line sh command to run in the task folder on the server, such as a build, test or git command. The owner reviews it before it runs. It cannot use administrator rights.';
 
 /** Said to every worker that can run commands, however it calls its tools. */
-export function runtimeRules(task: Pick<FleetTask, 'workspace' | 'server' | 'worktree' | 'group' | 'environment'>, names: string[] = []): string[] {
+export function runtimeRules(task: Pick<FleetTask, 'workspace' | 'server' | 'worktree' | 'group' | 'environment'>, names: string[] = [], platform = process.platform): string[] {
   if (task.server) return ['Your folder is on another computer, a server. Commands start in that folder with sh, not PowerShell, and every program a command leaves running is stopped when the command ends. '
     + 'Use paths inside the folder. The owner reviews each command and each change first.'];
   if (!task.workspace || task.group) return [];
+  if (!commandsRunOn(platform)) return [noCommandRule];
   return ['Other tasks may run at the same time. If a command starts a server, use the port in $env:PORT, which is yours alone.'
     + (task.worktree ? ' Put databases and other files that don\'t belong in the project in $env:ORBIT_DATA.' : '')
     + (!task.worktree ? '' : task.environment?.setup === 'done' ? ' You work in a fresh copy of the project. The owner\'s setup commands already ran in it.'
@@ -76,13 +87,14 @@ export function runtimeRules(task: Pick<FleetTask, 'workspace' | 'server' | 'wor
 }
 
 /** Tool rules for models that send tools as text. */
-export function fleetRules(task: Pick<FleetTask, 'workspace' | 'server' | 'reviewAfterPage'>, browsing: boolean): string[] {
+export function fleetRules(task: Pick<FleetTask, 'workspace' | 'server' | 'reviewAfterPage'>, browsing: boolean, platform = process.platform): string[] {
+  const commands = Boolean(task.server) || commandsRunOn(platform);
   if (task.reviewAfterPage) return [
-    ...(task.workspace || task.server ? workspaceRules : []),
+    ...(task.workspace || task.server ? [...workspaceRules, commands ? commandRule : noCommandRule] : []),
     ...(browsing ? [fleetBrowseRules] : []),
     'Every further tool needs separate approval. Use one orbit-tool block per turn. When done, answer in plain text and end with STATUS: DONE.',
   ];
-  if (task.workspace || task.server) return [fleetToolRules, ...(browsing ? [fleetBrowseRules] : [])];
+  if (task.workspace || task.server) return [toolRules(commands), ...(browsing ? [fleetBrowseRules] : [])];
   if (!browsing) return [];
   return [['To use a tool, reply with exactly one orbit-tool block and nothing after it:', '```orbit-tool',
     '{"name": "browse_page", "arguments": {"url": "https://example.com/"}}', '```',
@@ -99,7 +111,7 @@ export interface StepContext {
   task: FleetTask;
   /** The model's reply for this turn. */
   text: string;
-  calls?: import('../../shared').ToolCall[];
+  calls?: ToolCall[];
   /** Folder where checkpoints for applied changes are kept. */
   userData: string;
   signal: AbortSignal;
@@ -153,9 +165,43 @@ export async function runStep(context: StepContext): Promise<StepOutcome> {
   return { ...outcome, step: markStep(call.name, call.params, outcome.toolResult) };
 }
 
+/** The calls of one reply, and the results so far in the same order. It waits in memory while one of them needs the owner. */
+export interface CallBatch { calls: ToolCall[]; outputs: string[]; steps: StepMark[]; unreadable: ReadonlySet<string> }
+
+export function callBatch(calls: readonly ToolCall[]): CallBatch {
+  return { ...separateCalls(calls), outputs: [], steps: [] };
+}
+
+/**
+ * Runs the calls of one reply that have no result yet, in order. Each is checked and reviewed like a single call. Reads
+ * next to each other run side by side. When one needs the owner, the rest wait for the answer.
+ */
+export async function runCalls(context: Omit<StepContext, 'text' | 'calls'>, batch: CallBatch): Promise<StepOutcome> {
+  const { task, signal } = context;
+  let pageResult = false;
+  while (batch.outputs.length < batch.calls.length) {
+    signal.throwIfAborted();
+    const left = batch.calls.slice(batch.outputs.length), [call] = left;
+    if (batch.unreadable.has(call.id)) { batch.outputs.push(notRun.unreadable); continue; }
+    if (call.name === 'finish') { batch.outputs.push(notRun.finish); continue; }
+    const other = left.findIndex(item => !isRead(item.name) || batch.unreadable.has(item.id));
+    const group = task.reviewAfterPage || task.server || !isRead(call.name) ? [call] : left.slice(0, other < 0 ? left.length : other);
+    for (const outcome of await Promise.all(group.map(item => runStep({ ...context, text: '', calls: [item] })))) {
+      if (outcome.approval || outcome.question !== undefined) return { ...outcome, batch };
+      batch.outputs.push(outcome.toolResult ?? '');
+      if (outcome.step) batch.steps.push(outcome.step);
+      // What comes after a page in the same reply needs a review, as it would in the next one.
+      if (outcome.pageResult) pageResult = task.reviewAfterPage = true;
+    }
+    // That step is over. A later one that can't start must not look like an interrupted change.
+    delete task.effectInFlight;
+  }
+  return { toolResult: '', batch, ...(pageResult ? { pageResult } : {}) };
+}
+
 async function takeStep(context: StepContext, taken: (call: { name: string; params: object }) => void): Promise<StepOutcome> {
   const { task, browser } = context;
-  const allowed = fleetToolNames(task, Boolean(browser));
+  const allowed = offeredTools(task, Boolean(browser));
   if (!allowed.length) return {};
   let call: ReturnType<typeof parseTool>;
   try {
@@ -241,15 +287,7 @@ function readReview(kind: ReadTool, params: FleetApproval['params']) {
 async function readWorkspace(task: FleetTask, kind: ReadTool, params: FleetApproval['params'], signal: AbortSignal) {
   const workspace = task.server ? new ServerFolder(task.server, signal) : await openFolder(task);
   signal.throwIfAborted();
-  if (kind === 'list_files') {
-    const items = await workspace.list(String(params.path ?? '.'), 200, true);
-    return items.map(item => (item.kind === 'folder' ? 'folder ' : 'file   ') + item.path).join('\n') || 'No discoverable files.';
-  }
-  if (kind === 'read_file') {
-    const text = await workspace.lines(String(params.path), params.start as number | undefined, params.end as number | undefined);
-    return text || 'No lines in this range.';
-  }
-  return workspace.search(String(params.pattern), String(params.path ?? '.'));
+  return lookFor(workspace, kind, params);
 }
 
 /** Carries out a step the owner approved. The result goes back to the model. */
@@ -281,7 +319,7 @@ export async function executeApproval(task: FleetTask, approval: FleetApproval, 
       if (command !== approval.detail || shell.blocked || shell.risks?.length) throw new Error('This command needs a new review.');
       const sandbox = { ...await prepareSandbox(userData, workspace.directory, workspace.id), copy: Boolean(task.worktree), port: await port?.(), variables: await variables?.() };
       const result = await runShellCommand(workspace.directory, command, signal, () => {}, undefined, undefined, sandbox);
-      return 'Command ' + result.state + '.\n' + outputForModel(result.output);
+      return 'Command ' + result.state + '.\n' + outputForModel(result.output, undefined, result.omitted);
     }
     const result = await runApprovedCommand(workspace, review.command, signal, () => undefined);
     return 'Command ' + result.state + '.\n' + (result.output || '(No output)') + (result.truncated ? '\n[Output capped]' : '');

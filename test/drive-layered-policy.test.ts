@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { review, reviewSemantic, type Level } from '../src/main/drive/gate';
 import { parseAction } from '../src/main/drive/planner';
-import { ScreenReader, type Reading, type Control } from '../src/main/drive/screen';
+import type { Reading, Control } from '../src/main/drive/screen';
+import { decodeWindow } from './drive/wire';
 import examples from './fixtures/drive-risk-v2.json';
 
 const control: Control = { id: 1, kind: 'button', label: 'Back', focused: false, x: 0, y: 0, width: 40, height: 20 };
@@ -27,7 +28,7 @@ it('never lets a familiar navigation label or arithmetic button erase a native g
 });
 
 it('preserves the floor for the original name even when display shortening hides the phrase', () => {
-  const decoded = new ScreenReader().decode({ app: 'Scratchpad', exe: 'scratch.exe', png: '', items: [
+  const decoded = decodeWindow({ app: 'Scratchpad', exe: 'scratch.exe', png: '', items: [
     { kind: 'text field', label: 'A long explanatory description of this input for the current review ' + 'place a deposit',
       x: 1, y: 2, width: 40, height: 20, focused: true },
   ] }, false);

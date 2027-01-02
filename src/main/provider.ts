@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { checkReplySize, ReplyTooLong, responseReader } from './response-reader';
 import { relayCache } from '../relay';
 import { cacheBody, readCachedAnswer } from './relay-cache';
@@ -12,7 +13,7 @@ import { UsageMeter } from './usage-meter';
 import type { ReplyUsage } from '../shared';
 import type { ChatBody } from './fleet/reply-limit';
 import { addSource, reportSources, type ReportSources } from './search-sources';
-import { presets, requiresWebSearch, webSearchProblem, maxDraftUploads, type Attachment, type Connection, type LocalProviderKind, type Message, type ProviderKind, type ToolCall } from '../shared';
+import { isLocalProvider, presets, requiresWebSearch, webSearchProblem, maxDraftUploads, type Attachment, type Connection, type LocalProviderKind, type Message, type ProviderKind, type ToolCall } from '../shared';
 import { noteOllama, passedOn, runsElsewhere } from './ollama-cloud';
 import { photoModel, strictPhotoNotes } from '../photo-models';
 
@@ -40,6 +41,14 @@ function keepSignatures(call: GatewayCall, item: CallDelta) {
 
 function callOrigin(connection: Connection, call: ToolCall) {
   return JSON.stringify([connection.id, providerBinding(connection), connection.model, call.id, call.name]);
+}
+
+/** Some servers write "no arguments" as an empty text, or leave out the ID that the answer goes back with. */
+function wholeCall(call: GatewayCall, complete: boolean) {
+  if (!complete) return call;
+  if (!call.arguments.trim()) call.arguments = '{}';
+  if (!call.id) call.id = 'call_' + randomUUID();
+  return call;
 }
 
 export function signedFor(connection: Connection, call: GatewayCall) {
@@ -111,7 +120,16 @@ export function mayBeBilled(connection: Connection, error: unknown) {
   return error.interrupted || error.status >= 500 && error.status !== 503 && error.status !== 529;
 }
 
+const tooLong = /context_length_exceeded|\b(?:context|prompt|input tokens?)\b[^.\n]{0,80}\b(?:too long|too large|exceeds?|longer than)\b|\b(?:exceeds?|maximum|longer than)\b[^.\n]{0,40}\bcontext\b/i;
+const noTools = /\btools?\b[^.\n]{0,40}\b(?:not supported|unsupported)\b|\b(?:not support|no endpoints found that support)\b[^.\n]{0,20}\b(?:tools?|function calling)\b/i;
+
 export function providerError(name: string, status?: number, detail = ''): string {
+  // Only the cause is named. The service's own words can repeat a key or a part of the chat.
+  if ([400, 404, 413, 422].includes(status!)) {
+    if (tooLong.test(detail)) return `This chat is too long for the model at ${name}. Summarize it or choose a model with more room.`;
+    if (noTools.test(detail)) return `The model at ${name} can’t use tools. Choose another or use Text block fallback in Settings > Models.`;
+    if (/no endpoints found that support image/i.test(detail)) return noImagesMessage;
+  }
   if (status === 401 || status === 403 || status === 404 || status === 429) return statusMessage(status, name);
   if (/\b(?:imag(?:e|es)|vision|multimodal)\b/i.test(detail)
       && /not support|only supports text|not capable|unavailable|does not accept|cannot (?:read|process)/i.test(detail)) {
@@ -265,7 +283,7 @@ export async function checkOpenRouterKey(connection: Connection, key: string): P
 
 function modelNames(names: unknown[]): string[] {
   return [...new Set(names.filter((name): name is string =>
-    typeof name === 'string' && name.trim().length > 0 && name.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(name)))].slice(0, 200);
+    typeof name === 'string' && name.trim().length > 0 && name.length <= 256 && !/[\p{Cc}\p{Cf}]/u.test(name)))].slice(0, 2000);
 }
 
 export async function probeLocalModels(kind: LocalProviderKind, fetcher = fetch, parent?: AbortSignal): Promise<string[]> {
@@ -287,9 +305,11 @@ export async function probeLocalModels(kind: LocalProviderKind, fetcher = fetch,
 
 export async function sendSetupTest(connection: Connection, key?: string): Promise<string> {
   if (!connection.model.trim()) throw new Error('Choose a model before running the test.');
+  // The first request to a local model also loads it into memory, which can take a minute.
+  const waitMs = isLocalProvider(connection.kind) ? 90_000 : 20_000;
   const result = await streamChat(connection, key, [{
     id: 'first-run-test', role: 'user', text: 'Say hello in one short sentence.',
-  }], AbortSignal.timeout(20_000), () => {});
+  }], AbortSignal.timeout(waitMs), () => {});
   const reply = result.content.trim();
   if (!reply) throw new Error('The model returned no text. Choose a chat model and try again.');
   return reply.slice(0, 400);
@@ -374,7 +394,9 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
       const call = calls.get(index) ?? { id: '', name: '', arguments: '' };
       call.id += item.id ?? '';
       call.name += item.function?.name ?? '';
-      call.arguments += item.function?.arguments ?? '';
+      // Some servers send the finished object instead of its text.
+      const args: unknown = item.function?.arguments;
+      call.arguments += typeof args === 'string' ? args : args ? JSON.stringify(args) : '';
       keepSignatures(call, item);
       if (call.arguments.length > 262_144) throw new Error('Tool arguments exceeded the size limit.');
       calls.set(index, call);
@@ -407,7 +429,7 @@ export async function consumeStream(body: ReadableStream<Uint8Array>, onDelta: (
     checkReplySize(content.length + thinking.length);
     onDelta(list);
   }
-  return { content, ...(thinking ? { thinking } : {}), calls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => call), tokens: meter.snapshot().total,
+  return { content, ...(thinking ? { thinking } : {}), calls: [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => wholeCall(call, !cutOff && (finished || terminalPacket))), tokens: meter.snapshot().total,
     ...(cutOff ? { cutOff: true as const } : {}) };
 }
 
@@ -476,13 +498,16 @@ export function recipientOf({ kind, url, model }: Connection) {
   return runsElsewhere(kind, model) ? 'ollama.com (via ' + origin + ')' : origin;
 }
 
+/** A large model on this PC can write for a long time and costs nothing. A paired phone waits an hour for it too. */
+export const replyLimit = (kind: ProviderKind) => (isLocalProvider(kind) ? 60 : 15) * 60_000;
+
 export async function streamChat(connection: Connection, key: string | undefined, messages: Message[], signal: AbortSignal, onDelta: (text: string) => void, system?: string, tools?: ToolDefinition[], onThinking?: (text: string) => void, uploads?: UploadReader,
   wait?: { change: (waiting: boolean) => void; delayMs?: number; sources?: ReportSources; usage?: (value: ReplyUsage) => void; uncounted?: () => void; served?: (model: string | undefined) => void; relay?: boolean; noteLimit?: number; cache?: true;
     /** Sees the whole request just before it is sent. It adds the fields that limit the reply, or throws to send nothing. */
     limit?: (body: ChatBody) => Promise<object> }) {
   // A single turn is bounded even if the enclosing task has a much longer
   // budget. The caller's Stop, setup deadline or silent-reply watch can win first.
-  signal = AbortSignal.any([signal, AbortSignal.timeout(15 * 60_000)]);
+  signal = AbortSignal.any([signal, AbortSignal.timeout(replyLimit(connection.kind))]);
   checkSignal(signal, connection.name);
   // A reply stopped before its first word says nothing, and some services refuse an empty turn.
   const visible = messages.filter(message => message.status !== 'error' && !message.displayOnly

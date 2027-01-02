@@ -5,6 +5,8 @@ import { windowData } from '../src/main/drive/context';
 import { plan, planSteps, type Action, type Step } from '../src/main/drive/planner';
 import { controlAt } from '../src/main/drive/pointing';
 import { ScreenReader, type Control, type Reading } from '../src/main/drive/screen';
+import type { WireFrame } from '../src/main/drive/wire-v2';
+import { decodeWindow, frameOf } from './drive/wire';
 import { DriveSession } from '../src/main/drive/session';
 import type { Connection } from '../src/shared';
 import replies from './fixtures/drive-computer-use.json';
@@ -39,9 +41,9 @@ function answer(...bodies: unknown[]) {
   return send;
 }
 const bodyOf = (send: ReturnType<typeof answer>, call = 0) => JSON.parse(String(send.mock.calls[call][1]?.body));
-async function steps(connection: Connection, at = reading) {
+async function steps(connection: Connection, at = reading, request = goal) {
   const found: Step[] = [];
-  for await (const step of planSteps(connection, readKey, goal, at, [], AbortSignal.timeout(5000))) found.push(step);
+  for await (const step of planSteps(connection, readKey, request, at, [], AbortSignal.timeout(5000))) found.push(step);
   return found;
 }
 
@@ -149,6 +151,9 @@ describe('the reply of each service', () => {
       ['anthropic', anthropic(['left_click', { coordinate: [500, 300] }])],
       ['anthropic', anthropic(['left_click', { coordinate: ['30', 20] }])],
       ['anthropic', anthropic(['key', { text: 'ctrl+s' }])],
+      ['anthropic', anthropic(['key', { text: 'super+r' }])],
+      ['anthropic', anthropic(['key', { text: 'ctrl+v' }])],
+      ['anthropic', anthropic(['key', { text: 'ctrl+s', repeat: 3 }])],
       ['anthropic', anthropic(['type', { text: 'blue boats' }])],
       ['anthropic', anthropic(['screenshot', {}])],
       ['anthropic', { stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'left_click', input: { coordinate: [30, 20] } }] }],
@@ -157,9 +162,11 @@ describe('the reply of each service', () => {
       ['openai', openai([{ type: 'click', button: 'right', x: 30, y: 20 }])],
       ['openai', openai([{ type: 'click', button: 'left', x: 30, y: 20, keys: ['SHIFT'] }])],
       ['openai', openai([{ type: 'keypress', keys: ['CTRL', 'S'] }])],
+      ['openai', openai([{ type: 'keypress', keys: ['CTRL', 'ALT', 'DELETE'] }])],
       ['openai', openai([{ type: 'drag', path: [{ x: 30, y: 20 }, { x: 40, y: 20 }] }])],
       ['openai', { ...openai([{ type: 'click', button: 'left', x: 30, y: 20 }]), status: 'incomplete' }],
       ['google', google(['hotkey', { keys: ['ctrl', 's'] }])],
+      ['google', google(['hotkey', { keys: ['alt', 'tab'] }])],
       ['google', google(['click', { x: 1000, y: 40 }])],
       ['google', google(['click', { x: 30, y: 40, safety_decision: { decision: 'block' } }])],
       ['google', { ...google(['click', { x: 30, y: 40 }]), status: 'failed' }],
@@ -170,9 +177,26 @@ describe('the reply of each service', () => {
       expect(send).toHaveBeenCalledTimes(1);
       send.mockRestore();
     }
-    const send = answer(anthropic(['left_click', { coordinate: [30, 20] }], ['key', { text: 'ctrl+s' }], ['left_click', { coordinate: [920, 20] }]));
+    const send = answer(anthropic(['left_click', { coordinate: [30, 20] }], ['key', { text: 'alt+Tab' }], ['left_click', { coordinate: [920, 20] }]));
     expect(await steps(connections.anthropic)).toEqual([{ op: 'click', id: 1 }]);
     send.mockRestore();
+    // Keep the accepted prefix, never an unsolicited shortcut or any following step.
+    const unsolicited = answer(anthropic(['left_click', { coordinate: [30, 20] }], ['key', { text: 'ctrl+s' }], ['left_click', { coordinate: [920, 20] }]));
+    expect(await steps(connections.anthropic)).toEqual([{ op: 'click', id: 1 }]);
+    unsolicited.mockRestore();
+    // A combination becomes one step that waits for F8.
+    for (const [service, body] of [['anthropic', anthropic(['key', { text: 'ctrl+s' }])], ['openai', openai([{ type: 'keypress', keys: ['CTRL', 'S'] }])],
+      ['google', google(['hotkey', { keys: ['ctrl', 's'] }])]] as [Service, object][]) {
+      const sent = answer(body);
+      expect(await steps(connections[service], reading, 'Press Ctrl+S to save'), service).toEqual([{ op: 'keys', chord: 'Ctrl+S' }]);
+      expect(sent).toHaveBeenCalledOnce();
+      sent.mockRestore();
+    }
+    for (const request of ['Do not press Ctrl+S', 'Describe Ctrl+S', 'Press Ctrl+B to format']) {
+      const sent = answer(openai([{ type: 'keypress', keys: ['CTRL', 'S'] }]));
+      await expect(steps(connections.openai, reading, request)).rejects.toThrow();
+      sent.mockRestore();
+    }
     // Words that are not in the goal are never typed.
     answer(anthropic(['left_click', { coordinate: [200, 20] }], ['type', { text: 'something else' }]));
     expect(await steps(connections.anthropic)).toEqual([{ op: 'click', id: 2 }]);
@@ -258,7 +282,7 @@ describe('in a Drive session', () => {
         return now = { ...now, frame: undefined, controls: now.controls.map(item => ({ ...item, focused: 'id' in last && last.id === item.id })) };
       }),
       execute: vi.fn(async (action: Action, ask: boolean) => { executed.push([action, ask]); return { approval: 0, execution: 0 }; }) };
-    const session = new DriveSession(() => port as never);
+    const session = new DriveSession(() => port as never, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, vi.fn().mockResolvedValue(true));
     session.enable(true);
     const result = await session.run({ mode, goal, vision: true }, connections[service], readKey, vi.fn());
     send.mockRestore();
@@ -300,18 +324,24 @@ describe('the picture from the Windows helper', () => {
   it('comes with every reading and its own size', () => {
     const reader = new ScreenReader();
     for (let turn = 0; turn < 2; turn++)
-      expect(reader.decode(raw, size)).toMatchObject({ view: { ...raw.view, pictureWidth: 1, pictureHeight: 1 }, frame: expect.any(Buffer) });
+      expect(decodeWindow(raw, size, reader)).toMatchObject({ view: { ...raw.view, pictureWidth: 1, pictureHeight: 1 }, frame: expect.any(Buffer) });
   });
 
   it('is refused when anything about it is missing, extra or too large', () => {
     const wide = Buffer.from(png, 'base64');
     wide.writeUInt32BE(1921, 16);
-    const { view: _view, ...without } = raw;
-    for (const bad of [without, { ...raw, png: '' }, { ...raw, png: wide.toString('base64') }, { ...raw, png: png.padEnd(4_000_004, 'A') },
-      { ...raw, extra: 1 }, { ...raw, view: null }, ...[{ width: 0 }, { x: 1.5 }, { title: 'x' }].map(more => ({ ...raw, view: { ...raw.view, ...more } }))])
-      expect(() => new ScreenReader().decode(bad, size)).toThrow();
-    // The masked overview never accepts a real picture.
-    for (const vision of [true, false]) expect(() => new ScreenReader().decode(raw, vision)).toThrow();
+    for (const bad of [{ ...raw, png: '' }, { ...raw, png: wide.toString('base64') }, { ...raw, auto: true },
+      ...[{ width: 0 }, { x: 1.5 }].map(more => ({ ...raw, view: { ...raw.view, ...more } }))])
+      expect(() => decodeWindow(bad, size)).toThrow();
+    // What the frame says about its picture has to be true.
+    const { fields, image } = frameOf(raw);
+    const record = { v: 2 as const, session: 1, seq: 1, type: 'frame' as const, ...fields } as WireFrame;
+    for (const bad of [{ width: 2 }, { bytes: image.length + 1 }]) expect(() => new ScreenReader().decode({ ...record, ...bad }, image, raw, size)).toThrow();
+    // Controls alone never come with a picture, and the masked overview is never this large.
+    expect(() => decodeWindow(raw, false)).toThrow();
+    const large = Buffer.from(png, 'base64');
+    large.writeUInt32BE(801, 16);
+    expect(() => decodeWindow({ ...raw, png: large.toString('base64') }, true)).toThrow();
   });
 
   it.runIf(process.platform === 'win32')('covers only its own test window, with private fields black', () => {

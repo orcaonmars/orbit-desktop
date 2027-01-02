@@ -1,9 +1,8 @@
 import { spawn } from 'node:child_process';
-import { EventEmitter } from 'node:events';
-import { PassThrough } from 'node:stream';
 import { afterEach, expect, it, vi } from 'vitest';
 import { openScreen } from '../src/main/drive/screen';
 import { DriveSession } from '../src/main/drive/session';
+import { fakeHelper } from './drive/wire';
 
 vi.mock('node:child_process', () => ({ spawn: vi.fn(), execFile: vi.fn() }));
 afterEach(() => { vi.clearAllMocks(); });
@@ -11,9 +10,9 @@ afterEach(() => { vi.clearAllMocks(); });
 const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
 const request = { mode: 'drive', goal: 'Click plus', vision: false, listen: true };
 function helper() {
-  const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn() });
-  vi.mocked(spawn).mockReturnValue(child as unknown as ReturnType<typeof spawn>);
-  return child;
+  const fake = fakeHelper();
+  vi.mocked(spawn).mockReturnValue(fake.child as unknown as ReturnType<typeof spawn>);
+  return fake;
 }
 const args = () => vi.mocked(spawn).mock.calls.at(-1)![1];
 
@@ -23,17 +22,19 @@ it.runIf(process.platform === 'win32')('asks the helper to listen only when the 
   expect(args()).toEqual(['--session', 'any', 'input']);
   openScreen(true, new AbortController().signal, vi.fn(), 'any', true, undefined, true).close();
   expect(args()).toEqual(['--session', 'any', 'preview']);
-  const child = helper(), port = openScreen(true, new AbortController().signal, vi.fn(), 'any', false, undefined, true);
+  const { requests, send } = helper(), port = openScreen(true, new AbortController().signal, vi.fn(), 'any', false, undefined, true);
   expect(args()).toEqual(['--session', 'any', 'input', 'listen']);
-  child.stdout.write('{"listening":true}\n');
+  requests();
+  send('listening', { heard: true });
   expect(await port.listening()).toBe(true);
   port.close();
 });
 
 it.runIf(process.platform === 'win32')('stops the session when the helper hears the word and ends', async () => {
-  const child = helper(), interrupt = vi.fn();
+  const { child, requests, send } = helper(), interrupt = vi.fn();
   const port = openScreen(true, new AbortController().signal, interrupt, 'any', false, undefined, true);
-  child.stdout.write('{"listening":true}\n');
+  requests();
+  send('listening', { heard: true });
   await port.listening();
   child.emit('exit', 0);
   expect(interrupt).toHaveBeenCalledExactlyOnceWith();
@@ -41,11 +42,12 @@ it.runIf(process.platform === 'win32')('stops the session when the helper hears 
 });
 
 it.runIf(process.platform === 'win32')('does not trust an answer nobody asked for, and hears nothing from a helper that ended', async () => {
-  const child = helper(), interrupt = vi.fn();
+  const { requests, send } = helper(), interrupt = vi.fn();
   openScreen(true, new AbortController().signal, interrupt, 'any', false);
-  child.stdout.write('{"listening":true}\n');
+  requests();
+  send('listening', { heard: true });
   await vi.waitFor(() => expect(interrupt).toHaveBeenCalled());
-  const gone = helper(), port = openScreen(true, new AbortController().signal, vi.fn(), 'any', false, undefined, true);
+  const { child: gone } = helper(), port = openScreen(true, new AbortController().signal, vi.fn(), 'any', false, undefined, true);
   gone.emit('exit', 1);
   expect(await port.listening()).toBe(false);
 });

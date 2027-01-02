@@ -14,7 +14,7 @@ Packages added for Orbit Desktop 0.2.0. Versions match the installed npm lockfil
 | `hast-util-from-html-isomorphic@2.0.0` | MIT |
 | `hast-util-from-parse5@8.0.4` | MIT |
 | `hast-util-to-text@4.0.5` | MIT |
-| `katex@0.19.1` | MIT |
+| `katex@0.19.4` | MIT |
 | `mdast-util-math@3.0.0` | MIT |
 | `micromark-extension-math@3.1.0` | MIT |
 | `parse5@8.1.1` | MIT |
@@ -33,6 +33,7 @@ Package added for phone access:
 
 KaTeX font files are bundled locally. The [KaTeX fonts repository](https://github.com/KaTeX/katex-fonts/blob/master/LICENSE) lists MIT.
 The unpdf distribution includes PDF.js under Apache-2.0, with its bundled decoder license notices.
+The character maps for Chinese, Japanese and Korean PDFs in `third-party/pdf-character-maps.zip` are the `cmaps` files of `pdfjs-dist` 6.5.438, from Adobe under BSD-3-Clause.
 
 Packages used by the desktop updater (including shared runtime dependencies):
 
@@ -103,7 +104,7 @@ without the packages they need only in Node:
 
 | Package | License |
 | --- | --- |
-| `docx@9.17.0` | MIT |
+| `docx@9.22.0` | MIT |
 | `exceljs@4.4.0` | MIT |
 | `fflate@0.8.4` | MIT |
 | `hast-util-to-html@9.0.7` | MIT |
@@ -116,8 +117,8 @@ Packages an interactive visual can use:
 | Package | License |
 | --- | --- |
 | `@kurkle/color@0.6.6` | MIT |
-| `chart.js@4.6.3` | MIT |
-| `three@0.187.0` | MIT |
+| `chart.js@4.6.4` | MIT |
+| `three@0.188.0` | MIT |
 
 Packages used to draw charts, and to clean every drawing before it is shown. DOMPurify is offered under MPL-2.0 or
 Apache-2.0, and Orbit uses it under Apache-2.0.
@@ -146,36 +147,36 @@ Apache-2.0, and Orbit uses it under Apache-2.0.
 | `dompurify@3.5.2` | Apache-2.0 |
 | `internmap@2.0.3` | ISC |
 | `topojson-client@3.1.0` | ISC |
-| `vega@6.4.4` | BSD-3-Clause |
-| `vega-canvas@2.0.0` | BSD-3-Clause |
-| `vega-crossfilter@5.1.6` | BSD-3-Clause |
-| `vega-dataflow@6.1.6` | BSD-3-Clause |
-| `vega-encode@5.2.4` | BSD-3-Clause |
+| `vega@6.4.6` | BSD-3-Clause |
+| `vega-canvas@2.0.2` | BSD-3-Clause |
+| `vega-crossfilter@5.1.8` | BSD-3-Clause |
+| `vega-dataflow@6.1.8` | BSD-3-Clause |
+| `vega-encode@5.2.6` | BSD-3-Clause |
 | `vega-event-selector@4.0.0` | BSD-3-Clause |
-| `vega-expression@6.2.4` | BSD-3-Clause |
-| `vega-force@5.1.5` | BSD-3-Clause |
-| `vega-format@2.1.5` | BSD-3-Clause |
-| `vega-functions@6.2.4` | BSD-3-Clause |
-| `vega-geo@5.1.5` | BSD-3-Clause |
-| `vega-hierarchy@5.1.5` | BSD-3-Clause |
-| `vega-interpreter@2.3.4` | BSD-3-Clause |
-| `vega-label@2.1.6` | BSD-3-Clause |
+| `vega-expression@6.2.6` | BSD-3-Clause |
+| `vega-force@5.1.7` | BSD-3-Clause |
+| `vega-format@2.1.7` | BSD-3-Clause |
+| `vega-functions@6.2.6` | BSD-3-Clause |
+| `vega-geo@5.1.7` | BSD-3-Clause |
+| `vega-hierarchy@5.1.7` | BSD-3-Clause |
+| `vega-interpreter@2.3.6` | BSD-3-Clause |
+| `vega-label@2.1.8` | BSD-3-Clause |
 | `vega-lite@6.5.0` | BSD-3-Clause |
-| `vega-loader@5.1.5` | BSD-3-Clause |
-| `vega-parser@7.1.5` | BSD-3-Clause |
-| `vega-projection@2.1.5` | BSD-3-Clause |
-| `vega-regression@2.1.6` | BSD-3-Clause |
-| `vega-runtime@7.1.5` | BSD-3-Clause |
-| `vega-scale@8.1.5` | BSD-3-Clause |
-| `vega-scenegraph@5.3.3` | BSD-3-Clause |
-| `vega-selections@6.1.7` | BSD-3-Clause |
-| `vega-statistics@2.0.1` | BSD-3-Clause |
-| `vega-time@3.3.3` | BSD-3-Clause |
-| `vega-transforms@5.2.5` | BSD-3-Clause |
-| `vega-util@2.1.5` | BSD-3-Clause |
-| `vega-view@6.2.3` | BSD-3-Clause |
-| `vega-view-transforms@5.2.4` | BSD-3-Clause |
-| `vega-wordcloud@5.1.5` | BSD-3-Clause |
+| `vega-loader@5.1.7` | BSD-3-Clause |
+| `vega-parser@7.1.7` | BSD-3-Clause |
+| `vega-projection@2.1.7` | BSD-3-Clause |
+| `vega-regression@2.1.8` | BSD-3-Clause |
+| `vega-runtime@7.1.7` | BSD-3-Clause |
+| `vega-scale@8.1.7` | BSD-3-Clause |
+| `vega-scenegraph@5.3.5` | BSD-3-Clause |
+| `vega-selections@6.1.9` | BSD-3-Clause |
+| `vega-statistics@2.0.2` | BSD-3-Clause |
+| `vega-time@3.3.5` | BSD-3-Clause |
+| `vega-transforms@5.2.7` | BSD-3-Clause |
+| `vega-util@2.1.7` | BSD-3-Clause |
+| `vega-view@6.2.5` | BSD-3-Clause |
+| `vega-view-transforms@5.2.6` | BSD-3-Clause |
+| `vega-wordcloud@5.1.7` | BSD-3-Clause |
 
 Orbit Desktop was released under Apache-2.0 before it moved to AGPL-3.0. Changes from other people that were merged before then
 came in under Apache-2.0, and that license still applies to them: pull requests #209 by TariQMah, #252 and #423 by Aaryanvyas,
@@ -219,7 +220,7 @@ Every other npm package in the app:
 | `hastscript@9.0.3` | MIT |
 | `html-url-attributes@3.0.1` | MIT |
 | `iconv-lite@0.6.3` | MIT |
-| `ignore@7.0.16` | MIT |
+| `ignore@7.0.18` | MIT |
 | `inline-style-parser@0.2.9` | MIT |
 | `is-alphabetical@2.0.1` | MIT |
 | `is-alphanumerical@2.0.1` | MIT |
@@ -303,7 +304,7 @@ Every other npm package in the app:
 | `unist-util-stringify-position@4.0.0` | MIT |
 | `unist-util-visit-parents@6.1.0` | MIT |
 | `unist-util-visit@5.2.0` | MIT |
-| `vega-typings@2.3.3` | BSD-3-Clause |
+| `vega-typings@2.3.5` | BSD-3-Clause |
 | `vfile-message@4.0.4` | MIT |
 | `vfile@6.0.3` | MIT |
 | `wrap-ansi@9.0.2` | MIT |
