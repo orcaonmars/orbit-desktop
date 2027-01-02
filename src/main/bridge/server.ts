@@ -495,7 +495,9 @@ export class DeskBridge {
     }
     if (!session.device) return this.fail(session, 'revoked');
     session.device.lastSeen = this.now();
-    await this.persist(session);
+    // A new phone counts only once it is saved. For a known one just the time of this visit is at stake.
+    if (session.pairingDevice) await this.persist(session);
+    else await this.persist().catch(() => undefined);
     if (!this.#config.enabled || session.socket.destroyed ||
       !this.#config.devices.some(item => item.key === session.device!.key)) return this.fail(session, 'revoked');
     if (session.pairingDevice) this.log({ event: 'paired', device: session.device.id });
