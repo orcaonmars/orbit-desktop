@@ -59,7 +59,7 @@ afterEach(async () => {
   for (const bridge of bridges.splice(0)) await bridge.close();
 });
 
-async function setup(config: Partial<BridgeConfig> = {}, now?: () => number) {
+async function setup(config: Partial<BridgeConfig> = {}, now?: () => number, save = async () => {}) {
   const desk = fakeDesk();
   const identity = generateKeyPair();
   const saved: BridgeConfig[] = [];
@@ -67,7 +67,7 @@ async function setup(config: Partial<BridgeConfig> = {}, now?: () => number) {
   const bridge = new DeskBridge({
     identity, host: desk.host, bind: '127.0.0.1', addresses: () => ['192.168.1.20', '100.100.1.2', '8.8.8.8'],
     config: { ...defaultBridgeConfig(), enabled: true, port: 0, folders: [{ id: 'site', name: 'site', path: shared }], ...config },
-    save: async value => { saved.push(value); }, log: entry => logs.push(JSON.stringify(entry)), ...(now ? { now } : {}),
+    save: async value => { await save(); saved.push(value); }, log: entry => logs.push(JSON.stringify(entry)), ...(now ? { now } : {}),
   });
   desk.attach(bridge);
   bridges.push(bridge);
@@ -100,6 +100,20 @@ describe('pairing', () => {
     clients.push(again);
     expect((await again.connect()).error).toBeUndefined();
     await expect(again.request('hello', { protocol: 1 })).resolves.toMatchObject({ desk: { name: 'TEST-PC' } });
+  });
+
+  it('lets a paired phone in when the time of its visit cannot be saved', async () => {
+    let full = false;
+    const current = await setup({}, undefined, async () => { if (full) throw new Error('The disk is full.'); });
+    const { phone } = await pairPhone(current);
+    full = true;
+    const again = new DeskClient({ host: '127.0.0.1', port: current.bridge.port!, deskKey: current.identity.publicKey, identity: phone });
+    clients.push(again);
+    await again.connect();
+    await expect(again.request('hello', { protocol: 1 })).resolves.toMatchObject({ desk: { name: 'TEST-PC' } });
+    // A new phone still needs its pairing on the disk.
+    await expect(pairPhone(current)).rejects.toThrow();
+    expect(current.bridge.config.devices).toHaveLength(1);
   });
 
   it('tells a paired phone that the PC is in use, and nothing more about it', async () => {
