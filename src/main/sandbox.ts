@@ -72,6 +72,7 @@ public static class OrbitSandbox {
   [StructLayout(LayoutKind.Sequential)] struct SecurityAttributes { public int length; public IntPtr descriptor; public bool inherit; }
   [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowStation(string name, uint flags, uint access, ref SecurityAttributes attributes);
   [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateDesktop(string name, IntPtr device, IntPtr mode, uint flags, uint access, ref SecurityAttributes attributes);
+  [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool GetUserObjectInformation(IntPtr handle, int kind, StringBuilder text, int length, out int needed);
   [DllImport("user32.dll", SetLastError = true)] static extern IntPtr GetProcessWindowStation();
   [DllImport("user32.dll", SetLastError = true)] static extern bool SetProcessWindowStation(IntPtr station);
   [DllImport("user32.dll")] static extern bool CloseWindowStation(IntPtr station);
@@ -138,19 +139,23 @@ public static class OrbitSandbox {
     string sddl = "D:(A;;GA;;;SY)(A;;GA;;;" + System.Security.Principal.WindowsIdentity.GetCurrent().User.Value + ")S:(ML;;NW;;;LW)";
     if (!ConvertStringSecurityDescriptorToSecurityDescriptor(sddl, 1, out descriptor, IntPtr.Zero)) throw Failed("Desktop");
     var attributes = new SecurityAttributes { length = Marshal.SizeOf(typeof(SecurityAttributes)), descriptor = descriptor };
-    string name = "OrbitSandbox-" + Guid.NewGuid().ToString("N");
-    // WINSTA_ALL_ACCESS
-    station = CreateWindowStation(name, 0, 0x37F, ref attributes);
+    // WINSTA_ALL_ACCESS. Only an administrator may choose the name. Without one, Windows names it after the sign-in, and
+    // commands that run at the same time share it. So the desktop has a name of its own.
+    station = CreateWindowStation(null, 0, 0x37F, ref attributes);
     if (station == IntPtr.Zero) { var error = Failed("Window station"); LocalFree(descriptor); throw error; }
+    var name = new StringBuilder(256); int needed;
+    // UOI_NAME
+    if (!GetUserObjectInformation(station, 2, name, name.Capacity * 2, out needed)) { var error = Failed("Window station"); CloseWindowStation(station); LocalFree(descriptor); throw error; }
+    string title = "OrbitSandbox-" + Guid.NewGuid().ToString("N");
     IntPtr own = GetProcessWindowStation();
     if (!SetProcessWindowStation(station)) { var error = Failed("Window station"); CloseWindowStation(station); LocalFree(descriptor); throw error; }
     // GENERIC_ALL
-    desktop = CreateDesktop("Default", IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, ref attributes);
+    desktop = CreateDesktop(title, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, ref attributes);
     var failed = desktop == IntPtr.Zero ? Failed("Desktop") : null;
     SetProcessWindowStation(own);
     LocalFree(descriptor);
     if (failed != null) { CloseWindowStation(station); throw failed; }
-    return name + "\\Default";
+    return name + "\\" + title;
   }
 
   public static int Run(string application, string commandLine, string directory, bool offline) {
@@ -316,19 +321,23 @@ const granted = new Set<string>();
 
 /** Git's folder, or the file a separate copy has in its place, and the folder that steers Orbit. */
 const lockedNames = ['.git', '.orbit'];
+/** Folders of other tools that Orbit reads skills from. It reads nothing through a link, so a link needs no lock. */
+const lockedSkillFolders = ['.claude', '.agents'];
 
 /** What of these the folder has now, each with a key that changes when it is made anew. */
 async function lockedPlaces(folder: string) {
   const found: { place: string; key: string }[] = [];
   const places = new Set(lockedNames.map(name => path.join(folder, name)));
+  const skills = new Set(lockedSkillFolders.map(name => path.join(folder, name)));
   const copy = await linkedCopy(folder, true);
   if (copy) {
     await checkCopy(copy.root);
     // A subfolder task can reach both the marker above it and the shared administration directory.
     for (const place of [copy.marker, copy.common, path.dirname(copy.admin), copy.admin]) places.add(place);
   }
-  for (const place of places) {
+  for (const place of [...places, ...skills]) {
     const info = await lstat(place, { bigint: true }).catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return undefined; throw error; });
+    if (info?.isSymbolicLink() && skills.has(place)) continue;
     if (info?.isSymbolicLink()) throw new Error('Choose a project with local Git and Orbit settings.');
     if (info) found.push({ place, key: place.toLowerCase() + ':' + info.dev + ':' + info.ino + ':' + info.birthtimeNs });
   }
@@ -429,8 +438,13 @@ export function sandboxFolderProblem(directory: string, places: SystemPlaces): s
   }
 }
 
+/** Commands start through Windows PowerShell, in a sandbox that only Windows has. */
+export const commandsRunOn = (platform: NodeJS.Platform = process.platform) => platform === 'win32';
+export const noCommandsHere = 'Commands run only on Windows for now. Use your own terminal instead.';
+
 /** Makes Orbit's sandbox temp folder and lets sandboxed commands write there and in the task folder, except in `.git` and `.orbit`. */
 export async function prepareSandbox(dataFolder: string, directory: string, expectedId?: string): Promise<CommandSandbox> {
+  if (!commandsRunOn()) throw new Error(noCommandsHere);
   const workspace = await Workspace.open(directory, expectedId);
   const problem = sandboxFolderProblem(workspace.directory, await systemPlaces());
   if (problem) throw new Error(problem);

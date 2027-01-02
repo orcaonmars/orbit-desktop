@@ -1,7 +1,8 @@
 import * as en from './locales/en';
 import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedChatExportIssue, translatedIssue, translatedWatch } from './locale';
 import { rich } from './text';
-import { afterRelayEdit } from '../relay';
+import { afterRelayEdit } from '../relay-edit';
+import type { RelayReceipt } from '../relay';
 import { Fragment, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isLocalProvider, currentPlan, defaultAccent, planRevision, uploadAccept, uploadSizeMB, type Attachment, type Accent, type PhoneHealth, type AppData, type Connection, type Mode, type StreamEvent, type Thread, type ToolStep } from '../shared';
@@ -12,7 +13,7 @@ import { FullAccessDialog, ModeChips } from './mode-chips';
 import { Icon, Mark, RenderMessage, SettingsRow, ThoughtLine, type IconName } from './visuals';
 import { chatGroupLabel, groupChats } from './groups';
 import { ModelMenu } from './model-menu';
-import { EmptyChat, EmptyTask, modelTitle } from './empty-chat';
+import { EmptyChat, EmptyTask, isNew, modelTitle } from './empty-chat';
 import { useChatFollow } from './use-chat-follow';
 import { messageEntries, motions, useMessageEntry, usePanelEntry } from './use-message-entry';
 import { shouldShowJumpToLatest } from './chat-scroll';
@@ -54,7 +55,7 @@ function ReplyWatch({ message, settings, retryAt, resend, provider }: { message:
     continuation: message.continuation, pausedAtLimit: message.pausedAtLimit,
     // Plain words for provider and network failures; messages Orbit wrote itself pass through unchanged.
     error,
-    resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit,
+    resumed: message.resumed, budgetReached: message.budgetReached, outputLimit: message.outputLimit, leftOut: message.leftOut,
     retryInSeconds: retryAt ? Math.max(1, Math.ceil((retryAt - now) / 1000)) : message.retryInSeconds, stallSeconds: settings.stallSeconds });
   if (!watch) return null;
   // Include the recovery step when the reply stops. Leave a changing retry countdown out of the live region.
@@ -149,6 +150,7 @@ const PhotoBatches = lazy(() => import('./photo-batch-review'));
 const ScreenshotPresets = lazy(() => import('./screenshot-review').then(({ ScreenshotPresets }) => ({ default: ScreenshotPresets })));
 const ScreenshotReview = lazy(() => import('./screenshot-review').then(({ ScreenshotReview }) => ({ default: ScreenshotReview })));
 const RelayDialog = lazy(() => import('./relay-review'));
+const RelayNote = lazy(() => import('./relay-note').then(note => ({ default: note.RelayNote })));
 const Pictures = lazy(() => import('./pictures'));
 const Canvas = lazy(() => import('./canvas').then(({ Canvas }) => ({ default: Canvas })));
 const FindBar = lazy(() => import('./find-bar'));
@@ -199,14 +201,15 @@ function App() {
   const liveSidebarWidth = useRef<number>();
   const [narrow, setNarrow] = useState(() => matchMedia('(max-width: 900px)').matches);
   const [active, setActive] = useState<string>();
-  const [view, setView] = useState<'thread' | 'settings' | 'library' | 'phone' | 'fleet'>(fixture === 'new-task' ? 'fleet' : fixture === 'keys' || fixture === 'mcp' || fixture?.startsWith('continuity') || fixture === 'settings-appearance' ? 'settings' : fixture === 'settings' || fixture === 'library' || fixture === 'phone' || fixture === 'fleet' ? fixture : fixture === 'personas' || fixture === 'backups' || fixture === 'plugins' ? 'library' : 'thread');
+  const [view, setPage] = useState<'thread' | 'settings' | 'library' | 'phone' | 'fleet'>(fixture === 'new-task' ? 'fleet' : fixture === 'keys' || fixture === 'mcp' || fixture?.startsWith('continuity') || fixture === 'settings-appearance' ? 'settings' : fixture === 'settings' || fixture === 'library' || fixture === 'phone' || fixture === 'fleet' ? fixture : fixture === 'personas' || fixture === 'backups' || fixture === 'plugins' ? 'library' : 'thread');
   const [draft, setDraft] = useState('');
   const drafts = useRef(new DraftCache());
   const activeThreadRef = useRef<string>();
   const [phoneHealth, setPhoneHealth] = useState<PhoneHealth>();
   const [modelOpen, setModelOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, showStatus] = useState('');
+  const setStatus = useCallback((text: string) => showStatus(translatedIssue(text)), []);
   const [detailed, setDetailed] = useState(readDetailed);
   const toggleDetails = () => { saveDetailed(!detailed); setDetailed(!detailed); };
   const [refusal, setRefusal] = useState<{ id: string; message: Message; refused: RewindRefusal }>();
@@ -223,6 +226,7 @@ function App() {
   }, [active, view, relayReview]);
   useEffect(() => { if (!pendingAction) setWatch(undefined); }, [pendingAction]);
   const [waitingForModel, setWaitingForModel] = useState(false);
+  const [relayed, setRelayed] = useState<RelayReceipt>();
   const [streamText, setStreamText] = useState('');
   const [streamThinking, setStreamThinking] = useState('');
   const [outgoing, setOutgoing] = useState('');
@@ -299,14 +303,14 @@ function App() {
   const dragDepth = useRef(0);
   const log = useRef<HTMLDivElement>(null);
   const stream = useRef<{ frame: number; text: string; thinking: string; threadId: string } & Run>({ frame: 0, text: '', thinking: '', threadId: '' });
-  /** The message box when Temporary chat was pressed. Until that chat is drawn, what is typed belongs to it and is never saved with the chat before. */
-  const beforeTemporary = useRef<string>();
+  // This field is never handed to the draft store. Keep it in memory across a failed opening and retry.
+  const privateText = useRef(''), privateOpening = useRef<object>();
+  const [openingPrivate, setOpeningPrivate] = useState(false);
   const lineNeeded = useRef(false), queueNeeded = useRef(false);
   const thread = data.threads.find(item => item.id === active);
   useLayoutEffect(() => {
     activeThreadRef.current = active;
-    if (thread?.temporary) beforeTemporary.current = undefined;
-    if (opening || loadError || (active && !thread) || thread?.temporary || beforeTemporary.current !== undefined) return;
+    if (opening || loadError || (active && !thread) || thread?.temporary) return;
     drafts.current.save(draftSlot(active, openProjectId), draft);
   }, [opening, loadError, active, openProjectId, thread?.id, thread?.temporary, draft]);
   const recovering = thread?.mode === 'chat' && thread.messages.at(-1)?.status === 'streaming';
@@ -512,7 +516,8 @@ function App() {
       block: review.clientHeight > log.current.clientHeight ? 'start' : 'nearest', behavior: 'instant',
     });
   }, [active, approval?.id, planId, visiblePending, view, opening, cardShown]);
-  const voice = useVoiceInput(!opening && !setup && !loadError && view === 'thread', active ?? '', draft, setDraft,
+  const voice = useVoiceInput(!opening && !openingPrivate && !setup && !loadError && view === 'thread', active ?? '', draft,
+    text => { if (!privateOpening.current) setDraft(text); },
     () => requestAnimationFrame(() => {
       const input = compose.current;
       input?.focus();
@@ -560,6 +565,7 @@ function App() {
   }
   const panelOpen = Boolean(files || preview || diffOpen);
   // The question at start is a native dialog, so its answer reaches Settings from the main process.
+  useEffect(() => window.orbit.onSettingsAgent(settings => setData(previous => ({ ...previous, ...settings }))), []);
   useEffect(() => window.orbit.onCheckUpdates(value => setData(previous => ({ ...previous, checkUpdates: value }))), []);
 
   useEffect(() => {
@@ -615,6 +621,7 @@ function App() {
       if (event.watch) { stream.current.watch = event.watch; setWatch(event.watch); }
       if (event.waiting === undefined) stream.current.heard = Date.now();
       if (event.photoProgress || event.done) setPhotoProgress(event.photoProgress);
+      if (event.relay || event.done) setRelayed(event.relay);
       if (event.waiting !== undefined || event.done) setWaitingForModel(event.waiting === true);
       if (event.task) { const changed = event.task; setData(previous => ({ ...previous, threads: previous.threads.map(item => item.id === event.threadId ? { ...item, ...changed } : item) })); return; }
       if (event.delivered) {
@@ -719,8 +726,8 @@ function App() {
     const current = draftSlot(active, openProjectId);
     if (discardCurrent || thread?.temporary) drafts.current.discard(current);
     activeThreadRef.current = nextThreadId;
-    const before = beforeTemporary.current, saved = drafts.current.read(draftSlot(nextThreadId, nextProjectId));
-    setDraft(now => before === undefined || now === before ? saved : now);
+    privateOpening.current = undefined; privateText.current = ''; setOpeningPrivate(false);
+    setDraft(drafts.current.read(draftSlot(nextThreadId, nextProjectId)));
   }
   function record(next: Thread, insert = false) {
     setData(previous => {
@@ -730,10 +737,19 @@ function App() {
     });
   }
   async function newThread(type: 'chat' | 'plan', keepUploads = false, options?: CreateChatOptions) {
+    const opening = options?.temporary ? privateOpening.current : undefined;
     const result = await window.orbit.create(type, options);
+    if (opening && opening !== privateOpening.current) {
+      // A late opening never takes the owner back from the place they chose.
+      if (result.ok && result.value.temporary) await window.orbit.closeTemporary(result.value.id);
+      return;
+    }
     if (!result.ok) { setStatus(result.error); return; }
+    if (opening && !result.value.temporary) { setStatus(uiText(en.l10n_the_chat_did_not_update_try_again)); return; }
+    const privateDraft = opening ? privateText.current : undefined;
     record(result.value, true);
     switchDraft(result.value.id, result.value.projectId, keepUploads);
+    if (privateDraft !== undefined) setDraft(privateDraft);
     setOpenProjectId(result.value.projectId);
     setActive(result.value.id);
     setView('thread');
@@ -785,7 +801,7 @@ function App() {
   /** What is typed during a reply waits its turn, or goes out at once and stops the reply. */
   function queueDraft(now: boolean) {
     const value = draft.trim();
-    if (!thread) return;
+    if (!thread || privateOpening.current) return;
     if (!value) { if (now && !approval && thread.queued) void changeQueue(thread.id, 'now', thread.queued[0]!); return; }
     if (/^[!/]/.test(value)) { setStatus(uiText(en.review_copy_5)); return; }
     if (destination?.webSearch) { setStatus(uiText(en.review_copy_6)); return; }
@@ -811,6 +827,7 @@ function App() {
   }
 
   async function submit(supplied?: string, queued: boolean | 'now' = false, photoReview?: SendOptions['photoReview'], keepDraft = false) {
+    if (privateOpening.current) return;
     const text = supplied ?? draft;
     let value = text.trim();
     const uploads = queued || keepDraft ? [] : uploadDraft.files;
@@ -824,7 +841,7 @@ function App() {
     if (!queued && value.startsWith('!')) {
       if (!thread || thread.mode !== 'act') { setStatus(uiText(en.review_copy_3)); return; }
       const result = await window.orbit.command(thread.id, value.slice(1));
-      if (result.ok) { record(result.value); setDraft(''); } else setStatus(translatedIssue(result.error));
+      if (result.ok) { record(result.value); setDraft(''); } else setStatus(result.error);
       return;
     }
     const slash = !queued && parseSlash(value);
@@ -1093,6 +1110,13 @@ function App() {
     setSearchTarget(undefined);
     if (reading) { readRequest.current++; window.speechSynthesis.cancel(); setReading(undefined); }
   }
+  // Every navigation route, including a native settings action, invalidates a late private opening.
+  function setView(next: typeof view) {
+    if (next !== 'thread' && privateOpening.current) {
+      privateOpening.current = undefined; privateText.current = ''; setOpeningPrivate(false);
+    }
+    setPage(next);
+  }
   function navigate(next: typeof view) {
     setNarrowSidebar(false);
     setView(next);
@@ -1108,9 +1132,14 @@ function App() {
       switchDraft(undefined, undefined, true);
       setActive(undefined); setOpenProjectId(undefined);
       setPreview(undefined); setViewImage(undefined); uploadDraft.clear(true);
-    } else {
-      beforeTemporary.current = draft;
-      void newThread('chat', false, { temporary: true }).catch(() => undefined).then(made => { if (!made) beforeTemporary.current = undefined; });
+    } else if (!privateOpening.current) {
+      const opening = {};
+      privateOpening.current = opening; setOpeningPrivate(true);
+      void newThread('chat', false, { temporary: true }).catch(() => {
+        if (privateOpening.current === opening) setStatus(uiText(en.l10n_the_chat_did_not_update_try_again));
+      }).finally(() => {
+        if (privateOpening.current === opening) { privateOpening.current = undefined; setOpeningPrivate(false); }
+      });
     }
   }
   function showProject(value: Project) {
@@ -1157,7 +1186,11 @@ function App() {
       setToast({ text: uiText(en.toast_chat_archived), action: () => void changeChatFlags(result.value, 'archive', false) });
     }
   }
+  function waitForPrivateUpload() {
+    setStatus(uiText(en.wait_for_temporary_chat));
+  }
   function pickFiles() {
+    if (privateOpening.current) { waitForPrivateUpload(); return; }
     if (pending) return;
     setView('thread');
     setAddOpen(false);
@@ -1165,6 +1198,8 @@ function App() {
   }
   async function addUploads(files: readonly File[]) {
     if (!files.length || pending || opening || setup || loadError) return;
+    // There is no private attachment destination until create succeeds.
+    if (privateOpening.current) { waitForPrivateUpload(); return; }
     setView('thread');
     await uploadDraft.add(files, active);
     compose.current?.focus();
@@ -1377,7 +1412,7 @@ function App() {
       if (!event.dataTransfer?.types.includes('Files')) return;
       event.preventDefault();
       dragDepth.current++;
-      if (!setup && !opening && !pending) setDropping(true);
+      if (!setup && !opening && !pending && !privateOpening.current) setDropping(true);
     });
     on('dragleave', () => {
       dragDepth.current = Math.max(0, dragDepth.current - 1);
@@ -1402,7 +1437,9 @@ function App() {
         const text = data.getData('text/plain');
         // Native paste silently discards the part beyond maxLength. A selection frees up space.
         const room = box.maxLength - box.textLength + box.selectionEnd - box.selectionStart;
-        if (text.length <= room && (pending || !longPaste(text))) return;
+        // Leave ordinary text in the isolated temporary textarea; never turn it into a public file.
+        if (text.length <= room && (privateOpening.current || pending || !longPaste(text))) return;
+        if (privateOpening.current) { event.preventDefault(); waitForPrivateUpload(); return; }
         const file = new File([text], pastedName, { type: 'text/plain' });
         if (file.size > uploadSizeMB.text * 1024 * 1024) {
           event.preventDefault();
@@ -2065,7 +2102,7 @@ function App() {
               persona={data.personas.find(persona => persona.name === (thread?.persona ?? data.activePersona))}
               model={modelTitle(thread?.model ?? connection?.model, connection)} projectName={project?.name}
               attach={pickFiles} setPrompt={text => { setDraft(text); compose.current?.focus(); }}
-              phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')}/>
+              phonePaired={phoneHealth?.status === 'paired'} openPhone={() => show('phone')} ideas={isNew(data.threads)}/>
             : <EmptyTask hasWorkspace={inTask} openFolder={() => void chooseWorkspace()}/>
             : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions"
               aria-busy={Boolean(visiblePending)} key={active} onContextMenu={openMessageMenu}
@@ -2148,8 +2185,8 @@ function App() {
                       <ReplyWatch message={message} provider={connection?.name} settings={data.continuity ?? defaultContinuity}
                         retryAt={thread?.resume?.messageId === message.id ? thread.resume.retryAt : undefined}/>
                       {message.relay?.map((receipt, index) => <p className="muted relay-receipt" key={index}>
-                        {rich(en.relay_from_to, <bdi>{receipt.from}</bdi>, <bdi>{receipt.to}</bdi>)} · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(message.photoBatch ? en.relay_tokens_notes : en.relay_tokens_history, receipt.carried.toLocaleString(), receipt.full.toLocaleString())}
-                        {receipt.cache && ' ' + uiText(en.l10n_five_minute_cache_requested)}
+                        {receipt.auto ? <Suspense fallback={null}><RelayNote receipt={receipt}/></Suspense> : <>{rich(en.relay_from_to, <bdi>{receipt.from}</bdi>, <bdi>{receipt.to}</bdi>)} · <bdi>{receipt.model}</bdi> · <bdi>{receipt.host}</bdi><br/>{uiText(message.photoBatch ? en.relay_tokens_notes : en.relay_tokens_history, receipt.carried.toLocaleString(), receipt.full.toLocaleString())}
+                        {receipt.cache && ' ' + uiText(en.l10n_five_minute_cache_requested)}</>}
                       </p>)}
                       <ThoughtLine key={String(data.showThinking)} text={message.thinking} milliseconds={message.thinkingMs} shown={data.showThinking}/>
                       {message.text && (() => {
@@ -2236,6 +2273,7 @@ function App() {
                 <span className="assistant-marker">{streamText && <Mark/>}</span>
                 <div className="answer">
                   {watch && !watch.retryAt && <ReplyWatch message={{ status: 'streaming', ...watch }} settings={data.continuity ?? defaultContinuity} resend={watch.resend}/>}
+                  {relayed?.auto && <p className="muted relay-receipt" role="status"><Suspense fallback={null}><RelayNote receipt={relayed} live/></Suspense></p>}
                   {photoProgress && <Suspense fallback={null}><PhotoBatches progress={photoProgress}/></Suspense>}
                   {destination?.webSearch
                     ? streamText ? <div ref={replyEntry} className="web-answer-text">{streamText}</div> : <p role="status">{uiText(en.waiting_for_search_results)}</p>
@@ -2289,7 +2327,11 @@ function App() {
             {lineNeeded.current && <Suspense fallback={null}><WorkingLine run={visiblePending && comparing !== thread?.id ? stream.current : undefined} stop={() => void window.orbit.stop(pending!)}/></Suspense>}
             {thread && queueNeeded.current && <Suspense fallback={null}><QueueStrip key={thread.id} queue={thread} phone={phoneHere} edit={takeBack} remove={text => void changeQueue(thread.id, 'remove', text)}
               sendNow={approval ? undefined : text => void changeQueue(thread.id, 'now', text)}/></Suspense>}
-            <form className="composer" onSubmit={event => { event.preventDefault(); if (busyHere) queueDraft(false); else void submit(); }}>
+            {openingPrivate ? <div className="composer" aria-busy="true"><textarea id="message-box" ref={compose} autoFocus rows={1} maxLength={64000}
+              aria-label={uiText(en.message_orbit_temporary)} placeholder={uiText(en.message_orbit_temporary)} defaultValue={privateText.current}
+              onChange={event => { privateText.current = event.currentTarget.value; }}
+              onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) event.preventDefault(); }}/>
+            </div> : <form className="composer" onSubmit={event => { event.preventDefault(); if (busyHere) queueDraft(false); else void submit(); }}>
               {token && <ComposerMenu label={token.kind === 'command' ? uiText(en.commands) : uiText(en.files_and_folders)} options={menuOptions} selected={menuSelected}
                 empty={token.kind === 'command' ? uiText(en.composer_no_commands, token.query) : uiText(mentionFiles === undefined ? en.composer_reading_folder : mentionFiles ? en.composer_no_matching_files : en.composer_failed_folder)}
                 problem={token.kind === 'command' ? skillProblem : undefined} choose={chooseMenu} hover={setMenuIndex}/>}
@@ -2346,7 +2388,7 @@ function App() {
                   {visiblePending || recovering || phoneHere ? <button type="button" className="send-button" aria-label={uiText(en.stop)} title={uiText(en.stop)} aria-keyshortcuts={ariaKeys('escape')} onClick={() => void window.orbit.stop(visiblePending ? pending! : thread!.id)}><Icon name="stop" size={17}/></button> : <button className="send-button" aria-label={uiText(en.send_message)} title={uiText(en.send_message)} disabled={(!draft.trim() && !uploadDraft.files.length) || needsConsent || uploadDraft.reading || Boolean(pending || keeping) || (mode !== 'chat' && !thread?.workspace)}><Icon name="send"/></button>}
                 </div>
               </div>}
-            </form><div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : busyHere ? uiText(en.queue_hint, keysOf('send-now')) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>
+            </form>}<div className="composer-caption">{destination?.webSearch ? uiText(en.setup_copy_0, destination.name) : data.vimKeys && vim.mode === 'normal' ? uiText(en.normal_mode_press_i_to_type) : busyHere ? uiText(en.queue_hint, keysOf('send-now')) : hosted && connection ? uiText(en.setup_copy_1, connection.name, connection.name) : null}</div>
           </div></div>
           {(files || preview) && <aside className="side-panel" ref={previewEntry} aria-label={uiText(en.workspace_file_preview)}><div className="panel-heading"><h2>{preview?.title ?? uiText(en.workspace_files)}</h2><button className="icon-plain" aria-label={uiText(en.close_preview)} title={uiText(en.close_preview)} onClick={() => { setFiles(undefined); setPreview(undefined); }}><Icon name="close" size={16}/></button></div>{preview ? <>{preview.rich ? <div className="markdown side-review scroll"><RenderMessage text={preview.text}/></div> : <pre className="scroll">{preview.text}</pre>}{files && <div className="approval-actions"><button className="secondary" onClick={() => setPreview(undefined)}>{uiText(en.back_to_files)}</button><button className="primary" disabled={attachments.length >= 4 || attachments.includes(preview.title)} onClick={() => { setAttachments(current => [...current, preview.title]); setPreview(undefined); setFiles(undefined); }}>{uiText(en.attach)}</button></div>}</> : <div className="panel-files scroll">{files?.map(item => <button key={item.path} onClick={() => void showFile(item.path)}><Icon name="file" size={16}/>{item.path}</button>)}{!files?.length && <p className="muted">{uiText(en.no_files_to_preview)}</p>}</div>}</aside>}
           {canvas && versions.length > 0 && <Suspense fallback={null}><Canvas key={canvas.key} versions={versions} selected={canvasIndex}

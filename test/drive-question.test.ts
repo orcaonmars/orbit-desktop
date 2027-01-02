@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { isKeylessProvider, isLocalProvider, presets, type Connection, type ProviderKind } from '../src/shared';
 import { isScreenQuestion, questionAllowed, screenMessages } from '../src/main/drive/question';
 import { DriveSession } from '../src/main/drive/session';
-import { ScreenReader } from '../src/main/drive/screen';
+import { decodeWindow } from './drive/wire';
 
 const local: Connection = { kind: 'ollama', id: 'test', model: 'fixture', name: 'Local', url: '', webSearch: true };
 const item = { kind: 'button', label: 'Plus', focused: false, x: 9, y: 10, width: 40, height: 22 };
@@ -13,7 +13,7 @@ afterEach(() => vi.restoreAllMocks());
 
 function fixture() {
   const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), listening: vi.fn(), identify: vi.fn(), again: vi.fn(), execute: vi.fn(), point: vi.fn(),
-    read: vi.fn().mockImplementation(async () => new ScreenReader().decode(raw, true)) };
+    read: vi.fn().mockImplementation(async () => decodeWindow(raw, true)) };
   const controller = new AbortController();
   const readKey = vi.fn();
   const restore = vi.fn();
@@ -81,7 +81,7 @@ it('applies the app lists, requires an actual frame and restores the chat on rea
   apps.never = ['Calculator'];
   expect(await ask()).toContain('Nothing was sent');
   apps.never = [];
-  port.read.mockResolvedValueOnce(new ScreenReader().decode({ ...raw, png: '' }, false));
+  port.read.mockResolvedValueOnce(decodeWindow({ ...raw, png: '' }, false));
   expect(await ask()).toContain('read enough');
   port.read.mockRejectedValueOnce(new Error('native detail'));
   expect(await ask()).not.toContain('native detail');
@@ -95,7 +95,7 @@ it('Stop during capture discards late results and tool-shaped replies never ente
   const { ask, drive, port, send, planner } = fixture();
   port.read.mockImplementationOnce(async () => {
     drive.stop();
-    return new ScreenReader().decode(raw, true);
+    return decodeWindow(raw, true);
   });
   expect(await ask()).toContain('Stopped');
   expect(send).not.toHaveBeenCalled();

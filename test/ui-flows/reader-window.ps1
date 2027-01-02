@@ -19,7 +19,10 @@ $cache.Add([Windows.Automation.AutomationElement]::ControlTypeProperty)
 $cache.Add([Windows.Automation.AutomationElement]::IsEnabledProperty)
 $cache.Push()
 try {
-    $items = $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
+    # The page is the first document. Layout-only elements are left out: they have no name a reader would say.
+    $document = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Document))
+    $items = if ($document) { $document.FindAll([Windows.Automation.TreeScope]::Subtree, [Windows.Automation.Automation]::ControlViewCondition) } else { @() }
     $names = foreach ($item in $items) {
         $node = $item.Cached
         if ($node.Name) {

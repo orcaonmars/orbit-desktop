@@ -50,7 +50,7 @@ it('lists workspace commands only from markdown files in the command folder', as
   expect(await workspaceCommands(await Workspace.open(empty))).toEqual([]);
 });
 
-it('ignores blank and oversized personal notes and stops at the repository root', async () => {
+it('ignores blank personal notes, shortens long ones and stops at the repository root', async () => {
   const base = await folder();
   const data = path.join(base, 'data');
   const repo = path.join(base, 'repo');
@@ -63,8 +63,9 @@ it('ignores blank and oversized personal notes and stops at the repository root'
   await writeFile(path.join(inner, 'CLAUDE.md'), 'package notes');
   await writeFile(path.join(inner, 'ORBIT.md'), 'y'.repeat(noteLimit + 1));
   const rules = await discoverRules(data, await Workspace.open(inner));
-  expect(rules.map(rule => [rule.name, rule.body])).toEqual([['../AGENTS.md', 'repository notes'], ['CLAUDE.md', 'package notes']]);
-  expect(new Set(rules.map(rule => rule.id)).size).toBe(2);
+  expect(rules.map(rule => [rule.name, rule.body])).toEqual([['../AGENTS.md', 'repository notes'],
+    ['ORBIT.md', 'y'.repeat(noteLimit) + '\n[The rest is left out here because it is long. Read the file itself when you need it.]'], ['CLAUDE.md', 'package notes']]);
+  expect(new Set(rules.map(rule => rule.id)).size).toBe(3);
   expect(await discoverRules(data)).toEqual([]);
 });
 
@@ -129,4 +130,20 @@ it('skips overlong scoped rules and never activates a folder rule from an invali
   const scope = await Workspace.open(directory);
   const files = ['pkg/../readme', path.join(base, 'pkg', 'code'), 'pkg/.env'];
   expect(await projectNotes(path.join(base, 'data'), scope, [], files)).toBe('');
+});
+
+it('keeps the start of a long file, up to a whole line, and counts characters rather than bytes', async () => {
+  const base = await folder();
+  const data = path.join(base, 'data');
+  const repo = path.join(base, 'repo');
+  await mkdir(data); await mkdir(repo);
+  const line = '使用 pnpm，不要用 npm。\n';
+  // Three bytes a character, so this is well over the old limit in bytes.
+  await writeFile(path.join(repo, 'AGENTS.md'), line.repeat(1000));
+  const whole = await projectNotes(data, await Workspace.open(repo));
+  expect(whole).toBe('Project notes from AGENTS.md:\n' + line.repeat(1000).trim());
+  await writeFile(path.join(repo, 'AGENTS.md'), line.repeat(4000));
+  const cut = await projectNotes(data, await Workspace.open(repo));
+  expect(cut.length).toBeLessThan(noteLimit + 200);
+  expect(cut).toContain('npm。\n[The rest is left out here');
 });

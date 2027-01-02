@@ -188,6 +188,8 @@ export interface FleetTask {
   /** One opaque receipt per question, even if the next one has identical wording. */
   questionRevision?: string;
   approval?: FleetApproval;
+  /** How many other steps the waiting reply asked for. Their results stay in memory, so after a restart the model is told to ask again. */
+  otherCalls?: number;
   /** Persisted before an action; a missing result requires review after interruption. */
   effectInFlight?: boolean;
   /** The turn limit the owner set. It is shown as set; Resume grants extra turns in turnGrant. */
@@ -224,6 +226,8 @@ export interface FleetTask {
   guidance?: string[];
   /** Guidance the model has already received. Kept in the instructions for every later turn. */
   steered?: string[];
+  /** Project text that belongs to the goal but is too long for it, such as an earlier version of this work. Information, never instructions. */
+  reference?: string;
   /** The files this task wrote or edited. What its commands changed is not known, so it is not here. */
   edited?: string[];
   error?: string;
@@ -351,6 +355,7 @@ export const fleetLimits = {
   maxTurns: 200,
   defaultTurns: 40,
   maxGoalLength: 8000,
+  maxReference: 17_000,
   maxTitleLength: 120,
   maxKeyLength: 512,
   minBudgetHours: 0.1,

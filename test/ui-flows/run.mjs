@@ -7,6 +7,8 @@ import longChat from './long-chat.cjs';
 import { diagrams } from './diagrams.mjs';
 import { visuals } from './visuals.mjs';
 import { firstRun } from './first-run.mjs';
+import { phoneReach } from './phone-reach.mjs';
+import { firstIdeas } from './first-ideas.mjs';
 import { motion } from './motion.mjs';
 import { shortcuts } from './shortcuts.mjs';
 import { tooltips } from './tooltips.mjs';
@@ -17,7 +19,7 @@ import { changes } from './changes.mjs';
 
 // This is a source precondition, not a native-dialog test. If main starts handling
 // the decode error differently, the fixture must not silently keep the #262 guard current.
-function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryImportSource,libraryFileImportSource) {
+function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryImportSource,libraryFileImportSource,setupSource) {
   const parsed = ts.createSourceFile('index.ts',source,ts.ScriptTarget.Latest,true);
   const printer = ts.createPrinter({removeComments:true});
   const printed = (node,file=parsed) => node && printer.printNode(ts.EmitHint.Unspecified,node,file).replace(/\s+/g,' ').trim();
@@ -45,7 +47,7 @@ function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryI
   assert.ok(forward && ts.isTryStatement(forward) && !forward.finallyBlock,changed);
   assert.equal(printed(forward.tryBlock),'{ return { ok: true, value: await handle(...args) }; }',changed);
   assert.deepEqual(forward.catchClause?.block.statements.map(node=>printed(node)),[
-    'const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error) ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error);',
+    'const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error) ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error) ?? setupFailure(channelName, error);',
     'if (keyedFailure) return keyedFailure;',
     "if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };",
     "return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };"
@@ -72,6 +74,13 @@ function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryI
     'const { scope, message } = libraryFileImportEnglish[errorKey];',
     "if (scope === 'both' || scope === channel) return { ok: false, error: message, errorKey };"
   ]);
+  // Its channels are listed there, and none of them imports a file.
+  assertKeyedScope('setup-problem',setupSource,'setupFailure',[
+    'if (!channels.has(channel)) return;',
+    "const message = error instanceof Error && !('code' in error) ? error.message : reachErrorMessage(error) ?? fileErrorMessage(error) ?? setupEnglish['setup.failed'];",
+    'return { ok: false, error: message, ...setupKey(message) };'
+  ]);
+  assert.doesNotMatch(setupSource,/'(?:import|choose|confirm)\w*'/,changed);
   const libraryRegistrations = calls(body('handleIpc'),'channel').filter(([name])=>name && ts.isStringLiteral(name) && name.text==='importCode');
   assert.equal(libraryRegistrations.length,1,changed);
   assert.equal(libraryRegistrations[0].length,2,changed);
@@ -100,7 +109,8 @@ assertBackupErrorHandoff(await readFile(resolve('src/main/index.ts'),'utf8'),
   await readFile(resolve('src/main/history-import-problem.ts'),'utf8'),
   await readFile(resolve('src/main/chat-export-problem.ts'),'utf8'),
   await readFile(resolve('src/main/library-import-problem.ts'),'utf8'),
-  await readFile(resolve('src/main/library-file-import-problem.ts'),'utf8'));
+  await readFile(resolve('src/main/library-file-import-problem.ts'),'utf8'),
+  await readFile(resolve('src/main/setup-problem.ts'),'utf8'));
 
 async function setupAndChat(client,page){
   await page.locator('[data-route="pc"]').click();
@@ -293,6 +303,89 @@ async function createFails(client,page){
   await box.press('Enter');
   await visible(page.getByText('The sundial is in room 7.',{exact:true}));
   assert.equal(await sent(client),1);
+}
+async function temporaryOpening(client,page){
+  const box=page.locator('#message-box'), toggle=button(page,'Temporary chat');
+  const publicText='Ordinary draft', privateText='Only in a temporary chat';
+  const input=page.locator('input[type=file][multiple]'), publicFile='Ordinary.txt';
+  const paste=text=>box.evaluate((el,value)=>{
+    const data=new DataTransfer(); data.setData('text/plain',value);
+    return !el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  },text);
+  const select=name=>input.setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from('Fixture only.')});
+  await select(publicFile);
+  await visible(page.locator('.upload-chip:not(:disabled)').filter({hasText:publicFile}));
+  await box.fill(publicText);
+  await visible(button(page,'Voice typing'));
+  await page.keyboard.press('Control+Shift+Space');
+  await visible(page.locator('.voice-toolbar'));
+  await toggle.click();
+  await box.fill(privateText);
+  // A previously running recognizer is cancelled. Neither its late result nor a new
+  // dictation shortcut may write into the public draft while Private is opening.
+  await client.evaluate(({app})=>app.flowProbe.finishVoice('Synthetic late dictation.'));
+  await page.keyboard.press('Control+Shift+Space');
+  // The clipboard stays untouched. A normal long paste remains native text; a paste too
+  // large for the textarea is rejected intact rather than truncated or saved as a file.
+  assert.equal(await paste('Synthetic private text. '.repeat(60)),false);
+  assert.equal(await paste('x'.repeat(64001)),true);
+  await visible(page.getByText('Wait for the temporary chat to open, then try again.',{exact:true}));
+  await box.evaluate(el=>{
+    const dropped=new DataTransfer(); dropped.items.add(new File(['Fixture only.'],'Dropped.txt',{type:'text/plain'}));
+    el.dispatchEvent(new DragEvent('drop',{dataTransfer:dropped,bubbles:true,cancelable:true}));
+    const pasted=new DataTransfer();
+    const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aT68AAAAASUVORK5CYII='),c=>c.charCodeAt(0));
+    pasted.items.add(new File([png],'Pasted.png',{type:'image/png'}));
+    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:pasted,bubbles:true,cancelable:true}));
+  });
+  await select('Picked.txt');
+  await box.press('Enter'); await toggle.click();
+  assert.equal((await stats(client)).calls.filter(call=>call==='create').length,1,'One pending private opening');
+  assert.equal(await sent(client),0,'Nothing private is sent to the preceding chat');
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  await visible(page.getByText('Could not open the temporary chat.',{exact:true}));
+  // Type once more after the failure: the failed private draft must not become a public write.
+  await box.press('End'); await box.press('!');
+  const after=await box.inputValue();
+  assert.ok(!(await stats(client)).writes.some(([,value])=>value.includes(privateText)), 'Temporary text reached the public draft writer after a failed opening');
+  assert.equal(after,publicText+'!');
+  const voiceState=await stats(client);
+  assert.equal(voiceState.calls.filter(name=>name==='dictationStart').length,1,'No new microphone session while opening');
+  assert.equal(voiceState.voiceStop?.cancel,true);
+  assert.ok(!voiceState.writes.some(([,text])=>text.includes('Synthetic late dictation.')));
+  await visible(page.locator('.upload-chip:not(:disabled)').filter({hasText:publicFile}));
+  assert.deepEqual((await stats(client)).uploadTargets,[['addFile',null]],'Only the legitimate public attachment was saved');
+  await toggle.click();
+  await visible(page.locator('.temporary-banner'));
+  assert.equal(await box.inputValue(),privateText,'Retry recovers the unsaved private text');
+  // Once creation succeeds, attachments go to the real temporary thread.
+  await select('Private.txt');
+  await visible(page.locator('.upload-chip:not(:disabled)').filter({hasText:'Private.txt'}));
+  assert.deepEqual((await stats(client)).uploadTargets,[['addFile',null],['addFile','private']]);
+  await page.keyboard.press('Control+Shift+Space');
+  await visible(page.locator('.voice-toolbar'));
+  await client.evaluate(({app})=>app.flowProbe.finishVoice('Synthetic private dictation.'));
+  await page.waitForFunction(()=>document.querySelector('#message-box')?.value.includes('Synthetic private dictation.'));
+  await box.fill(privateText+' again');
+  await toggle.click();
+  assert.equal(await box.inputValue(),publicText+'!');
+  const {writes,calls}=await stats(client);
+  assert.ok(writes.some(([slot,value])=>slot==='new-chat' && value===publicText+'!'));
+  assert.ok(!writes.some(([,value])=>value.includes(privateText)));
+  assert.ok(!calls.includes('send'));
+
+  // A native settings request is a navigation too. The late private result is cleaned up
+  // without taking focus back or copying the abandoned draft anywhere.
+  await client.evaluate(({app})=>app.flowProbe.delayCreate());
+  await toggle.click(); await box.fill('Abandoned private draft.');
+  await client.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.send('orbit:driveSettings'));
+  const settings=page.getByRole('heading',{name:'Settings',exact:true}); await visible(settings);
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  for (let tries=0;tries<100 && !(await stats(client)).closedPrivate.includes('late-private');tries++) await page.waitForTimeout(20);
+  const final=await stats(client);
+  assert.equal(final.closedPrivate.filter(id=>id==='late-private').length,1);
+  assert.ok(await settings.isVisible());
+  assert.ok(!final.writes.some(([,text])=>text.includes('Abandoned private draft.')));
 }
 async function queueReturned(client,page){
   const question='Which room has the sundial?', box=page.locator('#message-box');
@@ -609,6 +702,9 @@ await run('diagrams',visuals);
 console.log('Diagrams and math passed in both themes, offline.');
 await run('accessibility',motion);
 console.log('Motion passed: it plays, never holds up a click, and stops when asked.');
+await run('phone-reach',phoneReach);
+await run('first-ideas',firstIdeas);
+console.log('Phone page passed: one click to a code, and what to check when no phone gets through.');
 // Fresh processes, storage and provider state on every pass. A failed pass is never retried.
 for(let pass=1;pass<=3;pass++){
   await run('app',setupAndChat);
@@ -621,6 +717,7 @@ for(let pass=1;pass<=3;pass++){
   await run('quick-request-error-empty',(client,page)=>quickAskFailure(client,page,true,false));
   await run('double-send',doubleSend);
   await run('create-fails',createFails);
+  await run('temporary-opening',temporaryOpening);
   await run('queue-save-failure',queueSaveFailure);
   await run('queue-pair',queuePair);
   await run('queue-returned',queueReturned);

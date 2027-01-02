@@ -5,7 +5,7 @@ import { isEditor } from '../../drive-types';
 import { screenTurn } from './context';
 import { fastAction } from './fast';
 import { review } from './gate';
-import { checkGoal, driveLimits, type KeyReader } from './planner';
+import { checkRequest, driveLimits, type KeyReader } from './planner';
 import type { Reading } from './screen';
 
 export type GuideMark = { id: number; shape: 'box' | 'ring' | 'arrow' };
@@ -42,7 +42,7 @@ export function parseGuide(raw: string, reading: Reading): GuideMark[] {
 export async function planGuide(connection: Connection, readKey: KeyReader, goal: string, reading: Reading,
   signal: AbortSignal, notes: readonly string[] = []): Promise<GuideMark[]> {
   signal.throwIfAborted();
-  const request = checkGoal(goal);
+  const request = checkRequest(goal);
   const direct = fastAction(request, reading, []);
   if (direct?.op === 'click') return parseGuide('guide ' + direct.id + ':box', reading);
   if (direct || !connection.model.trim()) return [];

@@ -36,10 +36,10 @@ describe('MCP tool names for chat', () => {
   });
 
   it('keeps at most 60 tools and shortens long descriptions', () => {
-    const many = Array.from({ length: 80 }, (_, index) => ({ server: 's', tool: 't' + index, description: 'd'.repeat(500), inputSchema: {} }));
+    const many = Array.from({ length: 80 }, (_, index) => ({ server: 's', tool: 't' + index, description: 'd'.repeat(1500), inputSchema: {} }));
     const tools = qualifyMcpTools(many);
     expect(tools).toHaveLength(60);
-    expect(tools[0].description).toHaveLength(300);
+    expect(tools[0].description).toHaveLength(1000);
   });
 
   it('replaces a schema that is not an object schema', () => {
@@ -80,13 +80,13 @@ describe('McpRegistry discovery and calls', () => {
     const tools = await registry.discover();
     expect(tools.map(tool => tool.tool)).toEqual(['echo', 'shout']);
     expect(tools[0]).toMatchObject({ server: 'echo', tool: 'echo' });
-    const result = await registry.call('echo', 'echo', { text: 'hello' }, tools[0].config);
+    const result = await registry.call('echo', 'echo', { text: 'hello' }, tools[0].config, { task: 'task' });
     expect(result).toEqual({ text: 'hello', isError: false });
   });
 
   it('refuses a server that is not in the settings file', async () => {
     const registry = new McpRegistry(await settings({}));
-    await expect(registry.call('missing', 'x', {})).rejects.toThrow('not in the settings file');
+    await expect(registry.call('missing', 'x', {}, undefined, { task: 'task' })).rejects.toThrow('not in the settings file');
   });
 
   it('offers no tools from a server that fails its check', async () => {

@@ -36,6 +36,16 @@ describe('qualifyMcpTools', () => {
     expect(names).toEqual(['mcp__a__b_2', 'mcp__a__b', 'mcp__a__b_3']);
   });
 
+  it('shares the places between servers when there are too many tools', () => {
+    const many = Array.from({ length: 90 }, (_, index) => tool('big', 'b' + index));
+    const names = (list: ReturnType<typeof tool>[]) => qualifyMcpTools(list).map(item => item.server + ':' + item.tool);
+    const mixed = names([...many, tool('small', 'one'), tool('small', 'two'), ...many.map(item => ({ ...item, server: 'other' }))]);
+    expect(mixed).toHaveLength(60);
+    expect(mixed.filter(name => name.startsWith('small:'))).toEqual(['small:one', 'small:two']);
+    expect(mixed.filter(name => name.startsWith('big:'))).toEqual(Array.from({ length: 29 }, (_, index) => 'big:b' + index));
+    expect(names(many.slice(0, 60))).toEqual(many.slice(0, 60).map(item => 'big:' + item.tool));
+  });
+
   it('keeps a description at the limit and cuts one over it', () => {
     const [exact, longer] = qualifyMcpTools([
       tool('a', 'x', 'd'.repeat(mcpDescriptionLimit)),
