@@ -69,7 +69,7 @@ describe('keys on Linux', () => {
   it.each([
     ['basic_text', 'basic_text', keyStoreMessages.none],
     ['unknown', 'unknown', keyStoreMessages.unknown],
-    ['a name Orbit does not know', 'new_store', keyStoreMessages.unknown],
+    ['a name Pagoda does not know', 'new_store', keyStoreMessages.unknown],
     ['a failed check', () => { throw new Error('not ready'); }, keyStoreMessages.unknown],
   ])('refuses on %s before encrypting or opening anything', async (_name, backend, message) => {
     await storage.storeKey('c', secret);
@@ -133,7 +133,7 @@ describe('keys on Linux', () => {
   });
 
   it('keeps the usual answers for a missing key and a wrong binding', async () => {
-    await expect(storage.key('c')).rejects.toMatchObject({ message: 'Orbit could not open this saved credential.', cause: { code: 'ENOENT' } });
+    await expect(storage.key('c')).rejects.toMatchObject({ message: 'Pagoda could not open this saved credential.', cause: { code: 'ENOENT' } });
     await storage.storeKey('c', secret, 'provider:a');
     await expect(storage.key('c', 'provider:b')).rejects.toThrow('Your system could not unlock this saved credential.');
   });

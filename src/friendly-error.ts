@@ -12,7 +12,7 @@ export type FriendlyError = {
   detail?: string;
 };
 
-const unreachable = (name: string) => `Orbit couldn’t reach ${name}. Check your connection and try again.`;
+const unreachable = (name: string) => `Pagoda couldn’t reach ${name}. Check your connection and try again.`;
 
 const networkCodes: Record<string, (name: string, title: string) => string> = {
   ECONNREFUSED: name => `Nothing answered at ${name}. If it runs on this PC, start it, then try again.`,
@@ -21,11 +21,11 @@ const networkCodes: Record<string, (name: string, title: string) => string> = {
   ETIMEDOUT: (_name, title) => `${title} took too long to respond. Try again in a moment.`,
   UND_ERR_CONNECT_TIMEOUT: (_name, title) => `${title} took too long to respond. Try again in a moment.`,
   UND_ERR_HEADERS_TIMEOUT: (_name, title) => `${title} took too long to respond. Try again in a moment.`,
-  ENOTFOUND: name => `Orbit couldn’t find ${name}. Check your connection and the address in ${connectionSettings}.`,
+  ENOTFOUND: name => `Pagoda couldn’t find ${name}. Check your connection and the address in ${connectionSettings}.`,
   EAI_AGAIN: unreachable,
   ENETUNREACH: unreachable,
   EHOSTUNREACH: unreachable,
-  CERT_HAS_EXPIRED: name => `Orbit couldn’t make a secure connection to ${name} because its certificate has expired. Check the address in ${connectionSettings}.`,
+  CERT_HAS_EXPIRED: name => `Pagoda couldn’t make a secure connection to ${name} because its certificate has expired. Check the address in ${connectionSettings}.`,
 };
 
 const certificateCodes = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'SELF_SIGNED_CERT_IN_CHAIN', 'DEPTH_ZERO_SELF_SIGNED_CERT',
@@ -88,7 +88,7 @@ export function reachErrorMessage(error: unknown, name = 'the model server'): st
     return `A proxy on your network blocked the connection to ${name}. Check your proxy settings, then try again.`;
   }
   if (certificateFailure(code)) {
-    return `Orbit couldn’t make a secure connection to ${name} because its certificate isn’t trusted. Check the address in ${connectionSettings}, or your network’s certificate.`;
+    return `Pagoda couldn’t make a secure connection to ${name} because its certificate isn’t trusted. Check the address in ${connectionSettings}, or your network’s certificate.`;
   }
   return code ? networkCodes[code]?.(name, title) : undefined;
 }
@@ -97,10 +97,10 @@ export function reachErrorMessage(error: unknown, name = 'the model server'): st
 export const replyCutOffMessage = 'The reply was cut off before it finished. Choose Try again for a full reply.';
 
 const fileCodes: Record<string, (thing: string, title: string) => string> = {
-  ENOENT: thing => `Orbit can’t find ${thing}. It may have been moved, renamed or deleted. Choose it again.`,
-  ENOTDIR: thing => `Orbit can’t find ${thing}. It may have been moved, renamed or deleted. Choose it again.`,
-  EACCES: thing => `Orbit doesn’t have permission to open ${thing}. Check its permissions or choose another location.`,
-  EPERM: thing => `Orbit doesn’t have permission to open ${thing}. Check its permissions or choose another location.`,
+  ENOENT: thing => `Pagoda can’t find ${thing}. It may have been moved, renamed or deleted. Choose it again.`,
+  ENOTDIR: thing => `Pagoda can’t find ${thing}. It may have been moved, renamed or deleted. Choose it again.`,
+  EACCES: thing => `Pagoda doesn’t have permission to open ${thing}. Check its permissions or choose another location.`,
+  EPERM: thing => `Pagoda doesn’t have permission to open ${thing}. Check its permissions or choose another location.`,
   EBUSY: (_thing, title) => `${title} is in use by another app. Close it there, then try again.`,
   ELOCKED: (_thing, title) => `${title} is in use by another app. Close it there, then try again.`,
   EISDIR: (_thing, title) => `${title} is a folder. Choose a file instead.`,
@@ -128,9 +128,9 @@ export function fileErrorMessage(error: unknown, thing = 'the file'): string | u
  */
 export function pickedFileMessage(error: unknown, file: string): string | undefined {
   const kind = error && typeof error === 'object' ? (error as { name?: unknown }).name : undefined;
-  if (kind === 'NotFoundError') return `${file} was moved or deleted before Orbit could read it. Find it and add it again.`;
+  if (kind === 'NotFoundError') return `${file} was moved or deleted before Pagoda could read it. Find it and add it again.`;
   if (kind === 'NotReadableError' || kind === 'SecurityError') {
-    return `Orbit can’t open ${file}. It may be open in another app or need permission. Close it there, then add it again.`;
+    return `Pagoda can’t open ${file}. It may be open in another app or need permission. Close it there, then add it again.`;
   }
   return fileErrorMessage(error, file);
 }
@@ -138,12 +138,12 @@ export function pickedFileMessage(error: unknown, file: string): string | undefi
 /** A calm message when the phone port cannot open. */
 export function portErrorMessage(error: unknown, port: number): string {
   const code = codeOf(error);
-  if (code === 'EADDRINUSE') return `Another app is using port ${port}, which Orbit uses for phones. Close that app, then turn phone access off and on again.`;
-  if (code === 'EACCES' || code === 'EPERM') return `Orbit isn’t allowed to use port ${port}. Check your firewall or security software, then turn phone access off and on again.`;
+  if (code === 'EADDRINUSE') return `Another app is using port ${port}, which Pagoda uses for phones. Close that app, then turn phone access off and on again.`;
+  if (code === 'EACCES' || code === 'EPERM') return `Pagoda isn’t allowed to use port ${port}. Check your firewall or security software, then turn phone access off and on again.`;
   if (code === 'EADDRNOTAVAIL' || code === 'ENETDOWN' || code === 'ENETUNREACH') {
     return 'This PC has no network connection. Connect to Wi-Fi or Ethernet, then turn phone access off and on again.';
   }
-  return 'Orbit could not open the phone port. Turn phone access off and on again.';
+  return 'Pagoda could not open the phone port. Turn phone access off and on again.';
 }
 
 export type McpFailure = 'missing' | 'denied' | 'start' | 'stopped' | 'input' | 'timeout' | 'unreadable' | 'too-much' | 'tool'
@@ -154,23 +154,23 @@ export type McpFailure = 'missing' | 'denied' | 'start' | 'stopped' | 'input' | 
 export function mcpErrorMessage(server: string, failure: McpFailure): string {
   switch (failure) {
     case 'missing': return `${server} couldn’t start because its program wasn’t found. Check the command in mcp.json, and that the program is installed.`;
-    case 'denied': return `${server} couldn’t start because Orbit isn’t allowed to run its program. Check the command in mcp.json and its permissions.`;
+    case 'denied': return `${server} couldn’t start because Pagoda isn’t allowed to run its program. Check the command in mcp.json and its permissions.`;
     case 'start': return `${server} couldn’t start. Check its command and arguments in mcp.json, then choose Check again.`;
     case 'stopped': return `${server} stopped unexpectedly. Check its command and settings in mcp.json, then choose Check again.`;
     case 'input': return `${server} stopped accepting requests. Choose Check in Settings to start it again.`;
     case 'timeout': return `${server} did not answer in time. Make sure it starts on its own without asking for input, then try again.`;
-    case 'unreadable': return `${server} sent replies Orbit could not read. Check that the command starts an MCP server that speaks JSON on standard output.`;
+    case 'unreadable': return `${server} sent replies Pagoda could not read. Check that the command starts an MCP server that speaks JSON on standard output.`;
     case 'too-much': return `${server} sent too much data at once. Check the server’s settings, then try again.`;
     case 'tool': return `${server} could not complete this request. Check the tool’s input or the server’s own settings, then try again.`;
     case 'http-refused': return `${server} turned down the request. Check its headers in mcp.json, such as the API key or token.`;
-    case 'http-sign-in': return `${server} needs you to sign in. Choose Sign in in Settings, then approve Orbit in your browser.`;
-    case 'http-signed-out': return `${server} no longer accepts Orbit’s sign-in. Choose Sign in in Settings to sign in again.`;
+    case 'http-sign-in': return `${server} needs you to sign in. Choose Sign in in Settings, then approve Pagoda in your browser.`;
+    case 'http-signed-out': return `${server} no longer accepts Pagoda’s sign-in. Choose Sign in in Settings to sign in again.`;
     case 'http-not-found': return `${server} has no MCP server at that address. Check its URL in mcp.json.`;
     case 'http-status': return `${server} could not answer right now. Try again later, or check that the server is running.`;
     case 'http-session': return `${server} ended the session. Choose Check in Settings to start a new one.`;
     case 'http-timeout': return `${server} did not answer in time. Check that the server is running and its URL in mcp.json is right, then try again.`;
-    case 'http-unreachable': return `Orbit couldn’t reach ${server}. Check your connection and its URL in mcp.json.`;
-    case 'http-unreadable': return `${server} sent a response Orbit could not read. Check that its URL in mcp.json points to an MCP server that uses Streamable HTTP.`;
+    case 'http-unreachable': return `Pagoda couldn’t reach ${server}. Check your connection and its URL in mcp.json.`;
+    case 'http-unreadable': return `${server} sent a response Pagoda could not read. Check that its URL in mcp.json points to an MCP server that uses Streamable HTTP.`;
   }
 }
 
@@ -215,14 +215,14 @@ export function networkErrorMessage(error: unknown, name = 'the model server'): 
 
 /**
  * Turns a raw error, status code or message into a short message people can act on.
- * Messages Orbit already wrote for people pass through unchanged.
+ * Messages Pagoda already wrote for people pass through unchanged.
  */
 export function friendlyError(error: unknown, name = 'the model server'): FriendlyError {
   const title = name.charAt(0).toUpperCase() + name.slice(1);
   const raw = textOf(error).trim();
   const detail = raw || undefined;
   const status = typeof error === 'number' ? error : statusOf(error);
-  // A status with a bare or technical message gets a written one; a message Orbit already wrote stays.
+  // A status with a bare or technical message gets a written one; a message Pagoda already wrote stays.
   if (status !== undefined && (!raw || raw.includes(String(status)))) return { message: statusMessage(status, title), detail };
   const code = codeOf(error) ?? raw.match(/\b(E[A-Z]{3,}|UND_ERR_[A-Z_]+|CERT_HAS_EXPIRED)\b/)?.[1];
   const byCode = code ? networkCodes[code] : undefined;
@@ -231,7 +231,7 @@ export function friendlyError(error: unknown, name = 'the model server'): Friend
   if (reach) return { message: reach, detail };
   const byFile = code ? fileCodes[code] : undefined;
   if (byFile) return { message: byFile('the file', 'The file'), detail };
-  if (code === 'EADDRINUSE') return { message: 'Another app is using the port Orbit needs. Close that app, then try again.', detail };
+  if (code === 'EADDRINUSE') return { message: 'Another app is using the port Pagoda needs. Close that app, then try again.', detail };
   if (/\b(?:AbortError|TimeoutError)\b|timed? ?out\b/i.test(raw)) {
     return { message: `${title} took too long to respond. Try again in a moment.`, detail };
   }
@@ -252,22 +252,22 @@ export function friendlyError(error: unknown, name = 'the model server'): Friend
 }
 
 /**
- * A calm message when Orbit cannot get the files ready for a rewind. Nothing has changed at that
+ * A calm message when Pagoda cannot get the files ready for a rewind. Nothing has changed at that
  * point, so it says so. It never names a path.
  */
 export function rewindErrorMessage(error: unknown): string {
   const code = codeOf(error) ?? textOf(error).match(/\b(E[A-Z]{3,})\b/)?.[1];
   if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') {
-    return "Orbit couldn’t rewind the files because it isn’t allowed to change some of them. Nothing was changed. Check the task folder’s permissions, then try again.";
+    return "Pagoda couldn’t rewind the files because it isn’t allowed to change some of them. Nothing was changed. Check the task folder’s permissions, then try again.";
   }
-  if (code === 'EBUSY' || code === 'ELOCKED') return "Orbit couldn’t rewind the files because one is open in another app. Nothing was changed. Close it there, then try again.";
-  if (code === 'ENOSPC') return "Orbit couldn’t rewind the files because the disk is full. Nothing was changed. Free up some space, then try again.";
+  if (code === 'EBUSY' || code === 'ELOCKED') return "Pagoda couldn’t rewind the files because one is open in another app. Nothing was changed. Close it there, then try again.";
+  if (code === 'ENOSPC') return "Pagoda couldn’t rewind the files because the disk is full. Nothing was changed. Free up some space, then try again.";
   if (/^A file changed since review\./.test(textOf(error))) return rewindEdited;
-  return "Orbit couldn’t rewind the files. Nothing was changed. Try again.";
+  return "Pagoda couldn’t rewind the files. Nothing was changed. Try again.";
 }
 
-/** Older files would replace work that isn't Orbit's, so it leaves them and the window offers a branch. */
-export const rewindEdited = 'A file was changed after Orbit’s last edit, so the files were left as they are. Nothing was changed.';
+/** Older files would replace work that isn't Pagoda's, so it leaves them and the window offers a branch. */
+export const rewindEdited = 'A file was changed after Pagoda’s last edit, so the files were left as they are. Nothing was changed.';
 export function rewindCommitted(files: readonly string[]): string {
   const [first] = files;
   return files.length === 1 ? `${first} is in a newer commit, so the files were left as they are. Nothing was changed.`
@@ -281,11 +281,11 @@ export function hookErrorMessage(failure: HookFailure, timeoutMs?: number): stri
   switch (failure) {
     case 'timeout': {
       const seconds = timeoutMs ? Math.max(1, Math.round(timeoutMs / 1000)) : undefined;
-      return `A project hook took longer than ${seconds ? `${seconds} s` : 'its timeout'}, so Orbit stopped this step. Raise the timeout in Task controls or make the hook faster.`;
+      return `A project hook took longer than ${seconds ? `${seconds} s` : 'its timeout'}, so Pagoda stopped this step. Raise the timeout in Task controls or make the hook faster.`;
     }
-    case 'exit': return 'A project hook failed, so Orbit stopped this step. Check its command in Task controls, then try again.';
+    case 'exit': return 'A project hook failed, so Pagoda stopped this step. Check its command in Task controls, then try again.';
     case 'missing': return 'A project hook could not start because its program was not found. Check its command in Task controls.';
-    case 'output': return 'A project hook sent a reply Orbit could not read. It must print JSON or nothing. Check its command in Task controls.';
+    case 'output': return 'A project hook sent a reply Pagoda could not read. It must print JSON or nothing. Check its command in Task controls.';
   }
 }
 
@@ -299,24 +299,24 @@ export function subagentErrorMessage(name: string, error: unknown): FriendlyErro
 }
 
 /**
- * A calm message when Orbit cannot save chats and settings to disk. The changes are still in the open
+ * A calm message when Pagoda cannot save chats and settings to disk. The changes are still in the open
  * window, so it says so, and it never names a path.
  */
 export function saveErrorMessage(error: unknown): string {
   const code = codeOf(error) ?? textOf(error).match(/\b(E[A-Z]{3,})\b/)?.[1];
-  const keep = 'Keep Orbit open. It saves again with your next change.';
+  const keep = 'Keep Pagoda open. It saves again with your next change.';
   if (code === 'ENOSPC') return `Your latest changes weren’t saved because the disk is full. Free up some space. ${keep}`;
   if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') {
-    return `Your latest changes weren’t saved because Orbit can’t write to its data folder. Check its permissions. ${keep}`;
+    return `Your latest changes weren’t saved because Pagoda can’t write to its data folder. Check its permissions. ${keep}`;
   }
   if (code === 'EBUSY' || code === 'ELOCKED') {
-    return `Your latest changes weren’t saved because another app, such as a backup tool, is using Orbit’s files. ${keep}`;
+    return `Your latest changes weren’t saved because another app, such as a backup tool, is using Pagoda’s files. ${keep}`;
   }
   return `Your latest changes weren’t saved. ${keep}`;
 }
 
-/** A calm message when something in Orbit's main process failed after it started. */
-export const mainProblemMessage = 'Orbit ran into a problem. If something looks wrong, reload the window. Your saved chats are not affected.';
+/** A calm message when something in Pagoda's main process failed after it started. */
+export const mainProblemMessage = 'Pagoda ran into a problem. If something looks wrong, reload the window. Your saved chats are not affected.';
 
 /** A calm message when the window's page crashed or stopped. */
 export function rendererGoneMessage(reason?: string): string {
@@ -325,13 +325,13 @@ export function rendererGoneMessage(reason?: string): string {
 }
 
 /** A calm message when the window stopped responding. */
-export const rendererUnresponsiveMessage = "Orbit isn’t responding right now. You can wait, or reload the window. Your chats are saved.";
+export const rendererUnresponsiveMessage = "Pagoda isn’t responding right now. You can wait, or reload the window. Your chats are saved.";
 
 /**
  * The renderer logs a screen that crashed with this text first, so the main process can count it in
  * diagnostics without reading the rest of the message.
  */
-export const screenErrorMarker = 'Orbit screen error';
+export const screenErrorMarker = 'Pagoda screen error';
 
 /** The calm headline shown in place of a screen that crashed. */
 export const screenErrorMessage = 'Something went wrong on this screen. Your chats are saved.';
@@ -353,7 +353,7 @@ export function connectionTestMessage(error: unknown, provider: string, model = 
     return `A proxy on your network blocked the connection to ${provider}. Check your proxy settings, then test again.`;
   }
   if (/CERT|SSL|TLS|SELF_SIGNED|UNABLE_TO_VERIFY|ERR_TLS/.test(code) || /\b(?:certificate|ssl|tls)\b/i.test(raw)) {
-    return `Orbit couldn’t make a secure connection to ${provider}. Check the Base URL, and your network’s certificate.`;
+    return `Pagoda couldn’t make a secure connection to ${provider}. Check the Base URL, and your network’s certificate.`;
   }
   if (/\bmodel[_ ](?:not[_ ]found|does not exist)|\bno such model\b|\bunknown model\b|\bmodel .{1,80} (?:not found|does not exist)/i.test(raw)) {
     return `${provider} doesn’t have ${model ? `the model ${model}` : 'that model'}. Check the Model field, or pick one from the list.`;
@@ -363,7 +363,7 @@ export function connectionTestMessage(error: unknown, provider: string, model = 
     if (!keyField) return `${provider} refused access. Check that ${provider} is running on this PC and has ${model ? `the model ${model}` : 'that model'}, then test again.`;
     return `${provider} turned down the API key. Check the API key field, then test again.`;
   }
-  if (status === 404 || code === 'ENOTFOUND' || /couldn['’]t find the model server|^Orbit couldn['’]t find |did not return an OpenAI-compatible model list/i.test(raw)) {
+  if (status === 404 || code === 'ENOTFOUND' || /couldn['’]t find the model server|^(?:Orbit|Pagoda) couldn['’]t find |did not return an OpenAI-compatible model list/i.test(raw)) {
     return `${provider} didn’t answer at that address. ${local ? `${address} the default port` : 'Check the Base URL field'}, then test again.`;
   }
   if (code === 'ETIMEDOUT' || /UND_ERR_.*TIMEOUT/.test(code) || /\btook too long\b|\btimed? ?out\b|\bTimeoutError\b/i.test(raw)) {
@@ -371,7 +371,7 @@ export function connectionTestMessage(error: unknown, provider: string, model = 
   }
   if (code === 'ECONNREFUSED' || /\bnothing (?:answered|is listening)\b|\bcan['’]t reach\b|\bcouldn['’]t reach\b|^fetch failed\.?$/i.test(raw)) {
     return local ? `${provider} isn’t running, or nothing answered at the Base URL. Start ${provider}, then test again.`
-      : `Orbit couldn’t reach ${provider}. Check your connection and the Base URL field, then test again.`;
+      : `Pagoda couldn’t reach ${provider}. Check your connection and the Base URL field, then test again.`;
   }
   return friendlyError(error, provider).message;
 }
@@ -387,14 +387,14 @@ export type ShortcutFailure = 'taken' | 'invalid';
 /** A calm message when the Quick ask shortcut can't be set up, with what to try next. */
 export function shortcutMessage(failure: ShortcutFailure, key?: string): string {
   const which = key ? key : 'that shortcut';
-  if (failure === 'invalid') return `Orbit can’t use ${which} as a shortcut. Pick one from the Quick ask shortcut list.`;
+  if (failure === 'invalid') return `Pagoda can’t use ${which} as a shortcut. Pick one from the Quick ask shortcut list.`;
   return `Another app may already be using ${which}, so Quick ask is off. Pick a different shortcut, or close the other app and turn Quick ask on again.`;
 }
 
 export type CodeKind = 'prompt pack' | 'assistant' | 'chat backup';
 export type CodeFailure = 'damaged' | 'wrong-kind' | 'newer' | 'too-large' | 'empty' | 'missing';
 
-/** A calm message for an imported code or backup that Orbit can't use. */
+/** A calm message for an imported code or backup that Pagoda can't use. */
 export function importCodeMessage(kind: CodeKind, failure: CodeFailure, found?: CodeKind): string {
   const article = kind === 'assistant' ? 'This assistant code' : kind === 'prompt pack' ? 'This prompt pack code' : 'This chat backup';
   const one = (item: CodeKind) => (item === 'assistant' ? 'an ' : 'a ') + item;
@@ -403,11 +403,11 @@ export function importCodeMessage(kind: CodeKind, failure: CodeFailure, found?: 
   if (kind === 'chat backup' && failure === 'empty') return 'This chat backup file is empty. Export a new backup, then choose that file.';
   switch (failure) {
     case 'damaged': return `${article} is damaged or incomplete. Copy the whole code again, then paste it.`;
-    case 'wrong-kind': return `This looks like ${found ? one(found) : 'a different'} code, not ${one(kind)}. Paste it where Orbit imports ${found ? one(found) : 'a code of that kind'}.`;
-    case 'newer': return `${article} comes from a newer version of Orbit. Update Orbit, then try again.`;
+    case 'wrong-kind': return `This looks like ${found ? one(found) : 'a different'} code, not ${one(kind)}. Paste it where Pagoda imports ${found ? one(found) : 'a code of that kind'}.`;
+    case 'newer': return `${article} comes from a newer version of Pagoda. Update Pagoda, then try again.`;
     case 'too-large': return `${article} is too large to import. Share fewer items, then try again.`;
     case 'empty': return `${article} is empty. Copy it again, then paste it.`;
-    case 'missing': return `No supported Orbit ${kind} code was found. Copy the whole code, including the part before the colon, then paste it.`;
+    case 'missing': return `No supported Pagoda ${kind} code was found. Copy the whole code, including the part before the colon, then paste it.`;
   }
 }
 

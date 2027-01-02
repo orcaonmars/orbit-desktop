@@ -16,7 +16,7 @@ export async function spaceProblem(folders: string[], need = spaceReserve, free 
   for (const folder of folders) {
     const left = await free(folder);
     if (left !== undefined && left < need) {
-      return 'Only ' + Math.floor(left / megabyte) + ' MB is free on ' + parse(folder).root + '. Orbit needs about ' + Math.ceil(need / megabyte) + ' MB there. Free some space, then try again.';
+      return 'Only ' + Math.floor(left / megabyte) + ' MB is free on ' + parse(folder).root + '. Pagoda needs about ' + Math.ceil(need / megabyte) + ' MB there. Free some space, then try again.';
     }
   }
 }

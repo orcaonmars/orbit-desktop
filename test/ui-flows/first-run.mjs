@@ -51,7 +51,7 @@ export async function firstRun(client, page) {
   assert.deepEqual(await calls(outward), [], 'Looking for Ollama opens and sends nothing');
   await button(page, 'Download Ollama ↗').click();
   assert.deepEqual(await calls(outward), ['ollamaDownload']);
-  // Installed meanwhile. Orbit notices without a click, and starts it on one.
+  // Installed meanwhile. Pagoda notices without a click, and starts it on one.
   await change({ ollama: { state: 'stopped', models: [] } });
   await status(/installed but not running/);
   await button(page, 'Start Ollama').click();

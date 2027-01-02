@@ -41,7 +41,7 @@ describe('MCP HTTP client', () => {
       const mcp = client(server.url);
       await mcp.start();
       expect((await mcp.listTools()).map(tool => tool.name)).toEqual(['echo', 'shout']);
-      expect(await mcp.callTool('echo', { text: 'hello from Orbit' })).toEqual({ text: 'hello from Orbit', isError: false });
+      expect(await mcp.callTool('echo', { text: 'hello from Pagoda' })).toEqual({ text: 'hello from Pagoda', isError: false });
       expect((await mcp.callTool('shout', { text: 'quiet' })).text).toBe('QUIET');
       expect((await mcp.callTool('fail', {})).isError).toBe(true);
       await expect(mcp.callTool('missing', {})).rejects.toThrow(/could not complete/);

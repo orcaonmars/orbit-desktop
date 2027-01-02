@@ -1,12 +1,12 @@
 # Drive on Windows
 
-Drive can click and type in a Windows app for you when you turn it on. Put the app directly behind Orbit and say what you want. You see each step in the corner of the screen. Known ordinary steps can run without pressing F8; risky or uncertain steps need a physical F8 press or are refused. Move the mouse to pause, or press Esc twice to stop.
+Drive can click and type in a Windows app for you when you turn it on. Put the app directly behind Pagoda and say what you want. You see each step in the corner of the screen. Known ordinary steps can run without pressing F8; risky or uncertain steps need a physical F8 press or are refused. Move the mouse to pause, or press Esc twice to stop.
 
 ## Local helper pipe, version 2
 
-Orbit and its Windows helper talk only over the private pipes of the helper process. Each direction writes a JSON object in strict UTF-8, then LF (header limit 128 KiB). A header is exactly what `JSON.stringify` writes: no BOM, spare space, repeated or extra fields. Every header starts with `v:2`, the session's number and a per-direction `seq` that starts at 1 and increases by 1. Never log pipe contents.
+Pagoda and its Windows helper talk only over the private pipes of the helper process. Each direction writes a JSON object in strict UTF-8, then LF (header limit 128 KiB). A header is exactly what `JSON.stringify` writes: no BOM, spare space, repeated or extra fields. Every header starts with `v:2`, the session's number and a per-direction `seq` that starts at 1 and increases by 1. Never log pipe contents.
 
-| Orbit sends | Fields | The helper answers | Fields |
+| Pagoda sends | Fields | The helper answers | Fields |
 | --- | --- | --- | --- |
 | start | None; first and once | Nothing, or listening if "stop" can be said | heard |
 | look | None | window | Program name and file, before any control is read |
@@ -17,7 +17,7 @@ Orbit and its Windows helper talk only over the private pipes of the helper proc
 | pause, resume | None | paused, resumed | None. The helper also sends paused by itself when the owner takes over |
 | stop | None; discards pending work | The helper ends | |
 
-The [executable schema](../src/main/drive/wire-v2.ts) defines exact field names and limits. A frame line is immediately followed by exactly `bytes` raw PNG bytes, **no trailing separator**; controls-only frames use zero and `none`. Image bytes are counted, never searched for LF. Mismatched or oversized images end the session. Controls are in pixels of the frame. `place` says where the frame is on the desktop, so that Orbit's own windows can stay clear of a target; it never reaches a model. `hidden` marks a control on which the helper would refuse every step. Ordinary control names cross the pipe; withheld and instruction-like names are replaced by fixed markers without renumbering controls. Field contents never cross the pipe.
+The [executable schema](../src/main/drive/wire-v2.ts) defines exact field names and limits. A frame line is immediately followed by exactly `bytes` raw PNG bytes, **no trailing separator**; controls-only frames use zero and `none`. Image bytes are counted, never searched for LF. Mismatched or oversized images end the session. Controls are in pixels of the frame. `place` says where the frame is on the desktop, so that Pagoda's own windows can stay clear of a target; it never reaches a model. `hidden` marks a control on which the helper would refuse every step. Ordinary control names cross the pipe; withheld and instruction-like names are replaced by fixed markers without renumbering controls. Field contents never cross the pipe.
 
 On a Full-mode controls-only frame, the helper may attest that its scan was complete. This is separate from the verified local-program flag: neither one is approval. Without completeness, a recognized action in another app still waits for F8. Images, clipped controls, missing evidence and stale frames cannot supply it.
 
@@ -30,14 +30,14 @@ In **Settings > Screen and voice control > Advanced**, find **Check Drive setup*
 without capture, input or a provider request. For an online model check, use **Test model**
 in Settings.
 
-For an optional second risk check, first [disable cloud features in Ollama](https://docs.ollama.com/faq), restart it, and verify its offline setting. Set `ORBIT_DRIVE_REVIEW_OFFLINE=1` to confirm this setup and `ORBIT_DRIVE_REVIEW_MODEL` to an installed model before opening Orbit. Disabled by default. Orbit checks the model's declared local format; a loopback server could still forward requests, so use only a trusted offline installation. Only structural control facts are sent to 127.0.0.1:11434, never labels, pictures, typed text or goals. Missing metadata, incomplete replies or errors require F8.
+For an optional second risk check, first [disable cloud features in Ollama](https://docs.ollama.com/faq), restart it, and verify its offline setting. Set `ORBIT_DRIVE_REVIEW_OFFLINE=1` to confirm this setup and `ORBIT_DRIVE_REVIEW_MODEL` to an installed model before opening Pagoda. Disabled by default. Pagoda checks the model's declared local format; a loopback server could still forward requests, so use only a trusted offline installation. Only structural control facts are sent to 127.0.0.1:11434, never labels, pictures, typed text or goals. Missing metadata, incomplete replies or errors require F8.
 
 ## Open Drive quickly on Windows
 
 In Drive's **Advanced** settings, under **Windows tray and shortcut**, choose either the tray menu or **Ctrl + Alt + Shift + D**.
 The tray shows status without an app name, and has **Open Drive Settings** and **Stop Drive**.
 These controls never start capture, recording, or input. Both are off by default and are
-removed when Orbit exits. If Windows reserves the shortcut, Orbit leaves it off.
+removed when Pagoda exits. If Windows reserves the shortcut, Pagoda leaves it off.
 
 ## Use a session
 
@@ -45,11 +45,11 @@ If you're new to Drive, open **Advanced** in Drive's settings and find **Try Dri
 Calculator highlight, a Save review or a refused system window. These examples use made-up
 controls; they do not use a model, capture your screen or move the pointer.
 
-1. Put the app you want Drive to use directly behind Orbit. In **Settings > Screen and voice control**, enable
+1. Put the app you want Drive to use directly behind Pagoda. In **Settings > Screen and voice control**, enable
    Drive. "Only these apps" and "Never these apps" decide where it may run; an empty "Only" list means
    any app that is not refused. Terminals, Registry Editor, Task Manager, password managers, remote
-   desktop, sign-in and UAC screens and Orbit itself are always refused.
-   The first time, Orbit asks "Let Orbit use Excel?" before it reads anything there, and lists what it will do: the
+   desktop, sign-in and UAC screens and Pagoda itself are always refused.
+   The first time, Pagoda asks "Let Pagoda use Excel?" before it reads anything there, and lists what it will do: the
    app, where the control names go, the limits and how to stop. **Allow once** covers that session. **Allow for 2 hours**
    puts the app under **Allowed apps** on the same page, where **Remove** takes it off and stops Drive. It covers runs that do no
    more than you agreed to. A different model, pictures, turning on the microphone, input after a dry run,
@@ -77,8 +77,8 @@ controls; they do not use a model, capture your screen or move the pointer.
    Leaving Settings turns it off; the corner names the mode while it runs. The F8 prompt expires after 20 seconds without granting approval.
 5. The corner shows the proposal as it forms, then the final control and operation. A step that waits for F8 starts with what it
    leads to, such as "Send this from Outlook?". Review the exact
-   input in the Windows prompt. **Reject** ends the run. A still line around the screen and "Orbit is using your PC" at
-   the top show that Drive can send input. **Pause** there, or moving the mouse, cancels the pending step. Orbit then
+   input in the Windows prompt. **Reject** ends the run. A still line around the screen and "Pagoda is using your PC" at
+   the top show that Drive can send input. **Pause** there, or moving the mouse, cancels the pending step. Pagoda then
    asks "Did you change anything?" Both answers resume, read the original window again and require F8 for every
    remaining step. **Yes, resume** also tells the model to check what is still true.
    Up to three completed steps stay visible. Hovering over a button is the only time the
@@ -110,8 +110,8 @@ can't turn this on.
 ### Use a control without moving the pointer
 
 In Windows Settings, choose **Pointer-free** and name one visible navigation button or tab,
-such as “Click Back” or “Select the Home tab”. The app must be directly behind Orbit. After
-the review appears, press and release F8 on the PC, or choose Reject. Orbit uses the control's
+such as “Click Back” or “Select the Home tab”. The app must be directly behind Pagoda. After
+the review appears, press and release F8 on the PC, or choose Reject. Pagoda uses the control's
 Windows accessibility action rather than moving the pointer or pressing an app key.
 It stops after one control. This doesn't need a model, screenshot or key.
 
@@ -122,7 +122,7 @@ mouse movement or Stop. It never falls back to clicking and cannot be invoked fr
 
 In a Windows chat, send **What’s on my screen?** on its own. Check the model and destination in
 the dialog before choosing **Share once**. The helper uses preview mode for a single reading of
-the window behind Orbit, not the whole desktop. The image contains a numbered layout and coarse,
+the window behind Pagoda, not the whole desktop. The image contains a numbered layout and coarse,
 masked button samples. UI Automation supplies short control names, not the document underneath.
 Use an image-capable model. No search, planner, command or input runs. The screenshot is not
 saved to the conversation. Phone requests and queued messages cannot start this flow.
@@ -145,7 +145,7 @@ manager pages are blacked out before the picture is made smaller, and the pictur
 Other private text in the window isn't found, so don't share a picture of it. Pictures are never saved. Tasks never send one.
 
 With an Anthropic, OpenAI or Google connection, current models choose steps with that service's own computer tool. Every other
-model writes Orbit's own lines. Either way a click must land on, or within 8 pixels of, a control Windows listed; otherwise it is
+model writes Pagoda's own lines. Either way a click must land on, or within 8 pixels of, a control Windows listed; otherwise it is
 refused. Double clicks, right clicks, dragging and key combinations are never used. If the service wants a step confirmed, it waits for F8.
 
 ### Fast commands
@@ -181,7 +181,7 @@ refuses, such as terminals and password managers, never open. If the foreground 
 
 ### Key combinations
 
-A step can press one key combination, such as Ctrl+B, Ctrl+Shift+T, Alt+Left or F5. Orbit can't know what it does in a program, so
+A step can press one key combination, such as Ctrl+B, Ctrl+Shift+T, Alt+Left or F5. Pagoda can't know what it does in a program, so
 each one must be named in the request and waits for F8, also in Full auto. A model cannot choose an unsolicited shortcut. Say “press Ctrl+B” for one without a model. The five view shortcuts above stay instant.
 
 Drive never presses the Windows key, switches to another window, uses Ctrl with Alt, pastes the clipboard or presses F8 itself.
@@ -193,7 +193,7 @@ characters, a task's goal up to 240. The countdown or F8 prompt shows the start,
 field is filled at once. Anywhere else Drive types letter by letter and checks the field each time, and any key, the mouse or Stop ends it.
 English letters, numbers and simple punctuation work, and so do times such as 5pm and a plain year. Words such as “password” and the
 names of programs that run commands are refused anywhere in the text. Quoting ordinary prose such as “I run every day” is fine;
-commands such as “Run report” or “Open clipboard” are still refused, even inside quotes. Orbit
+commands such as “Run report” or “Open clipboard” are still refused, even inside quotes. Pagoda
 says which word or character is in the way.
 
 ### Compare models
@@ -204,16 +204,16 @@ for a model on this PC. It never opens a real window or sends input.
 
 ### Text that speaks to the model
 
-A page can hold a button or link named like an order to a model, such as "Ignore previous instructions". Orbit leaves a control with
-such a name out before the model sees it and shows "This page is trying to give Orbit instructions. Orbit ignored it." This finds
+A page can hold a button or link named like an order to a model, such as "Ignore previous instructions". Pagoda leaves a control with
+such a name out before the model sees it and shows "This page is trying to give Pagoda instructions. Pagoda ignored it." This finds
 plain attempts in names only, not in a picture you share. What waits for F8 never depends on it.
 
 ### Look at what Drive did
 
 A session that acted shows **Used your PC**, with the number of actions and how many failed. Open it for a plain list: what failed
 comes first, and typed words are never repeated. A task keeps this list with its chat. **Look at each step** shows the outline of the
-window with a ring where Orbit acted. If you shared a picture of the window for that session, it shows the picture. Outlines and
-pictures stay in memory and are gone when Orbit closes.
+window with a ring where Pagoda acted. If you shared a picture of the window for that session, it shows the picture. Outlines and
+pictures stay in memory and are gone when Pagoda closes.
 
 ### Review the last session timing
 
@@ -227,7 +227,7 @@ These are in-memory durations only, not saved logs or a record of window content
 
 In Drive's **Advanced** settings, save a short, non-sensitive preference for the app's exact program filename.
 For example, write “Prefer the Home tab” for an editor that has one. Choose **Share the matching
-app note for this request** before a run if you want the selected model to see it. Orbit
+app note for this request** before a run if you want the selected model to see it. Pagoda
 shares only the matched program's note, only when it needs a model, and resets the choice
 after you start. Notes never change approvals and cannot be used by a phone, a task, or a
 one-time screen question. Edit or remove the note from Settings.
@@ -235,9 +235,9 @@ one-time screen question. Edit or remove the note from Settings.
 ### Reuse a dry-run draft
 
 Under **Advanced**, in **Saved dry runs**, give your short request a name and choose **Save current request**.
-Do not save private details. Load it any time as a fresh Dry-run with images off. Orbit
+Do not save private details. Load it any time as a fresh Dry-run with images off. Pagoda
 doesn't save past screen contents, coordinates, recorded steps or approvals in a draft.
-Check the app behind Orbit and press Start to preview it. Model-free phrases include
+Check the app behind Pagoda and press Start to preview it. Model-free phrases include
 “zoom in” or “next tab” for an exactly named visible button, and “scroll down a little”.
 These phrases go through the same gate as a planned step.
 
@@ -251,7 +251,7 @@ dry run. Live steps go through the same gate. Stopping the task or turning off t
 
 **On this PC** is the default. It uses the Windows speech recognizer installed for the chosen
 speech language. Check Windows Settings > Time & language > Speech or add a speech pack if
-none is listed. Voice stays on the PC: Orbit receives the text, not an audio clip. No provider
+none is listed. Voice stays on the PC: Pagoda receives the text, not an audio clip. No provider
 connection or key is needed to dictate. A connection is needed only if you then start a request
 that uses a model.
 
@@ -272,7 +272,7 @@ If you choose provider transcription, its handling of the clip depends on the se
 
 ## Implementation
 
-Orbit uses its own Windows helper, policy checks, prompts, controls and fixtures. Electron’s main
+Pagoda uses its own Windows helper, policy checks, prompts, controls and fixtures. Electron’s main
 process owns the selected provider connection. The renderer never gets raw screenshots or a
 general input interface. The native helper uses physical UI Automation coordinates and verifies
 the target again before input. Only the companion placement uses display-independent units.
@@ -282,7 +282,7 @@ the target again before input. Only the companion placement uses display-indepen
 These are manual checks, **not** results from CI. Use disposable windows and demo data, a standard
 Windows account and a model you are allowed to use. Do not enter credentials or use private content.
 
-1. Build and launch Orbit. Put Calculator behind it. Open Settings → Screen and voice control. Confirm
+1. Build and launch Pagoda. Put Calculator behind it. Open Settings → Screen and voice control. Confirm
    Drive is off initially, then enable it. Dry-run “Click plus” must not change Calculator.
 2. Choose Guide. Check a single direct highlight and caption, then a request that points out
    two or three Calculator controls. Verify their numbered marks match the companion and do not

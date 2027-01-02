@@ -8,7 +8,7 @@ import * as en from './locales/en';
 import { message as uiText } from './locale';
 
 interface Note { path: string; line?: number; text: string }
-/** What was kept and noted, for as long as Orbit is open. Closing the panel loses neither. */
+/** What was kept and noted, for as long as Pagoda is open. Closing the panel loses neither. */
 interface Marks { kept: Set<string>; notes: Note[]; draft?: Note }
 const remembered = new Map<string, Marks>();
 
@@ -26,7 +26,7 @@ export function notesText(notes: readonly Note[]): string {
   return [uiText(en.work_notes_intro), ...notes.map(({ path, line, text }) => '- ' + (line ? uiText(en.work_note_line, path, line) : path) + ': ' + text.trim())].join('\n');
 }
 
-/** What Orbit changed, to look through at any time. Nothing here has to be answered: a change left alone stays. */
+/** What Pagoda changed, to look through at any time. Nothing here has to be answered: a change left alone stays. */
 export default function ChangeReview({ thread, busy, undone, restore, send }: {
   thread: Thread;
   /** A reply is on its way or a step waits, so the files can't be touched now. */

@@ -22,7 +22,7 @@ afterEach(() => { vi.unstubAllGlobals(); });
 describe('reachErrorMessage keeps the cause of a failed request', () => {
   const cases: [string, unknown, RegExp][] = [
     ['refused', fetchFailure('ECONNREFUSED'), /^Nothing answered at LM Studio\. If it runs on this PC, start it/],
-    ['dns', fetchFailure('ENOTFOUND'), /^Orbit couldn’t find LM Studio\. Check your connection and the address/],
+    ['dns', fetchFailure('ENOTFOUND'), /^Pagoda couldn’t find LM Studio\. Check your connection and the address/],
     ['leaf signature', fetchFailure('UNABLE_TO_VERIFY_LEAF_SIGNATURE'), /secure connection to LM Studio because its certificate isn’t trusted/],
     ['self signed chain', fetchFailure('SELF_SIGNED_CERT_IN_CHAIN'), /certificate isn’t trusted/],
     ['self signed leaf', fetchFailure('DEPTH_ZERO_SELF_SIGNED_CERT'), /certificate isn’t trusted/],
@@ -33,7 +33,7 @@ describe('reachErrorMessage keeps the cause of a failed request', () => {
     ['proxy 407', new TypeError('fetch failed', { cause: Object.assign(new Error('Proxy response (407) !== 200 when HTTP Tunneling'), { code: 'UND_ERR_ABORTED' }) }), /^A proxy on your network blocked/],
     ['proxy status', new TypeError('fetch failed', { cause: { statusCode: 407 } }), /^A proxy on your network blocked/],
     ['chromium refused', new Error('net::ERR_CONNECTION_REFUSED'), /^Nothing answered at LM Studio/],
-    ['chromium dns', new Error('net::ERR_NAME_NOT_RESOLVED'), /^Orbit couldn’t find LM Studio/],
+    ['chromium dns', new Error('net::ERR_NAME_NOT_RESOLVED'), /^Pagoda couldn’t find LM Studio/],
     ['chromium certificate', new Error('net::ERR_CERT_AUTHORITY_INVALID'), /certificate isn’t trusted/],
     ['reset', fetchFailure('ECONNRESET'), /^The connection to LM Studio dropped\. Try again\./],
     ['timeout', fetchFailure('UND_ERR_CONNECT_TIMEOUT'), /^LM Studio took too long to respond/],
@@ -67,7 +67,7 @@ describe('the provider passes the cause through to Test model', () => {
   it('tells a certificate problem apart', async () => {
     const { raw, shown } = await run(fetchFailure('SELF_SIGNED_CERT_IN_CHAIN'));
     expect(raw).toMatch(/certificate/);
-    expect(shown).toBe("Orbit couldn’t make a secure connection to My server. Check the Base URL, and your network’s certificate.");
+    expect(shown).toBe("Pagoda couldn’t make a secure connection to My server. Check the Base URL, and your network’s certificate.");
   });
 
   it('tells a proxy problem apart', async () => {
@@ -97,7 +97,7 @@ describe('the provider passes the cause through to Test model', () => {
       return streamChat(connection('LM Studio'), undefined, [], AbortSignal.timeout(1000), () => {}).catch((caught: Error) => caught.message);
     };
     expect(await send(fetchFailure('ECONNREFUSED'))).toMatch(/^Nothing answered at LM Studio/);
-    expect(await send(fetchFailure('SELF_SIGNED_CERT_IN_CHAIN'))).toMatch(/^Orbit couldn’t make a secure connection to LM Studio because its certificate/);
+    expect(await send(fetchFailure('SELF_SIGNED_CERT_IN_CHAIN'))).toMatch(/^Pagoda couldn’t make a secure connection to LM Studio because its certificate/);
     expect(await send(new Error('net::ERR_TUNNEL_CONNECTION_FAILED'))).toMatch(/^A proxy on your network blocked the connection to LM Studio/);
     expect(await send(new TypeError('fetch failed'))).toBe("Can’t reach LM Studio. Make sure it’s running, then try again.");
   });
@@ -181,9 +181,9 @@ describe('friendlyError on raw errors with network causes', () => {
   });
 
   it('turns a certificate cause into the secure connection line', () => {
-    expect(friendlyError(fetchFailure('UNABLE_TO_VERIFY_LEAF_SIGNATURE'), 'OpenAI').message).toMatch(/^Orbit couldn’t make a secure connection to OpenAI/);
+    expect(friendlyError(fetchFailure('UNABLE_TO_VERIFY_LEAF_SIGNATURE'), 'OpenAI').message).toMatch(/^Pagoda couldn’t make a secure connection to OpenAI/);
   });
-  it('leaves a message Orbit wrote alone', () => {
+  it('leaves a message Pagoda wrote alone', () => {
     expect(friendlyError('Choose a model before running the test.').message).toBe('Choose a model before running the test.');
   });
 });

@@ -132,10 +132,10 @@ function extensionFor(attachment: Attachment) {
 
 async function verifyFolder(path: string) {
   const item = await lstat(path);
-  if (!item.isDirectory() || item.isSymbolicLink()) throw new Error('Orbit could not open its attachments.');
+  if (!item.isDirectory() || item.isSymbolicLink()) throw new Error('Pagoda could not open its attachments.');
   const parent = await realpath(resolve(path, '..'));
   if (join(parent, path.split(/[\\/]/).at(-1) ?? '') !== await realpath(path)) {
-    throw new Error('Orbit could not open its attachments.');
+    throw new Error('Pagoda could not open its attachments.');
   }
 }
 
@@ -188,14 +188,14 @@ export class AttachmentStore {
     try {
       const info = await lstat(target);
       const limit = name.endsWith('.txt') ? 600_000 : uploadSizeMB.image * megabyte;
-      if (!info.isFile() || info.isSymbolicLink() || info.size > limit) throw new Error('Orbit could not read the attachment.');
+      if (!info.isFile() || info.isSymbolicLink() || info.size > limit) throw new Error('Pagoda could not read the attachment.');
       const data = await readFile(target);
       if (checksum && createHash('sha256').update(data).digest('hex') !== checksum) {
         throw new Error('The attachment changed.');
       }
       return data;
     } catch (error) {
-      throw new Error(fileErrorMessage(error, 'this attachment') ?? 'Orbit could not read the attachment.');
+      throw new Error(fileErrorMessage(error, 'this attachment') ?? 'Pagoda could not read the attachment.');
     }
   }
 
@@ -259,9 +259,9 @@ export class AttachmentStore {
       return file;
     } catch (error) {
       await Promise.allSettled(names.map(path => rm(path, { force: true })));
-      if (error instanceof EmptyPdf) throw new Error(name + ' has no text Orbit can read. It may be a scan.');
-      if (error instanceof EmptyDocx) throw new Error(name + ' has no text Orbit can read.');
-      const disk = fileErrorMessage(error, "Orbit’s attachments folder");
+      if (error instanceof EmptyPdf) throw new Error(name + ' has no text Pagoda can read. It may be a scan.');
+      if (error instanceof EmptyDocx) throw new Error(name + ' has no text Pagoda can read.');
+      const disk = fileErrorMessage(error, "Pagoda’s attachments folder");
       if (disk) throw new Error(disk);
       throw new Error(kind === 'pdf' || kind === 'docx' ? damagedFile(name) : unreadableFile(name));
     } finally {
@@ -293,7 +293,7 @@ export class AttachmentStore {
 
   async text(id: string) {
     const item = this.#items.get(id);
-    if (!item || item.file.kind === 'image') throw new Error('Orbit could not read the attachment.');
+    if (!item || item.file.kind === 'image') throw new Error('Pagoda could not read the attachment.');
     return (await this.#read(item.temporary, id + '.txt', item.file.checksum)).toString('utf8');
   }
 

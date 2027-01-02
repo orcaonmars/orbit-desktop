@@ -7,7 +7,7 @@ const start = '<!-- Written by scripts/licenses.mjs from package-lock.json. Chan
 const end = '<!-- End of the written list. -->';
 const row = /^\| `((?:@[\w-]+\/)?[\w-][\w.-]*)@([^`]+)\x60 \|/gm;
 
-/** Every npm package the app needs at run time, with its place in node_modules. Type packages hold no code that ships, and links are Orbit's own. */
+/** Every npm package the app needs at run time, with its place in node_modules. Type packages hold no code that ships, and links are Pagoda's own. */
 export function shippedPackages(lock) {
   return Object.entries(lock.packages).flatMap(([path, entry]) => {
     if (!path.startsWith('node_modules/') || entry.dev || entry.devOptional || entry.link || !entry.version || !existsSync(join(path, 'package.json'))) return [];
@@ -77,7 +77,7 @@ export async function copyReleaseNotices(app, version) {
     await cp(join(root, 'THIRD_PARTY_NOTICES'), join(destination, 'THIRD_PARTY_NOTICES'))
       .catch(error => { if (error.code !== 'ENOENT') throw error; });
   }));
-  // Code that other people sent to Orbit before it moved to AGPL-3.0.
+  // Code that other people sent to Pagoda before it moved to AGPL-3.0.
   await cp(join('third-party', 'licenses', 'apache-2.0.txt'), join(licenseRoot, 'orbit-contributions', 'LICENSE'));
   await cp(join('third-party', 'licenses', 'katex-fonts.txt'), join(licenseRoot, 'katex', 'LICENSE-FONTS'));
   await cp(join('third-party', 'licenses', 'pdf-character-maps.txt'), join(licenseRoot, 'unpdf', 'LICENSE-CHARACTER-MAPS'));

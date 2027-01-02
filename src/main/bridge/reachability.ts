@@ -8,7 +8,7 @@ let knocked: number | undefined;
 export function noteKnock(at: number) { knocked = at; }
 export const lastKnock = () => knocked;
 
-/** Whether Orbit's port answers at this PC's own address. Nothing is sent. Windows lets this through even when it blocks phones. */
+/** Whether Pagoda's port answers at this PC's own address. Nothing is sent. Windows lets this through even when it blocks phones. */
 export function answersAt(host: string, port: number, waitMs = 3000): Promise<boolean> {
   return new Promise(done => {
     const socket = connect({ host, port });
@@ -45,7 +45,7 @@ export async function checkReach(host: string | undefined, port: number, answers
 /** The Windows page with the apps that may come through the firewall. The owner makes the change there. */
 export function openFirewallApps(run: typeof spawn = spawn): Promise<void> {
   const system = process.env.SystemRoot;
-  if (process.platform !== 'win32' || !system || !isAbsolute(system)) return Promise.reject(new Error('Open your firewall’s settings and allow Orbit.'));
+  if (process.platform !== 'win32' || !system || !isAbsolute(system)) return Promise.reject(new Error('Open your firewall’s settings and allow Pagoda.'));
   return new Promise((done, failed) => {
     const child = run(win32.join(system, 'System32', 'control.exe'), ['/name', 'Microsoft.WindowsFirewall', '/page', 'pageConfigureApps'], { stdio: 'ignore', detached: true });
     child.once('error', () => failed(new Error('Windows didn’t open the firewall page. Open Windows Security, then Firewall.')));

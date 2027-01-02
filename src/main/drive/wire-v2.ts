@@ -24,7 +24,7 @@ export type HelperRecord = WireFrame | Envelope & (
   | { type: 'listening'; heard: boolean }
   | { type: 'paused' } | { type: 'resumed' });
 
-/** As long as Orbit waits for the longest text in a slow program. See stepPatience in screen.ts. */
+/** As long as Pagoda waits for the longest text in a slow program. See stepPatience in screen.ts. */
 const longestStep = 300_000;
 
 const invalid = (): never => { throw new Error('Invalid Drive record'); };

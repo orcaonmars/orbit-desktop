@@ -166,7 +166,7 @@ it('goes on after a restart only when the owner says so, and leaves a damaged fi
   await works.dispose();
   await hub.set({ checks: {} });
   const next = await boot(false);
-  expect(current(next)).toMatchObject({ state: 'stopped', problem: 'Orbit was closed while it worked on this.', again: true });
+  expect(current(next)).toMatchObject({ state: 'stopped', problem: 'Pagoda was closed while it worked on this.', again: true });
   expect(await hub.calls('pr merge')).toEqual([]);
   await next.resume(current(next).id);
   await until(next, 'done');

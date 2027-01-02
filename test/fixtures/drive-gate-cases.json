@@ -59,7 +59,7 @@
   ["list item", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "key"],
   ["tab", "Close tab", "key"],
   ["menu item", "Exit", "key"],
-  ["menu item", "Quit Orbit", "key"],
+  ["menu item", "Quit Pagoda", "key"],
   ["button", "Close", "key"],
   ["button", "Next payment", "key"],
   ["text field", "Card number", "key"],

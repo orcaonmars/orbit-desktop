@@ -27,7 +27,7 @@ export function frameOf({ png = '', view, auto = false, complete, items }: FakeW
   return { fields: { frame, width, height, encoding: image.length ? 'png' : 'none', bytes: image.length, place, auto, ...(complete !== undefined && { complete }), controls }, image };
 }
 
-/** What Orbit makes of this window once it passed the wire checks. */
+/** What Pagoda makes of this window once it passed the wire checks. */
 export function decodeWindow(window: FakeWindow, vision: boolean | PictureSize, reader = new ScreenReader()) {
   const { fields, image } = frameOf(window);
   const record = { v: 2, session: 1, seq: 1, type: 'frame', ...fields };
@@ -39,7 +39,7 @@ export function decodeWindow(window: FakeWindow, vision: boolean | PictureSize, 
 export function fakeHelper() {
   const child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill: vi.fn() });
   let session = 0, seq = 0;
-  /** What Orbit sent since the last call, without the envelope. */
+  /** What Pagoda sent since the last call, without the envelope. */
   const requests = () => {
     const lines = (child.stdin.read() as Buffer | null)?.toString().split('\n').slice(0, -1) ?? [];
     return lines.map(line => {

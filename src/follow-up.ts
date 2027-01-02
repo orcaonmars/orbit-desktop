@@ -4,7 +4,7 @@ import { screenshotPreset } from './screenshot-results';
 const travel = /\b(?:itinerar(?:y|ies)|trips?|flights?)\b/;
 
 /**
- * Two short questions Orbit chooses on this PC for a finished chat reply. They never quote the answer, files or
+ * Two short questions Pagoda chooses on this PC for a finished chat reply. They never quote the answer, files or
  * profile, never call a tool or provider, and a tap only fills the message box. Matches the Android rules.
  */
 export function followUps(thread: Pick<Thread, 'mode' | 'temporary'> | undefined, messages: readonly Message[], index: number, display: (preset: string) => string = preset => preset): string[] {

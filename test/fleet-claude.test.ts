@@ -76,7 +76,7 @@ describe('a task for the owner’s own claude program', () => {
     await ended('done');
     const all = await answers();
     expect(all).toHaveLength(7);
-    for (const answer of all) expect(answer).toEqual({ behavior: 'deny', message: expect.stringContaining('Orbit refused this: ') });
+    for (const answer of all) expect(answer).toEqual({ behavior: 'deny', message: expect.stringContaining('Pagoda refused this: ') });
     expect(task().agent!.notes!.every(note => note.answer === 'refused' && note.reason)).toBe(true);
     expect(task().agent!.changed!.count).toBe(0);
   });
@@ -110,7 +110,7 @@ describe('a task for the owner’s own claude program', () => {
   });
 
   it.each([
-    ['signed-out', 'needs you to sign in', 0], ['old', 'is too old for Orbit', 0], ['free', 'did not start in the mode that asks you first', 1],
+    ['signed-out', 'needs you to sign in', 0], ['old', 'is too old for Pagoda', 0], ['free', 'did not start in the mode that asks you first', 1],
     ['alone', 'did not start in the mode that asks you first', 1], ['error', 'reported an error', 1],
   ])('ends plainly when it can’t be used (%s)', async (mode, message, starts) => {
     await start(mode);
@@ -187,7 +187,7 @@ describe('with the owner’s API key', () => {
   });
 });
 
-describe('what Orbit leaves alone', () => {
+describe('what Pagoda leaves alone', () => {
   it('has no code that names the program’s sign-in files, and reads its settings folder nowhere', async () => {
     const files = (await readdir('src', { recursive: true })).filter(file => /\.tsx?$/.test(file));
     const naming = async (pattern: RegExp) => (await Promise.all(files.map(async file => pattern.test(await readFile(join('src', file), 'utf8')) ? [file.replaceAll('\\', '/')] : []))).flat();

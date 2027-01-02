@@ -61,7 +61,7 @@ describe('decodeHistory edge cases', () => {
     const tools = thread.messages.filter(message => message.role === 'tool');
     expect(tools).toHaveLength(1);
     expect(tools[0]).toMatchObject({ toolId: 'call-1', status: 'done' });
-    expect(tools[0].text).toMatch(/Interrupted when Orbit closed/);
+    expect(tools[0].text).toMatch(/Interrupted when Pagoda closed/);
   });
 
   it('does not add a second tool answer when the call was already answered', () => {

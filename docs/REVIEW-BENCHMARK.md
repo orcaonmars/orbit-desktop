@@ -39,7 +39,7 @@ node scripts/review-benchmark.mjs --model openai:gpt-5.2 --max-usd 5
 
 - Requests go straight to each provider and are billed to your key. Every reply is limited so that the run stays inside the budget. If the next request might not fit, the run ends.
 - xAI can bill hidden thinking beyond that limit.
-- For a model whose price Orbit doesn't know, add US dollars per million input and output tokens: `--model openrouter:maker/model@1.5,6`.
+- For a model whose price Pagoda doesn't know, add US dollars per million input and output tokens: `--model openrouter:maker/model@1.5,6`.
 - `--rounds` sets how often each change is asked about. The default is 3.
 - Results go to `.cache/review-benchmark`, or to the file after `--out`. They never contain a key.
 

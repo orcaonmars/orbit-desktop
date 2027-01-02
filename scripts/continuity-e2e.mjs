@@ -82,7 +82,7 @@ const server = createServer(async (req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
   const send = content => res.write('data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\n');
   if (name === 'follow') { send('Noted.'); res.end('data: [DONE]\n\n'); return; } // The queued follow-up answers at once.
-  if (count === 1) { send(prefix); return; } // Leave the socket open until Orbit cancels it.
+  if (count === 1) { send(prefix); return; } // Leave the socket open until Pagoda cancels it.
   setTimeout(() => {
     send('A clear');
     send(' night is ideal for stargazing.');

@@ -10,7 +10,7 @@ Concurrency also applies to files. A task can use its own [Git worktree](../test
 
 ## Phone steering: check the original folder
 
-A worktree lives outside its source folder. If Orbit Desktop checked only that new path, the phone could lose access to a project its owner explicitly shared. Sharing the entire worktree directory would expose unrelated projects. Instead, the [phone bridge](../test/bridge-fleet.test.ts) checks the source folder for each copy. Guidance and answers have their own requests, separate from approving an edit.
+A worktree lives outside its source folder. If Pagoda Desktop checked only that new path, the phone could lose access to a project its owner explicitly shared. Sharing the entire worktree directory would expose unrelated projects. Instead, the [phone bridge](../test/bridge-fleet.test.ts) checks the source folder for each copy. Guidance and answers have their own requests, separate from approving an edit.
 
 ## Drive: a suggestion can expire
 
@@ -18,4 +18,4 @@ A numbered Windows control can disappear between observation and action. Drive [
 
 ## Streaming: a read is not a reply
 
-Network reads can split an emoji across four bytes or interleave arguments for different tools. The [stream tests](../test/provider-stream-edge.test.ts) split UTF-8 characters at every interior byte and deliver the second call’s fragments first. Orbit decodes across reads and groups fragments by call index. Text can appear immediately; a half-written operation cannot run.
+Network reads can split an emoji across four bytes or interleave arguments for different tools. The [stream tests](../test/provider-stream-edge.test.ts) split UTF-8 characters at every interior byte and deliver the second call’s fragments first. Pagoda decodes across reads and groups fragments by call index. Text can appear immediately; a half-written operation cannot run.

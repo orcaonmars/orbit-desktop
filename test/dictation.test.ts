@@ -10,7 +10,7 @@ const parse = (value: unknown) => parseSpeechLine(Buffer.from(JSON.stringify(val
 it('accepts the expected bounded recognizer messages and ignores malformed output', () => {
   expect(parse({ type: 'ready', culture: 'en-US' })).toEqual({ type: 'ready', culture: 'en-US' });
   expect(parse({ type: 'probe', culture: 'en-US', count: 0 })).toEqual({ type: 'probe', culture: 'en-US', count: 0 });
-  expect(parse({ type: 'final', text: 'Orbit café' })).toEqual({ type: 'final', text: 'Orbit café' });
+  expect(parse({ type: 'final', text: 'Pagoda café' })).toEqual({ type: 'final', text: 'Pagoda café' });
   expect(parse({ type: 'level', value: 55 })).toEqual({ type: 'level', value: 55 });
   for (const value of [null, {}, { type: 'partial', text: 3 }, { type: 'level', value: 101 },
     { type: 'error', code: 'anything' }, { type: 'final', text: 'x'.repeat(8193) }]) {

@@ -42,7 +42,7 @@ it('fails closed on invalid parents and duplicate IDs', () => {
   expect(switchSibling(tree, 'missing', -1)).toBe(tree);
 });
 
-it('migrates a previously saved Orbit 0.1.0 profile without losing its chat, settings, library or task', async () => {
+it('migrates a previously saved Pagoda 0.1.0 profile without losing its chat, settings, library or task', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'orbit-tree-fixture-'));
   try {
     const messages = [turn('user'), { ...turn('assistant', 'assistant'), text: 'Answer' }];

@@ -26,7 +26,7 @@ async function usesProxy(network: Network, address: string) {
 
 /**
  * Node's requests don't know the proxy set in the system's settings, so a service that a browser reaches could be out of
- * reach for Orbit. A request the system would send through a proxy goes through Chromium's network, which also handles
+ * reach for Pagoda. A request the system would send through a proxy goes through Chromium's network, which also handles
  * setup scripts and SOCKS. All others stay with Node. It looks each time, so a proxy turned on later needs no restart.
  */
 export function throughSystemProxy(direct: typeof fetch, network: Network): typeof fetch {
@@ -45,7 +45,7 @@ export function throughSystemProxy(direct: typeof fetch, network: Network): type
   };
 }
 
-/** Sends Orbit's own requests the way the system's settings say. Call it once, after the app is ready. */
+/** Sends Pagoda's own requests the way the system's settings say. Call it once, after the app is ready. */
 export function useSystemProxy(session: { fromPartition(name: string): Session }) {
   // Its own session, in memory: the windows' session is cut off from every network.
   const network = session.fromPartition('orbit-requests');

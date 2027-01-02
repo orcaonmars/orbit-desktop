@@ -1,6 +1,6 @@
-import type { Connection, Orbit, SetupFailure } from '../shared';
+import type { Connection, Pagoda, SetupFailure } from '../shared';
 
-type CheckApi = Pick<Orbit, 'models' | 'probeLocal' | 'testConnection'>;
+type CheckApi = Pick<Pagoda, 'models' | 'probeLocal' | 'testConnection'>;
 export type ConnectionCheck = { ok: true; models: string[] } | (SetupFailure & { models?: string[] });
 
 /**

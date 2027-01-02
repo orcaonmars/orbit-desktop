@@ -14,20 +14,20 @@ function check(sender: WebContents, senderFrame: unknown, own: WebContents | und
   return trustedSender({ sender, senderFrame } as never, page, value => value === own);
 }
 
-it('accepts the top frame of Orbit’s own page, with any query', () => {
+it('accepts the top frame of Pagoda’s own page, with any query', () => {
   for (const url of [page, page + '?quick-ask=1', page + '?drive-companion=1']) {
     const own = contents(frame(url));
     expect(check(own, own.mainFrame)).toBe(true);
   }
 });
 
-it('refuses another window, even one showing Orbit’s page', () => {
+it('refuses another window, even one showing Pagoda’s page', () => {
   const other = contents();
   expect(check(other, other.mainFrame, contents())).toBe(false);
   expect(trustedSender({ sender: other, senderFrame: other.mainFrame } as never, page, () => false)).toBe(false);
 });
 
-it('refuses child frames, including a Canvas preview and a frame with Orbit’s address', () => {
+it('refuses child frames, including a Canvas preview and a frame with Pagoda’s address', () => {
   const own = contents();
   for (const url of ['orbit-preview://' + 'a'.repeat(32) + '/', 'about:srcdoc', page]) {
     expect(check(own, frame(url, own.mainFrame))).toBe(false);
@@ -66,5 +66,5 @@ it('registers every handler in one place, behind the check', () => {
   const source = text(listening[0]);
   expect(source.match(/\bipcMain\b/g)).toHaveLength(2); // the import and the one registration
   expect(source).toMatch(/ipcMain\.handle\('orbit:' \+ channelName, async \([^\n]*\n\s*const trusted = trustedSender\(event, origin \+ '\/',/);
-  expect(source).toMatch(/if \(!trusted\) return \{ ok: false, error: 'Orbit rejected this request\.' \};\n\s*try \{/);
+  expect(source).toMatch(/if \(!trusted\) return \{ ok: false, error: 'Pagoda rejected this request\.' \};\n\s*try \{/);
 });

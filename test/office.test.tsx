@@ -131,13 +131,13 @@ describe('decks and workbooks in a reply', () => {
     expect(html).not.toContain('Save as Excel');
   });
   it('are read once for each text', () => expect(officeSpec('slides', deck)).toBe(officeSpec('slides', deck)));
-  it('are taught to the model with a shape that Orbit reads', () => {
+  it('are taught to the model with a shape that Pagoda reads', () => {
     expect(defaultReplyStyle).toContain('<slides title="Short title"> and </slides>');
     expect(defaultReplyStyle).toContain('<sheets title="Short title"> and </sheets>');
   });
   it('are made on a page that loads nothing', () => {
     const { body, csp } = documentPage({ format: 'pptx', title: 'A', markdown: '</pre><script>a()</script>', words: { diagram: '', chart: '', formula: '' } }, ['let a']);
     expect(csp).toContain("default-src 'none'");
-    expect(body.match(/<script>/g)).toHaveLength(1);
+    expect(body.match(/<script\b/gi)).toHaveLength(1);
   });
 });

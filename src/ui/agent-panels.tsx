@@ -5,10 +5,10 @@ import type { Todo } from '../todos';
 import { todoProgress } from '../todos';
 import { Icon, RenderMessage } from './visuals';
 
-/** Reasons come from Orbit's own list. The catalog translates those it knows and leaves the rest as they are. */
+/** Reasons come from Pagoda's own list. The catalog translates those it knows and leaves the rest as they are. */
 const riskText = (risk: string) => uiText(risk as Parameters<typeof uiText>[0]);
 
-/** What makes a risk matter most, in three words. Orbit's reasons are fixed texts, so their wording decides. */
+/** What makes a risk matter most, in three words. Pagoda's reasons are fixed texts, so their wording decides. */
 export function riskEffect(risks: readonly string[]) {
   if (risks.some(risk => /^(?:Deletes|Throws away|Force-pushes|Moves the project)/.test(risk))) return en.risk_gone;
   return risks.some(risk => /^(?:Publishes|Uses the network|Sends)/.test(risk)) ? en.risk_leaves : en.risky;

@@ -46,7 +46,7 @@ it('writes no temporary chats, prompt or attachment names to the profile', async
 it('exports the title, active roles, attachment names and code fences without reasoning', () => {
   const markdown = chatMarkdown(chat);
   expect(markdown).toContain('# Field notes\n\n## You\n\nFiles:\n- notes.pdf');
-  expect(markdown).toContain('## Orbit\n\nA reply with code.');
+  expect(markdown).toContain('## Pagoda\n\nA reply with code.');
   expect(markdown).toContain(String.fromCharCode(96).repeat(3) + 'text\nExample.');
   expect(markdown).not.toContain('Private reasoning');
   expect(chatFileName('Field notes / draft')).toBe('Field notes draft.md');

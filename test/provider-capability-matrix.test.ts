@@ -19,7 +19,7 @@ it('lists every Desktop preset with an HTTP adapter; Codex uses its separate fak
   expect([...Object.keys(httpContracts), 'codex'].sort()).toEqual(Object.keys(presets).sort());
 });
 
-// Only Orbit's ordinary HTTP chat adapter is covered here, with synthetic SSE for every preset.
+// Only Pagoda's ordinary HTTP chat adapter is covered here, with synthetic SSE for every preset.
 // A fixture proves the client contract, not support by a live model for tools, usage, or vision.
 describe.each(Object.keys(httpContracts) as HttpProvider[])('%s HTTP capability contract', kind => {
   const { base, requestUsage, reportsUsage } = httpContracts[kind];

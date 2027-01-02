@@ -58,7 +58,7 @@ export async function branchOpen(folder: string, branch: string) {
 export function notSaved(error: unknown): never {
   const { cause } = (error ?? {}) as { cause?: unknown };
   if (typeof cause !== 'string') throw error;
-  const why = /but expected|reference already exists/i.test(cause) ? ' The saved results changed outside Orbit.'
+  const why = /but expected|reference already exists/i.test(cause) ? ' The saved results changed outside Pagoda.'
     : /no space left/i.test(cause) ? ' The drive is full.'
     : /\.lock'?: File exists/i.test(cause) ? ' Another program is using the project’s Git files, or left a lock file behind.'
     : /permission denied/i.test(cause) ? ' It isn’t allowed to write to the project’s Git files.' : '';

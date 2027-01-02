@@ -23,7 +23,7 @@ function suppressDrivers(names: string, changesContext: boolean) {
     }
     if (!/^filter\.[\s\S]*\.(clean|smudge|process)$/i.test(key)) continue;
     if (!/^filter\.[a-z0-9_.-]+\.(clean|smudge|process)$/i.test(key) || key.length > 256 || flags.size >= 64) {
-      throw new Error('Orbit cannot safely turn off the Git filters in this project. Use a clean local copy.');
+      throw new Error('Pagoda cannot safely turn off the Git filters in this project. Use a clean local copy.');
     }
     flags.add(key);
   }

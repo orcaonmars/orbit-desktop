@@ -45,14 +45,14 @@ it('shows each worker of a lead run, who bills each model and what nobody knows'
   for (const part of ['US$2.00 for the whole run', 'near US$0.50', 'sets aside the most each reply can cost', 'the price of Ollama · reader before a reply, so its last reply can go past the cap', 'the price of OpenRouter · router before', 'may not learn the cost of Ollama · reader']) expect(cap).toContain(part);
   const models = row(shown, 'Models, and who bills them');
   for (const part of ['OpenAI · gpt-5-mini (Lead). OpenAI bills your API key.', 'devstral (Worker 1).', 'whichever of your 3 API keys', 'local-7b (Worker 2). No bill.', 'reader (No worker in this plan). Unknown.']) {
-    expect(models.replace(/ (?=[.(])/g, ' ').replace(/\s+/g, ' ').replaceAll(' .', '.')).toContain(part);
+    expect(models.replace(/\s+/g, ' ').replaceAll(' .', '.')).toContain(part);
   }
 });
 
 it('says plainly that commands you allow read other files, use the network and reach sign-ins', () => {
   const shown = html(task);
   expect(row(shown, 'Files it can read')).toMatch(/^ Any file your account can read, through commands you allow\./);
-  expect(row(shown, 'Network access')).toMatch(/^ Yes, through commands you allow\. Orbit doesn’t limit/);
+  expect(row(shown, 'Network access')).toMatch(/^ Yes, through commands you allow\. Pagoda doesn’t limit/);
   expect(row(shown, 'Credentials it can see')).toMatch(/^ None given to it, but commands can reach yours\./);
   expect(row(shown, 'Folders it can write to')).toContain('places Windows opens to everyone');
   expect(row(shown, 'Spending cap')).toMatch(/^ None\. Nothing stops the spending/);
@@ -78,7 +78,7 @@ it('says that a reply can pass the cap only for a model that has no price before
   expect(cap(false, ['OpenRouter · m'], 'run')).not.toContain('without counting');
 });
 
-it('reads as unknown, never as safe, without facts or with an amount Orbit refuses', async () => {
+it('reads as unknown, never as safe, without facts or with an amount Pagoda refuses', async () => {
   const shown = html(undefined, { state: 'unavailable' });
   expect(shown.match(/<dt>/g)).toHaveLength(6);
   expect(shown.match(/<dd><p>Unknown<\/p><\/dd>/g)).toHaveLength(6);
@@ -121,12 +121,12 @@ it('is a named region next to the buttons that approve or continue a lead run', 
   for (const phase of ['running', 'ready', 'applied'] as const) expect(panel(phase)).not.toContain('fleet-access');
 });
 
-it('says that an agent program is not limited by Orbit, in both languages', async () => {
+it('says that an agent program is not limited by Pagoda, in both languages', async () => {
   const agent: FleetAccess = { agent: 'Gemini <b>CLI', place: 'copy', path: 'C:\\Orbit\\worktrees', edits: 'sensitive', commands: 'none', checks: 'none', web: 'off', cap: { micros: 2_000_000, held: false, open: ['g'], unpriced: ['g'] },
     models: [{ model: 'Gemini', billing: 'agent' }] };
   const shown = html(agent, { kind: 'agent' });
   expect(shown).toContain('Gemini &lt;b&gt;CLI is a separate program that runs as you');
-  for (const part of ['command sandbox doesn’t cover it', 'also without asking', 'Any file your account can read', 'Orbit doesn’t limit or see it', 'doesn’t read its sign-in', 'US$2.00 doesn’t cover this agent', 'Billed by the agent’s own account']) expect(text(shown)).toContain(part);
+  for (const part of ['command sandbox doesn’t cover it', 'also without asking', 'Any file your account can read', 'Pagoda doesn’t limit or see it', 'doesn’t read its sign-in', 'US$2.00 doesn’t cover this agent', 'Billed by the agent’s own account']) expect(text(shown)).toContain(part);
   await language('zh-CN');
   expect(text(html(agent, { kind: 'agent' }))).toContain('由代理程序自己的账户付费');
 });

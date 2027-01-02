@@ -42,7 +42,7 @@ function colors(selector: string): Record<string, string> {
 }
 
 const night = colors(':root');
-// The same values as Orbit for Android, from the shared tokens in docs/DESIGN.md.
+// The same values as Pagoda for Android, from the shared tokens in docs/DESIGN.md.
 it('uses the shared neutrals', () => {
   expect(night).toMatchObject({ bg: '#111315', sidebar: '#15181B', surface: '#1B1E22', raised: '#202428', 'surface-2': '#272B30', bubble: '#272B30', code: '#0C0E10',
     line: '#343A40', 'field-line': '#6E747B', text: '#ECEEF0', muted: '#A6ADB4', faint: '#8E959D', negative: '#FF8A80', positive: '#6FCF8E' });

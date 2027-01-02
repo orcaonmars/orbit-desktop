@@ -133,7 +133,7 @@ describe('from a paired phone', () => {
     await expect(phone.request('fleet.decide', { ...answer, confirmRisk: true })).rejects.toThrow('not shared');
     await bridge.addFolder(root, 'project', '1:1');
     const [view] = await list();
-    expect(view).toMatchObject({ provider: 'agent', model: 'Test agent', approval: { id: approval, step: { kind: 'run_command', command: 'npm test', risks: [expect.stringContaining('outside Orbit’s command sandbox')] } } });
+    expect(view).toMatchObject({ provider: 'agent', model: 'Test agent', approval: { id: approval, step: { kind: 'run_command', command: 'npm test', risks: [expect.stringContaining('outside Pagoda’s command sandbox')] } } });
     await expect(phone.request('fleet.decide', answer)).rejects.toThrow('second time');
     await expect(phone.request('fleet.decide', { ...answer, approval: 'older' })).rejects.toThrow('no longer pending');
     await phone.request('fleet.decide', { ...answer, confirmRisk: true });
@@ -231,7 +231,7 @@ describe('choosing an agent', () => {
     expect(found!.args).toEqual([script]);
   });
 
-  it('says before the start that Orbit does not limit the agent and that a cap does not cover it', () => {
+  it('says before the start that Pagoda does not limit the agent and that a cap does not cover it', () => {
     const facts = fleetAccess({ kind: 'agent', name: 'Gemini CLI', spendCapUsd: 2 }, { userData: data, platform: process.platform, keys: [], browser: true, reader: true, full: true });
     expect(facts).toMatchObject({ agent: 'Gemini CLI', place: 'copy', edits: 'ask', cap: { micros: 2_000_000, held: false, open: ['Gemini CLI'], unpriced: ['Gemini CLI'] }, models: [{ model: 'Gemini CLI', billing: 'agent' }] });
   });

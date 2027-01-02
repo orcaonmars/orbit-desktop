@@ -19,7 +19,7 @@ export function strengthOf(model: string): Strength | undefined {
   return words.find(([, word]) => parts.some(part => word.test(part)))?.[0];
 }
 
-/** Whether Orbit can pass a reasoning effort on to this model. */
+/** Whether Pagoda can pass a reasoning effort on to this model. */
 export const takesEffort = ({ kind, model }: Pick<Connection, 'kind' | 'model'>) => kind === 'openrouter'
   || kind === 'openai' && /^(o[134]|gpt-5)(?:[-.]|$)/i.test(model) && !/chat|pro/i.test(model)
   || kind === 'google' && /gemini-(2\.5|3)/i.test(model)

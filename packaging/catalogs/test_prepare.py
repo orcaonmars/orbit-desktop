@@ -17,8 +17,8 @@ class Catalogs(TestCase):
                 render("0.3.0", root, out)
             self.assertFalse(out.exists())
             setup = b"synthetic final installer"
-            (root / "Orbit-Setup-0.3.0-x64.exe").write_bytes(setup)
-            (root / "Orbit-Portable-0.3.0-x64.zip").write_bytes(b"synthetic zip")
+            (root / "Pagoda-Setup-0.3.0-x64.exe").write_bytes(setup)
+            (root / "Pagoda-Portable-0.3.0-x64.zip").write_bytes(b"synthetic zip")
             render("0.3.0", root, out)
             docs = {json.loads(p.read_text())["ManifestType"]: json.loads(p.read_text()) for p in (out / "winget").glob("*.yaml")}
             self.assertEqual(set(docs), {"version", "installer", "defaultLocale"})
@@ -27,8 +27,8 @@ class Catalogs(TestCase):
             self.assertEqual(inst["Installers"][0]["InstallerSha256"], hashlib.sha256(setup).hexdigest().upper())
             scoop = json.loads((out / "orbit-desktop.json").read_text())
             self.assertEqual(scoop["architecture"]["64bit"]["hash"], hashlib.sha256(b"synthetic zip").hexdigest())
-            self.assertTrue(scoop["architecture"]["64bit"]["url"].endswith("/v0.3.0/Orbit-Portable-0.3.0-x64.zip"))
-            self.assertEqual(scoop["shortcuts"][0][0], "Orbit.exe")
+            self.assertTrue(scoop["architecture"]["64bit"]["url"].endswith("/v0.3.0/Pagoda-Portable-0.3.0-x64.zip"))
+            self.assertEqual(scoop["shortcuts"][0][0], "Pagoda.exe")
             with self.assertRaises(FileExistsError):
                 render("0.3.0", root, out)
 

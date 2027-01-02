@@ -226,7 +226,7 @@ export function table(files: Results[], cases: ReviewTask[] = reviewCases) {
         isLocalProvider(use.provider) ? 'free' : (got.assumed ? 'up to ' : '') + usd(got.micros), results.app] };
     });
   }).sort((a, b) => b.rate - a.rate || a.alarms - b.alarms);
-  const head = ['Date', 'Model', 'Provider', 'Bugs caught', 'Rejected for something else', 'False alarms', 'No usable answer', 'Rounds', 'Cost', 'Orbit'];
+  const head = ['Date', 'Model', 'Provider', 'Bugs caught', 'Rejected for something else', 'False alarms', 'No usable answer', 'Rounds', 'Cost', 'Pagoda'];
   return [head, head.map(() => '---'), ...rows.map(({ cells }) => cells)].map(row => '| ' + row.map(cell).join(' | ') + ' |').join('\n') + '\n\nCase set ' + caseSet(cases) + '.';
 }
 

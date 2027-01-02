@@ -9,7 +9,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 const workflow = read('.github/workflows/publish-release.yml');
 const template = read('.github/release-notes-template.md');
 const job = name => new RegExp(`^  ${name}:\\n(?:(?:    .*|)\\n)+`, 'm').exec(workflow)[0];
-const names = ['Orbit-Setup-1.2.3-x64.exe', 'Orbit-Portable-1.2.3-x64.zip', 'latest.yml', 'orbit-desktop_1.2.3_amd64.deb'];
+const names = ['Pagoda-Setup-1.2.3-x64.exe', 'Pagoda-Portable-1.2.3-x64.zip', 'latest.yml', 'pagoda-desktop_1.2.3_amd64.deb'];
 const checksums = names.map((name, index) => String(index).repeat(64) + '  ' + name).join('\n') + '\n';
 const log = '# Release notes\n\n## 1.2.3\n\n### Added\n\n- One.\n- Two.\n\n### Fixed\n\n- Three.\n\n## 1.2.3 简体中文\n\n### 新增\n\n- 一。\n- 二。\n\n### 修复\n\n- 三。\n';
 

@@ -388,7 +388,7 @@ internal static partial class Drive {
     static string Record(int seq, string type, string fields = "", int id = 41) {
         return "{\"v\":2,\"session\":" + id + ",\"seq\":" + seq + ",\"type\":\"" + type + "\"" + fields + "}";
     }
-    // The other half of drive-hands.test.ts: what Orbit writes is read, and nothing else is.
+    // The other half of drive-hands.test.ts: what Pagoda writes is read, and nothing else is.
     static void TestPipe() {
         var step = Parse(Record(4, "step", ",\"frame\":3,\"step\":2,\"line\":\"type 1 \\\"blue boats\\\"\",\"minimum\":\"count\""));
         Check(step.Frame == 3 && step.Step == 2 && StepLine(step) == "count type 1 \"blue boats\"");
@@ -446,7 +446,7 @@ internal static partial class Drive {
             Check(sent == 2 && sink.Length > bytes.Length);
         } finally { output = before; paused = false; received = sent = frameId = session = 0; }
     }
-    /// Answers Orbit over the real pipe, about a window that doesn't exist. No desktop, control or input is touched.
+    /// Answers Pagoda over the real pipe, about a window that doesn't exist. No desktop, control or input is touched.
     internal static void AnswerPipe() {
         app = "Sketch"; exe = "sketch.exe";
         var area = new Rectangle(-1600, 0, 1600, 900);
@@ -637,7 +637,7 @@ internal static partial class Drive {
         Check(SafeName("Google Chrome\u00ae") == "Google Chrome" && SafeName(null) == "");
         Check(Label("Lin\u200be\tTwo") == "Line Two");
         Check(Label("  Save\n as ") == "Save as" && Label(new string('a', 140)).Length == 100);
-        Check(Never.Contains("powershell") && Never.Contains("ORBIT") && !Never.Contains("notepad"));
+        Check(Never.Contains("powershell") && Never.Contains("PAGODA") && Never.Contains("ORBIT") && !Never.Contains("notepad"));
         reviewing = true;
         Check(ApprovalKey(119, false, false));
         CancelApproval();

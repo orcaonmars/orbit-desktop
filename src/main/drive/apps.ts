@@ -4,12 +4,12 @@ import type { DriveApps } from '../../drive-types';
 export { appList };
 
 // Apps Drive never reads or drives, whatever the lists in Settings say: shells, system tools,
-// sign-in and permission prompts, password managers, remote sessions and Orbit itself.
+// sign-in and permission prompts, password managers, remote sessions and Pagoda itself.
 // Screen.cs refuses the same executables before it reads a single control.
 export const neverDriven = ['cmd', 'powershell', 'pwsh', 'windowsterminal', 'wt', 'openconsole', 'conhost',
   'regedit', 'mmc', 'taskmgr', 'consent', 'logonui', 'lockapp', 'credentialuibroker', 'sechealthui',
   'securityhealthhost', 'useraccountcontrolsettings', 'keepass', 'keepassxc', '1password', 'bitwarden', 'dashlane',
-  'lastpass', 'enpass', 'mstsc', 'msrdc', 'orbit', 'orbitdrive', 'orbitsnip', 'electron'] as const;
+  'lastpass', 'enpass', 'mstsc', 'msrdc', 'pagoda', 'orbit', 'orbitdrive', 'orbitsnip', 'electron'] as const;
 
 export function driveApps(value: unknown): DriveApps {
   const record = value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};

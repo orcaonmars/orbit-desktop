@@ -77,14 +77,14 @@ async function check(win) {
   };
   const click = selector => run('document.querySelector(' + JSON.stringify(selector) + ').click()');
   const send = async name => {
-    await run(`document.querySelector('textarea[aria-label="Message Orbit"]').focus()`);
+    await run(`document.querySelector('textarea[aria-label="Message Pagoda"]').focus()`);
     await contents.insertText('Scenario ' + name);
     await until(`!!document.querySelector('button[aria-label="Send message"]:enabled')`, 'Send');
     // A click can land while the composer is still settling. Click again only while the text is still unsent.
     for (let attempt = 0; attempt < 5; attempt++) {
       await click('button[aria-label="Send message"]');
       await delay(700);
-      if (!(await run(`document.querySelector('textarea[aria-label="Message Orbit"]')?.value.includes(${JSON.stringify('Scenario ' + name)})`))) break;
+      if (!(await run(`document.querySelector('textarea[aria-label="Message Pagoda"]')?.value.includes(${JSON.stringify('Scenario ' + name)})`))) break;
     }
     // While streaming, the preview holds back an unfinished last word, so "A clear night" shows as "A clear".
     await until(`[...document.querySelectorAll('.answer')].at(-1)?.textContent.includes('A clear')`, 'first delta');
@@ -161,7 +161,7 @@ async function check(win) {
     }
     return win.close();
   }
-  await until(`!!document.querySelector('textarea[aria-label="Message Orbit"]')`, 'composer');
+  await until(`!!document.querySelector('textarea[aria-label="Message Pagoda"]')`, 'composer');
   if (drafts) return drafts({ win, run, contents, click, until, wait, saved, stage });
   if (stage === 'fleet-plan') return require('./fleet-plan-fixture.cjs')({ win, run, click, until });
   if (stage === 'goal-combine') return require('./goal-combine-fixture.cjs')({ win, run, click, until, profile, showcase });
@@ -197,7 +197,7 @@ async function check(win) {
     const preset = "[...document.querySelectorAll('.screenshot-presets button')].find(b => b.textContent === 'Receipts')";
     await until('!!' + preset, 'receipts preset');
     await run(preset + '.click()');
-    await until(`document.querySelector('textarea[aria-label="Message Orbit"]').value.startsWith('List each receipt once.')`, 'editable preset');
+    await until(`document.querySelector('textarea[aria-label="Message Pagoda"]').value.startsWith('List each receipt once.')`, 'editable preset');
     await until("!!document.querySelector('[aria-label=\"Send message\"]:enabled')", 'ready to share');
     await click('[aria-label="Send message"]');
     await until("document.querySelectorAll('.screenshot-review tbody tr').length === 3", 'three reviewed rows', 30_000);
@@ -424,7 +424,7 @@ async function check(win) {
   } else if (stage === 'queued') {
     await send('queued');
     await status('Watching');
-    await run(`document.querySelector('textarea[aria-label="Message Orbit"]').focus()`);
+    await run(`document.querySelector('textarea[aria-label="Message Pagoda"]').focus()`);
     await contents.insertText('Scenario follow');
     contents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
     contents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });

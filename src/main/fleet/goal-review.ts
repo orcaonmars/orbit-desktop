@@ -27,7 +27,7 @@ export function projectGit(folder: string, linked = false, extra: Record<string,
   const flags = ['-C', folder,
     ...(linked ? [] : ['--git-dir=' + join(folder, '.git')]), '--work-tree=' + folder,
     '-c', 'core.sparseCheckout=false',
-    // Worker copies sit deep in Orbit's data folder. Git for Windows needs this for paths over 260 characters.
+    // Worker copies sit deep in Pagoda's data folder. Git for Windows needs this for paths over 260 characters.
     '-c', 'core.longpaths=true'];
   const run = (args: string[], input?: Buffer) => new Promise<string>((resolve, reject) => {
     const child = execFile('git', [...flags, ...args], { env, windowsHide: true, timeout: 15_000,

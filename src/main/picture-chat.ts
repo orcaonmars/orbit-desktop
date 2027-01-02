@@ -45,7 +45,7 @@ export async function addPicture(thread: Thread, { prompt, connection, job, repl
   } catch (error) {
     // Without a saved record nothing is sent.
     answer.status = 'error';
-    answer.error = error instanceof Error ? error.message : 'Orbit could not save this chat.';
+    answer.error = error instanceof Error ? error.message : 'Pagoda could not save this chat.';
     throw error;
   }
   try {

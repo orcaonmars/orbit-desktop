@@ -40,7 +40,7 @@ export function EmptyChat({ model, persona, projectName, setPrompt, attach, phon
   /** The model that answers here, or the connection's name when the model is left to the provider. */
   model?: string; persona?: Persona; projectName?: string; setPrompt: (text: string) => void; attach?: () => void;
   phonePaired?: boolean; openPhone?: () => void;
-  /** Show Orbit's own starters when no assistant is chosen. */
+  /** Show Pagoda's own starters when no assistant is chosen. */
   ideas?: boolean;
 }) {
   const starters = persona ? persona.starters : ideas ? firstIdeas.map(idea =>

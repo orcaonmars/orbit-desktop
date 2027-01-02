@@ -34,7 +34,7 @@ async function project(name: string) {
   return root;
 }
 
-/** One Orbit process. `costMicros` is what each worker's reply and each request of the lead costs. */
+/** One Pagoda process. `costMicros` is what each worker's reply and each request of the lead costs. */
 async function boot({ paid = false, reply = plan, work }: { paid?: boolean; reply?: string; work?: (request: TurnRequest) => Promise<void> } = {}) {
   const pool = new KeyPool(), costMicros = paid ? 100_000 : 0;
   if (paid) pool.add({ provider: 'openai', secretFingerprint: fingerprintOf('a'), mask: '••••a', label: 'a' });

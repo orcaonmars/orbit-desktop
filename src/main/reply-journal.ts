@@ -4,7 +4,7 @@ import { budgetExpired, deadline, validBudget } from '../time-budget';
 import { onThisPc, providerBinding } from './provider';
 import { stallRetries } from './continuity';
 
-export const closingReply = Symbol('Orbit closed');
+export const closingReply = Symbol('Pagoda closed');
 export const maxLaunches = 2;
 export const continueReply = 'Continue the unfinished answer from its exact last character. Return only the missing part. Do not repeat or introduce the answer.';
 
@@ -30,7 +30,7 @@ function source(thread: Thread, connection: Connection, message: Message) {
 
 export function bookmark(thread: Thread, connection: Connection, message: Message, retries: number, launches: number,
   deadline?: number, retryAt?: number): ReplyJournal | undefined {
-  // Nothing can be sent to an address Orbit refuses, so there is nothing to continue. The request itself reports the problem.
+  // Nothing can be sent to an address Pagoda refuses, so there is nothing to continue. The request itself reports the problem.
   try { providerBinding(connection); } catch { return; }
   return { messageId: message.id, source: source(thread, connection, message), retries, launches, deadline, retryAt };
 }
@@ -106,7 +106,7 @@ export function discardBookmark(thread: Thread) {
   delete thread.resume;
 }
 
-/** Two chats at a time. Orbit can start to close while a question is open; the bookmark then waits for the next opening. */
+/** Two chats at a time. Pagoda can start to close while a question is open; the bookmark then waits for the next opening. */
 export async function recoverEach(threads: Thread[], { closing, ask, resume }: {
   closing: () => boolean; ask: (thread: Thread) => Promise<unknown>; resume: (thread: Thread) => Promise<void>;
 }) {
@@ -145,7 +145,7 @@ export function recovery(data: AppData, thread: Thread, now: number) {
   }
   if (entry.launches >= maxLaunches || (entry.stalled && entry.launches > 0)) {
     message.status = 'error';
-    message.error = 'Orbit paused after repeated interruptions. Try again when your model is ready.';
+    message.error = 'Pagoda paused after repeated interruptions. Try again when your model is ready.';
     if (thread.resume) thread.resume.stalled = false;
     return;
   }

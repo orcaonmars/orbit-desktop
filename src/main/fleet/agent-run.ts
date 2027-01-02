@@ -17,7 +17,7 @@ export interface AgentHooks {
   /** Offer pending notes to a running turn. Only an acknowledged batch leaves the queue. Unsubscribe before the next turn. */
   onGuidance(send: (text: string) => Promise<boolean>): () => Promise<void>;
 }
-/** The answer to one request. Without `review` it is a no, and `reason` is there when Orbit's own rules said it. */
+/** The answer to one request. Without `review` it is a no, and `reason` is there when Pagoda's own rules said it. */
 export interface GateAnswer { review?: AgentReview; reason?: string }
 export interface AgentEnd { text: string; /** Why this isn't a finished task, in plain words. */ problem?: string }
 
@@ -42,7 +42,7 @@ export async function untilStopped(reply: Promise<unknown>, signal: AbortSignal,
 export function firstMessage(task: FleetTask, guidance?: string) {
   return [
     'You are carrying out one task in the current folder. It is a Git worktree made for this task. Work only inside it.',
-    'Do not switch branches, commit, push or change Git settings. Orbit saves the files after the owner reviews them. Do not ask for credentials.',
+    'Do not switch branches, commit, push or change Git settings. Pagoda saves the files after the owner reviews them. Do not ask for credentials.',
     'Goal:\n' + task.goal,
     ...(task.turns.length ? ['An earlier session already worked in this folder and ended. Look at the files before you change anything.'] : []),
     ...(task.steered?.length ? ['Guidance from the owner, oldest first:\n' + task.steered.map(item => '- ' + item).join('\n')] : []),
@@ -51,7 +51,7 @@ export function firstMessage(task: FleetTask, guidance?: string) {
 }
 
 /**
- * Where every permission request of a running agent goes through: Orbit's rules first, then a person, one card at a time.
+ * Where every permission request of a running agent goes through: Pagoda's rules first, then a person, one card at a time.
  * `read` gives the tool call once it is its turn. `open` says whether the agent is still at work on the task.
  */
 export function permissionGate(task: FleetTask, hooks: AgentHooks, signal: AbortSignal, open: () => boolean) {
@@ -133,8 +133,8 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
   });
   try {
     const hello = await agent.request('initialize', { protocolVersion: acpVersion, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
-      clientInfo: { name: 'orbit-desktop', title: 'Orbit Desktop', version } }, signal, acpLimits.startMs);
-    if (!isObject(hello) || hello.protocolVersion !== acpVersion) throw new AgentError(`${name} speaks another version of the Agent Client Protocol. Update ${name} or Orbit.`);
+      clientInfo: { name: 'orbit-desktop', title: 'Pagoda Desktop', version } }, signal, acpLimits.startMs);
+    if (!isObject(hello) || hello.protocolVersion !== acpVersion) throw new AgentError(`${name} speaks another version of the Agent Client Protocol. Update ${name} or Pagoda.`);
     const opened = await agent.request('session/new', { cwd: directory, mcpServers: [] }, signal, acpLimits.startMs);
     if (!isObject(opened) || typeof opened.sessionId !== 'string' || !opened.sessionId) throw new AgentError(`${name} did not open a session.`);
     session = opened.sessionId;
@@ -151,7 +151,7 @@ export async function runAgent({ task, command, signal, alive, hooks, version }:
       const stop = isObject(reply) ? reply.stopReason : undefined;
       const problem = stop === 'end_turn' ? undefined : stop === 'refusal' ? `${name} declined to continue.`
         : stop === 'max_tokens' || stop === 'max_turn_requests' ? `${name} reached its own limit before it finished.`
-        : stop === 'cancelled' ? `${name} stopped before it finished.` : `${name} ended in a way Orbit doesn’t know.`;
+        : stop === 'cancelled' ? `${name} stopped before it finished.` : `${name} ended in a way Pagoda doesn’t know.`;
       const more = problem ? undefined : hooks.guidance();
       if (!more) return { text: text.trim(), ...(problem ? { problem } : {}) };
       text += '\n\n';

@@ -6,7 +6,7 @@ import type { McpHttpServerConfig } from './client';
 
 /**
  * Sign-in for remote MCP servers that use OAuth, as the MCP authorization spec describes:
- * find the authorization server from the server's metadata, register Orbit as a public client,
+ * find the authorization server from the server's metadata, register Pagoda as a public client,
  * and run the authorization code flow with PKCE through the browser and a loopback address on
  * this computer. Tokens are stored encrypted and are only ever sent to the URL they were issued for.
  */
@@ -34,7 +34,7 @@ export interface OAuthRecord {
   tokens: OAuthTokens;
 }
 
-/** Where Orbit keeps one secret string. Storage implements this with Windows protection. */
+/** Where Pagoda keeps one secret string. Storage implements this with Windows protection. */
 export interface SecretStore {
   storeKey(id: string, key: string, binding: string): Promise<void>;
   key(id: string, binding: string): Promise<string>;
@@ -140,7 +140,7 @@ export async function discoverOAuth(serverUrl: string, fetcher: typeof fetch = f
     if (!authorization || !token) continue;
     const methods = metadata.code_challenge_methods_supported;
     if (Array.isArray(methods) && !methods.includes('S256')) {
-      throw new SignInError('This server signs in without the protection Orbit needs (PKCE with S256), so Orbit will not sign in to it.');
+      throw new SignInError('This server signs in without the protection Pagoda needs (PKCE with S256), so Pagoda will not sign in to it.');
     }
     const registration = safeEndpoint(metadata.registration_endpoint);
     return { authorization, token, ...(registration ? { registration } : {}), ...(scopes?.length ? { scopes } : {}) };
@@ -159,7 +159,7 @@ async function postJson(fetcher: typeof fetch, url: string, init: RequestInit): 
   try {
     response = await fetcher(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(requestTimeoutMs) });
   } catch {
-    throw new SignInError('Orbit could not reach the sign-in server. Check your connection and try again.');
+    throw new SignInError('Pagoda could not reach the sign-in server. Check your connection and try again.');
   }
   const text = await response.text().catch(() => '');
   let parsed: unknown;
@@ -174,13 +174,13 @@ async function postJson(fetcher: typeof fetch, url: string, init: RequestInit): 
 
 export async function registerClient(fetcher: typeof fetch, endpoints: OAuthEndpoints, redirectUri: string) {
   if (!endpoints.registration) {
-    throw new SignInError('This server needs an app to be registered with it by hand, which Orbit does not support yet.');
+    throw new SignInError('This server needs an app to be registered with it by hand, which Pagoda does not support yet.');
   }
   const body = await postJson(fetcher, endpoints.registration, {
     method: 'POST',
     headers: { 'content-type': 'application/json', accept: 'application/json' },
     body: JSON.stringify({
-      client_name: 'Orbit',
+      client_name: 'Pagoda',
       redirect_uris: [redirectUri],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
@@ -188,7 +188,7 @@ export async function registerClient(fetcher: typeof fetch, endpoints: OAuthEndp
     }),
   });
   if (typeof body.client_id !== 'string' || !body.client_id || body.client_id.length > 512) {
-    throw new SignInError('The sign-in server did not register Orbit. Try again later.');
+    throw new SignInError('The sign-in server did not register Pagoda. Try again later.');
   }
   return { clientId: body.client_id, ...(typeof body.client_secret === 'string' && body.client_secret.length <= 2048 ? { clientSecret: body.client_secret } : {}) };
 }
@@ -209,10 +209,10 @@ export function authorizationUrl(endpoints: OAuthEndpoints, input: { clientId: s
 function readTokens(body: Record<string, unknown>, now: number, previous?: OAuthTokens): OAuthTokens {
   const access = body.access_token;
   if (typeof access !== 'string' || !access || access.length > 16_384 || /[\0\r\n]/.test(access)) {
-    throw new SignInError('The sign-in server sent a token Orbit could not use.');
+    throw new SignInError('The sign-in server sent a token Pagoda could not use.');
   }
   if (typeof body.token_type === 'string' && body.token_type.toLowerCase() !== 'bearer') {
-    throw new SignInError('The sign-in server sent a kind of token Orbit does not support.');
+    throw new SignInError('The sign-in server sent a kind of token Pagoda does not support.');
   }
   const refresh = typeof body.refresh_token === 'string' && body.refresh_token.length <= 16_384 ? body.refresh_token : previous?.refresh;
   const lifetime = typeof body.expires_in === 'number' && Number.isFinite(body.expires_in) && body.expires_in > 0 ? body.expires_in : undefined;
@@ -229,7 +229,7 @@ async function tokenRequest(fetcher: typeof fetch, record: Pick<OAuthRecord, 'en
   });
 }
 
-const page = (message: string) => `<!doctype html><meta charset="utf-8"><title>Orbit</title><body style="font:16px system-ui;margin:48px;color:#222"><p>${message}</p></body>`;
+const page = (message: string) => `<!doctype html><meta charset="utf-8"><title>Pagoda</title><body style="font:16px system-ui;margin:48px;color:#222"><p>${message}</p></body>`;
 
 /** Listen on a random port on this computer for the browser to come back with a code. */
 export async function loopback(signal: AbortSignal) {
@@ -246,11 +246,11 @@ export async function loopback(signal: AbortSignal) {
     const code = url.searchParams.get('code');
     const state = url.searchParams.get('state') ?? '';
     if (error || !code) {
-      res.writeHead(400, { 'content-type': 'text/html; charset=utf-8' }).end(page('Sign-in did not finish. You can close this window and try again in Orbit.'));
+      res.writeHead(400, { 'content-type': 'text/html; charset=utf-8' }).end(page('Sign-in did not finish. You can close this window and try again in Pagoda.'));
       settle.reject(new SignInError(error === 'access_denied' ? 'Sign-in was cancelled in the browser.' : 'Sign-in did not finish in the browser. Try again.'));
       return;
     }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page('You are signed in. You can close this window and return to Orbit.'));
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page('You are signed in. You can close this window and return to Pagoda.'));
     settle.resolve({ code, state });
   });
   await new Promise<void>((resolve, reject) => {
@@ -315,7 +315,7 @@ export class McpOAuth {
     try { await write; } finally { if (this.#writes.get(record.url) === write) this.#writes.delete(record.url); }
   }
 
-  /** Whether Orbit holds a sign-in for this server. Servers with their own Authorization header never use one. */
+  /** Whether Pagoda holds a sign-in for this server. Servers with their own Authorization header never use one. */
   async signedIn(config: McpHttpServerConfig) {
     return !hasAuthorization(config) && Boolean(await this.#read(config));
   }
@@ -350,7 +350,7 @@ export class McpOAuth {
 
   /** Open the browser, wait for the owner to approve, and keep the tokens. */
   async signIn(config: McpHttpServerConfig, hint?: string): Promise<void> {
-    if (hasAuthorization(config)) throw new SignInError(`${config.name} already sends an Authorization header from mcp.json, so Orbit does not sign in to it.`);
+    if (hasAuthorization(config)) throw new SignInError(`${config.name} already sends an Authorization header from mcp.json, so Pagoda does not sign in to it.`);
     this.cancel(config);
     const controller = new AbortController();
     this.#pending.set(config.url, controller);
@@ -382,7 +382,7 @@ export class McpOAuth {
       if (controller.signal.aborted && !(error instanceof SignInError)) throw new SignInError('Sign-in was cancelled.');
       if (error instanceof SignInError) throw error;
       if (error instanceof KeyStoreError) throw new SignInError(error.message);
-      throw new SignInError('Orbit could not sign in to this server. Try again later.');
+      throw new SignInError('Pagoda could not sign in to this server. Try again later.');
     } finally {
       clearTimeout(timer);
       listener.close();

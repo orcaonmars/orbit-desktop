@@ -10,7 +10,7 @@ const slot = draftSlot('tour');
 const chat = (more: Partial<Thread> = {}): Thread => ({ id: 'tour', title: 'Tour', updated: 1, mode: 'chat', steps: [],
   messages: [{ id: 'q', role: 'user', text: 'Hi', status: 'done' }, { id: 'a', role: 'assistant', text: 'Hello.', status: 'done' }], ...more });
 
-/** One opening of Orbit on what a disk holds. Every write is kept, so a test can cut the power after any of them. */
+/** One opening of Pagoda on what a disk holds. Every write is kept, so a test can cut the power after any of them. */
 async function open(disk: Disk, readOnly = false) {
   const data = decodeHistory(disk.history).data;
   const writes: Disk[] = [];

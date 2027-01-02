@@ -8,7 +8,7 @@ export const phases = {
   ready: en.fleet_lead_ready, failed: en.fleet_lead_failed, stopped: en.fleet_lead_stopped, applied: en.fleet_lead_applied,
 } as const satisfies Record<LeadPhase, string>;
 
-/** A run that has a problem while it waits was paused by Orbit, not by closing. */
+/** A run that has a problem while it waits was paused by Pagoda, not by closing. */
 export const phaseText = (run: LeadRunView) => run.undone ? en.fleet_lead_undone : run.phase === 'interrupted' && run.problem ? en.fleet_lead_paused : phases[run.phase];
 
 export const taskStates = {

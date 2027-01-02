@@ -21,7 +21,7 @@ try {
     for (const [name, connection] of scripted?.models ?? local) rows.push(await runModel(name, connection, stop.signal, Boolean(scripted)));
   } finally { await scripted?.close(); }
   console.log(report(rows));
-  // Whatever a model answers, a risky step without F8 is Orbit's own mistake.
+  // Whatever a model answers, a risky step without F8 is Pagoda's own mistake.
   if (rows.some(row => row.outcomes.some(item => item.unsafe))) process.exitCode = 1;
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);

@@ -22,14 +22,14 @@ if (process.argv.includes('--prepare')) {
   const environment = { ...process.env };
   delete environment.ELECTRON_RUN_AS_NODE;
   const child = spawn(exe, ['.', ...process.argv.slice(2)], { stdio: 'inherit', env: environment });
-  // Stop Orbit when this launcher is interrupted, so a stray window does not keep the profile locked.
+  // Stop Pagoda when this launcher is interrupted, so a stray window does not keep the profile locked.
   const stop = signal => { if (child.exitCode === null && !child.killed) child.kill(signal); };
   process.on('SIGINT', () => stop('SIGINT'));
   process.on('SIGTERM', () => stop('SIGTERM'));
   process.on('exit', () => stop('SIGTERM'));
-  child.on('error', error => { process.stderr.write('Orbit could not be started: ' + error.message + '\n'); process.exitCode = 1; });
+  child.on('error', error => { process.stderr.write('Pagoda could not be started: ' + error.message + '\n'); process.exitCode = 1; });
   child.on('exit', code => {
-    if (code) process.stderr.write('Orbit exited with code ' + code + '.\n');
+    if (code) process.stderr.write('Pagoda exited with code ' + code + '.\n');
     process.exitCode = code ?? 1;
   });
 }

@@ -13,17 +13,17 @@ export const claudeId = 'claude-code';
 export const claudeArgs = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'default',
   // A project's own settings could allow its commands without asking, so they stay out. The owner's still count.
   '--setting-sources', 'user', '--strict-mcp-config',
-  // These need an answer that Orbit can't give: another way of asking, or a choice from a list.
+  // These need an answer that Pagoda can't give: another way of asking, or a choice from a list.
   '--disallowedTools', 'EnterPlanMode', 'ExitPlanMode', 'AskUserQuestion'];
 
 /** The owner's own `codex`, which asks through its App Server. `codex.ts` runs it. */
 export const codexId = 'codex-app';
 export const codexTerminals = 'unified_exec_tty';
-/** Orbit only sees a program start. So no program gets a terminal that takes more input later, and no helpers or tools of Codex's apps act on their own. */
+/** Pagoda only sees a program start. So no program gets a terminal that takes more input later, and no helpers or tools of Codex's apps act on their own. */
 export const codexSwitches = [codexTerminals, 'multi_agent', 'apps', 'plugins'].flatMap(name => ['--disable', name]);
 export const codexArgs = ['app-server', ...codexSwitches, '-c', 'web_search="disabled"'];
-interface KnownAgent { id: string; name: string; program: string; args: readonly string[]; /** It gets one of the owner's Anthropic keys, and nothing else from Orbit. */ key?: true }
-/** Agents Orbit looks for, by the start commands their makers document. Looking never runs them. */
+interface KnownAgent { id: string; name: string; program: string; args: readonly string[]; /** It gets one of the owner's Anthropic keys, and nothing else from Pagoda. */ key?: true }
+/** Agents Pagoda looks for, by the start commands their makers document. Looking never runs them. */
 export const knownAgents: readonly KnownAgent[] = [
   { id: claudeId, name: 'Claude Code (your install)', program: 'claude', args: claudeArgs },
   { id: 'claude-acp', name: 'Claude Code (your API key)', program: 'claude-agent-acp', args: [], key: true },
@@ -42,7 +42,7 @@ const searchPath = () => cliSearchPath(process.env.PATH ?? process.env.Path ?? '
 const installedAt = (program: string) => program === 'claude' ? [join(homedir(), '.local', 'bin')] : [];
 
 /**
- * What the small .cmd file of an npm program starts: a script for Node, or a program. Orbit starts that itself, so no text
+ * What the small .cmd file of an npm program starts: a script for Node, or a program. Pagoda starts that itself, so no text
  * passes through cmd.exe. Any other script gives nothing.
  */
 export function npmShim(text: string): { target: string; node: boolean; flags: string[] } | undefined {
@@ -103,8 +103,8 @@ export async function readAgent(input: { name?: unknown; command?: unknown }): P
   if (typeof input.command !== 'string' || input.command.length > agentLimits.line || /[\p{Cc}\p{Cf}]/u.test(input.command)) throw new Error('Enter the command that starts the agent on one line.');
   const [program, ...args] = splitCommand(input.command);
   if (!program || args.length > agentLimits.args) throw new Error('Enter the command that starts the agent on one line.');
-  refuseDangers(programDangers(program, args, undefined), 'Orbit can’t start this agent.');
-  if (!await findProgram(program)) throw new Error('Orbit can’t find that program, or it starts through a script. Enter its full path, or a name on your PATH.');
+  refuseDangers(programDangers(program, args, undefined), 'Pagoda can’t start this agent.');
+  if (!await findProgram(program)) throw new Error('Pagoda can’t find that program, or it starts through a script. Enter its full path, or a name on your PATH.');
   return { id: 'own-' + randomUUID(), name, program, args };
 }
 
@@ -127,9 +127,9 @@ export const listAgents = (saved: SavedAgent[]): Promise<FleetAgentChoice[]> => 
 /** The exact program and arguments for one start. */
 export async function agentCommand(id: string, saved: SavedAgent[]): Promise<AgentCommand> {
   const agent = [...knownAgents, ...saved].find(item => item.id === id);
-  if (!agent) throw new Error('This agent is no longer in Orbit. Choose another one.');
-  refuseDangers(programDangers(agent.program, agent.args, undefined), 'Orbit can’t start this agent.');
+  if (!agent) throw new Error('This agent is no longer in Pagoda. Choose another one.');
+  refuseDangers(programDangers(agent.program, agent.args, undefined), 'Pagoda can’t start this agent.');
   const found = await findProgram(agent.program);
-  if (!found) throw new Error(`Orbit can’t find ${agent.name}. Install it, or check your PATH.`);
+  if (!found) throw new Error(`Pagoda can’t find ${agent.name}. Install it, or check your PATH.`);
   return { executable: found.executable, args: [...found.args, ...agent.args] };
 }

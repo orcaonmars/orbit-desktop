@@ -125,7 +125,7 @@ export interface StepOutcome extends TurnOutcome {
   text?: string;
 }
 
-/** A copy stays where Orbit made it. Moved away and linked back, it would still be the same folder on disk. */
+/** A copy stays where Pagoda made it. Moved away and linked back, it would still be the same folder on disk. */
 export async function openFolder(task: FleetTask) {
   const workspace = await Workspace.open(task.workspace!, task.workspaceId);
   if ((task.worktree || task.group) && relative(task.workspace!, workspace.directory)) throw new Error('The workspace folder changed. Reopen it in a new task.');
@@ -147,7 +147,7 @@ function changeDetail(change: WorkspaceChange) {
 
 /**
  * Whether edits run without a review, except for sensitive files. A lead worker edits its own copy. Nothing there reaches
- * the owner's branch without a separate review. On a server Orbit keeps no earlier version, so every edit there waits.
+ * the owner's branch without a separate review. On a server Pagoda keeps no earlier version, so every edit there waits.
  */
 export const editsWithoutAsking = (task: Pick<FleetTask, 'server' | 'group' | 'autonomy'>) => !task.server && (!task.group || Boolean(task.group.lead)) && task.autonomy === 'auto';
 

@@ -7,7 +7,7 @@ The [fixed cases](../test/review-benchmark/languages.ts) cover seven TypeScript 
 <!-- results -->
 No provider run yet. Case set 4030cbba2ad3.
 
-| Date | Model | Provider | Bugs caught | Rejected for something else | False alarms | No usable answer | Rounds | Cost | Orbit |
+| Date | Model | Provider | Bugs caught | Rejected for something else | False alarms | No usable answer | Rounds | Cost | Pagoda |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 <!-- /results -->
 

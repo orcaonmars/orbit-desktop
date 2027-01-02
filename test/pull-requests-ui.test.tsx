@@ -47,7 +47,7 @@ it('shows a title as plain text and never as a link', () => {
 it('says what it waits for, why it stopped and how to go on', () => {
   const going = render(list(pull()), work());
   expect(going).toContain('Waiting for its checks');
-  expect(going).toContain('Keep Orbit open');
+  expect(going).toContain('Keep Pagoda open');
   expect(going).toMatch(/disabled="">Merge…/);
   const stopped = render(undefined, work({ state: 'stopped', problem: issueText('checks_failed', 1, 'test'), again: true }));
   expect(stopped).toContain('Checks failed on pull request #1: test');

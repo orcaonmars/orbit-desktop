@@ -1,4 +1,4 @@
-# Orbit documentation
+# Pagoda documentation
 
 - [Getting started](GETTING-STARTED.md): install, connect, ask.
 - [Providers and API keys](PROVIDERS.md): supported services and safe key entry.

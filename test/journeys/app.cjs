@@ -1,4 +1,4 @@
-// Starts the built app as it ships, for the journeys only. Orbit switches off remote control of its window,
+// Starts the built app as it ships, for the journeys only. Pagoda switches off remote control of its window,
 // so this entry, which no package contains, keeps the two switches the test driver needs.
 const { app, dialog } = require('electron');
 const { resolve } = require('node:path');

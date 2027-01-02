@@ -2,14 +2,14 @@ import type { DictationEvent } from './dictation-types';
 import type { DriveView } from './drive-types';
 import { fleetLeadNativeProof } from './fleet-lead-native-proof';
 import { contextBridge, ipcRenderer } from 'electron';
-import type { Allowed, OllamaProgress, Orbit, PhoneAction, StreamEvent, Thread, NoticeTarget, OwnerNotice } from './shared';
+import type { Allowed, OllamaProgress, Pagoda, PhoneAction, StreamEvent, Thread, NoticeTarget, OwnerNotice } from './shared';
 
 // A one-way visual hint, with no native controls exposed to the page.
 ipcRenderer.on('orbit:mica', (_event, enabled) => {
   document.documentElement?.toggleAttribute('data-mica', enabled === true);
 });
 
-const orbit: Orbit = {
+const orbit: Pagoda = {
   driveEnable: enabled => ipcRenderer.invoke('orbit:driveEnable', enabled),
   driveRun: request => ipcRenderer.invoke('orbit:driveRun', request),
   driveSetup: checkDesktop => ipcRenderer.invoke('orbit:driveSetup', checkDesktop),

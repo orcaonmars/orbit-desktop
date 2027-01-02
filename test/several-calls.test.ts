@@ -167,7 +167,7 @@ it('gives repeated or missing ids their own, and never runs a call it cannot rea
   balanced(sent[1]);
 });
 
-it('answers the open calls of a reply when Orbit was closed while one of them waited', async () => {
+it('answers the open calls of a reply when Pagoda was closed while one of them waited', async () => {
   const { thread, go } = await task('ask', [[edit('b', 'new b'), read('a')]]);
   await go();
   const saved = decodeHistory(JSON.stringify({ ...defaultData(), connections: [connection], threads: [thread] })).data.threads[0];
@@ -186,7 +186,7 @@ it('keeps all new results together when the conversation is cut to fit', () => {
   balanced(turns);
   expect(resultRoom(1)).toBe(60_000);
   expect(resultRoom(16)).toBe(8000);
-  expect(fitResult('z'.repeat(9000), 16)).toMatch(/Shortened by Orbit/);
+  expect(fitResult('z'.repeat(9000), 16)).toMatch(/Shortened by Pagoda/);
   expect(fitResult('z'.repeat(9000), 16)).toHaveLength(8000);
 });
 

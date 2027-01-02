@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 
 export interface LicenseRow { name: string; version: string; license: string }
 
-/** The packages that ship with Orbit, read from the table rows of the notices file. Test data at its end is not part of the app. */
+/** The packages that ship with Pagoda, read from the table rows of the notices file. Test data at its end is not part of the app. */
 export function licenseRows(text: string): LicenseRow[] {
   const shipped = text.split(/^Test data\b/m)[0];
   const rows = new Map<string, LicenseRow>();
@@ -20,7 +20,7 @@ export function licenseRows(text: string): LicenseRow[] {
 
 const shipped = licenseRows(notices);
 
-/** A button under About Orbit. The list opens as a dialog, so Settings keeps a single Advanced disclosure per section. */
+/** A button under About Pagoda. The list opens as a dialog, so Settings keeps a single Advanced disclosure per section. */
 export function OpenSourceLicenses({ rows = shipped, initiallyOpen = false }: { rows?: LicenseRow[]; initiallyOpen?: boolean }) {
   const [open, setOpen] = useState(initiallyOpen);
   return <>

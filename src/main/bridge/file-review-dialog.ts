@@ -9,7 +9,7 @@ export function fileReviewDialog<T extends Pick<BrowserWindow, 'isDestroyed' | '
     const owner = getWindow();
     if (!owner || owner.isDestroyed() || !owner.isVisible() || !owner.isFocused() || owner.isMinimized() || signal.aborted) return false;
     const result = await show(owner, {
-      type: 'question', title: 'Orbit · Paired phone', signal, noLink: true,
+      type: 'question', title: 'Pagoda · Paired phone', signal, noLink: true,
       message: preview ? 'Share this file’s text with the phone?' : 'Share the names in this folder with the phone?',
       detail: 'Phone fingerprint: ' + fingerprint + '\nShared folder: ' + folder + '\n'
         + (item ? (preview ? 'File: ' : 'Subfolder: ') + item + '\n' : '')

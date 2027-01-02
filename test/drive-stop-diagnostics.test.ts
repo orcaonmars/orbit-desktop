@@ -36,11 +36,11 @@ it('never reflects a malformed service status or an unknown diagnostic', async (
   for (const status of [0, 499.5, 123456789, NaN]) {
     const { run, views } = live(async () => { throw new HttpStatusError(hiddenDetail, status); });
     const result = await run();
-    expect(result).toBe('Drive stopped. Check the window behind Orbit and the model.');
+    expect(result).toBe('Drive stopped. Check the window behind Pagoda and the model.');
     expect(JSON.stringify(views)).not.toContain(hiddenDetail);
   }
   const { run } = live(async () => { throw new Error(hiddenDetail); });
-  expect(await run()).toBe('Drive stopped. Check the window behind Orbit and the model.');
+  expect(await run()).toBe('Drive stopped. Check the window behind Pagoda and the model.');
 });
 
 it('gives a generic refusal for a malformed model step without showing its text', async () => {
@@ -57,7 +57,7 @@ it('reports the lost-window reason for an invalid native observation without ech
     new ScreenReader().identify({ app: reading.app, exe: reading.exe, title: hiddenDetail }, { only: [], never: [] });
   });
   const result = await run();
-  expect(result).toBe('Drive stopped. The window changed, closed or can’t be read. Put it behind Orbit and start again.');
+  expect(result).toBe('Drive stopped. The window changed, closed or can’t be read. Put it behind Pagoda and start again.');
   expect(JSON.stringify(views)).not.toContain(hiddenDetail);
   expect(port.execute).not.toHaveBeenCalled();
 });
@@ -81,5 +81,5 @@ it('translates each safe stop reason, not the raw service diagnostics', () => {
   setNativeLanguage('zh-CN');
   expect(nativeText('Drive stopped. The model’s service answered with error {0}. Check the provider in Settings.', '429')).toBe('Drive 已停止。模型服务返回错误 429。请在设置中检查该提供商。');
   expect(nativeText('Drive stopped. The model chose a step Drive can’t take here. Try a shorter request or another model.')).toBe('Drive 已停止。模型选择了 Drive 在这里无法执行的操作。请简化请求或换一个模型。');
-  expect(nativeText('Drive stopped. The window changed, closed or can’t be read. Put it behind Orbit and start again.')).toBe('Drive 已停止。窗口已更改、已关闭或无法读取。请将它放在 Orbit 后面，然后重新开始。');
+  expect(nativeText('Drive stopped. The window changed, closed or can’t be read. Put it behind Pagoda and start again.')).toBe('Drive 已停止。窗口已更改、已关闭或无法读取。请将它放在 Pagoda 后面，然后重新开始。');
 });

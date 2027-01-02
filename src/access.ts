@@ -8,7 +8,7 @@ const readTools = ['list_files', 'read_file', 'search_files'];
 const editTools = ['edit_file', 'write_file'];
 const workTools = [...readTools, ...editTools];
 
-/** The level a task's settings amount to. Full access is never part of them: it lives only while Orbit is open. */
+/** The level a task's settings amount to. Full access is never part of them: it lives only while Pagoda is open. */
 export function accessOf(options: Options | undefined, full: boolean): Access {
   if (full) return 'full';
   const edits = editTools.map(tool => permissionFor(options, tool));
@@ -35,7 +35,7 @@ export function stepPermission(options: Options | undefined, tool: string, reads
 const guarded = /(?:^|[^\w-])\.(?:orbit|git(?:hub|attributes|modules)?|vscode|idea|husky|claude|codex|agents|gemini|cursor(?:rules)?|windsurf(?:rules)?|clinerules|devcontainer|mcp\.json)(?![\w-])|\b(?:AGENTS|ORBIT|CLAUDE|GEMINI)(?:\.local|\.override)?\.md\b/i;
 const gitReads = /^\s+(?:status|diff|log|show|blame|ls-files|rev-parse|describe|shortlog|grep)(?![\w-])/i;
 
-/** Whether Full access may run this command unseen. Risky ones, Git changes and files that steer Orbit or other tools still ask. */
+/** Whether Full access may run this command unseen. Risky ones, Git changes and files that steer Pagoda or other tools still ask. */
 export function runsUnseen(command: string, risks: readonly string[] = []) {
   if (risks.length || guarded.test(command) || /[`^]|--output\b|--ext-diff\b/.test(command)) return false;
   return command.split(/\bgit(?:\.exe)?\b/i).slice(1).every(rest => gitReads.test(rest));
@@ -48,7 +48,7 @@ export function editFolders(input: unknown): EditFolders {
   return Object.fromEntries(Object.entries(input).filter(([id, folder]) => /^\d+:\d+$/.test(id) && typeof folder === 'string'
     && folder.length > 0 && folder.length <= 4096).slice(-256));
 }
-/** Edits allowed by hand in a folder. At ten Orbit offers Auto-edit there once; one more means the offer was answered. */
+/** Edits allowed by hand in a folder. At ten Pagoda offers Auto-edit there once; one more means the offer was answered. */
 export type EditCounts = Record<string, number>;
 export const offerAfter = 10;
 export function editCounts(input: unknown): EditCounts {

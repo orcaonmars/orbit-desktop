@@ -10,7 +10,7 @@ export function windowsPackage(version) {
   return {
     directory: version === '0.1.0' ? 'release' : 'release-' + version,
     setup,
-    zip: 'Orbit-Portable-' + version + '-x64.zip',
+    zip: 'Pagoda-Portable-' + version + '-x64.zip',
   };
 }
 

@@ -11,12 +11,12 @@ export const relayReasonNames = ['rate', 'credits', 'quota', 'outage', 'context'
 export type RelayReason = typeof relayReasonNames[number];
 export type RelayReceipt = {
   from: string; to: string; host: string; model: string; carried: number; full: number; cache?: true;
-  /** Set when Orbit switched by itself. A switch the owner reviewed has none. */
+  /** Set when Pagoda switched by itself. A switch the owner reviewed has none. */
   auto?: RelayReason;
 };
 /** One automatic switch, for the list in Settings. Names only, never any text of the chat. */
 export type RelaySwitch = { at: number; from: string; to: string; model: string; reason: RelayReason };
-/** What models Orbit switched to by itself have cost on one local day. */
+/** What models Pagoda switched to by itself have cost on one local day. */
 /** `held` is what the requests of running replies cost at least. */
 export type RelaySpent = { day: string; usd: number; held?: number };
 export const relayLogKept = 50;
@@ -43,7 +43,7 @@ export function relayOnThisPc(target: Pick<RelayTarget, 'kind' | 'model' | 'url'
   return local.has(new URL(target.url).hostname) && !isCloudModel(target.kind, target.model);
 }
 
-/** Orbit can't see a provider's free tier, so a hosted model counts as paid unless its own name says that it is free. */
+/** Pagoda can't see a provider's free tier, so a hosted model counts as paid unless its own name says that it is free. */
 export function relayMayCost(target: Pick<RelayTarget, 'kind' | 'model' | 'url'>) {
   return !relayOnThisPc(target) && !(target.kind === 'openrouter' && target.url === presets.openrouter.url && target.model.endsWith(':free'));
 }

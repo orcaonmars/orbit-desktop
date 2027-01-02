@@ -40,7 +40,7 @@ describe('Fleet spending cap', () => {
     expect(env.requests).toHaveLength(3);
   });
 
-  it('pauses after each turn whose cost Orbit cannot price, and Resume allows one more', async () => {
+  it('pauses after each turn whose cost Pagoda cannot price, and Resume allows one more', async () => {
     const env = setup();
     env.respondWith(async () => ({ text: reply(1), tokens: 50 }));
     const task = env.fleet.create({ goal, provider: 'openai', model: 'unlisted-model', spendCapUsd: 5 });
@@ -141,7 +141,7 @@ describe('Fleet spending cap', () => {
 
   it('never takes a failure without a status for a refusal', () => {
     for (const error of [undefined, null, new Error('Lost.'), { status: '429' }]) expect(refused(error)).toBe(false);
-    // Orbit never reached the provider, so nothing was billed.
+    // Pagoda never reached the provider, so nothing was billed.
     expect(refused(new UnreachedError('No connection.'))).toBe(true);
   });
 
@@ -200,7 +200,7 @@ describe('Fleet spending cap', () => {
     expect(turnCostMicros('openai', { total: 10, estimatedUsd: 0.0013 })).toBe(1300);
     expect(turnCostMicros('openrouter', { total: 10, credits: 0.02, estimatedUsd: 0.5 })).toBe(20_000);
     expect(turnCostMicros('lmstudio', undefined)).toBe(0);
-    // The owner's price fills a gap. It never replaces a reported cost or Orbit's own price, or guesses missing counts.
+    // The owner's price fills a gap. It never replaces a reported cost or Pagoda's own price, or guesses missing counts.
     const rate = { input: 2, output: 10 };
     expect(turnCostMicros('mistral', { input: 1000, output: 100, cached: 900 }, rate)).toBe(3000);
     expect(turnCostMicros('openai', { input: 1000, output: 100, estimatedUsd: 0.0013 }, rate)).toBe(1300);

@@ -28,7 +28,7 @@ describe('VoiceToolbar', () => {
 describe('VoiceDraft', () => {
   it('joins earlier text and heard words, and shows the live guess apart', () => {
     const html = renderToStaticMarkup(<VoiceDraft recording={recording({ base: 'Hello', words: 'there', guess: 'friend' })}/>);
-    expect(html).toBe('<div class="voice-draft" role="textbox" aria-label="Message Orbit" aria-readonly="true">Hello there<span> friend</span></div>');
+    expect(html).toBe('<div class="voice-draft" role="textbox" aria-label="Message Pagoda" aria-readonly="true">Hello there<span> friend</span></div>');
   });
 
   it('shows only the guess when nothing is final yet', () => {

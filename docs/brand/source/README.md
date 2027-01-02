@@ -1,4 +1,4 @@
-# The Orbit mark
+# The Pagoda mark
 
 One tilted ellipse with a gap around one dot. These drawings are the originals. Every other copy is made from them or checked against them, and the Android and desktop repositories hold the same files.
 

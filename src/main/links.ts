@@ -2,10 +2,10 @@ import { lstat, open, readdir, readlink, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
- * Links in a folder that Orbit made for a task. Links that stay in the folder are ordinary, and package tools make many. Orbit never
+ * Links in a folder that Pagoda made for a task. Links that stay in the folder are ordinary, and package tools make many. Pagoda never
  * reads, saves or deletes through one that leads out. "Link" means a symbolic link or a Windows junction. Git takes a junction for a plain folder.
  */
-export const outsideLink = (path: string) => 'Orbit stopped at a link that leads out of this task’s copy: ' + path;
+export const outsideLink = (path: string) => 'Pagoda stopped at a link that leads out of this task’s copy: ' + path;
 
 const code = (error: unknown) => (error as NodeJS.ErrnoException).code;
 

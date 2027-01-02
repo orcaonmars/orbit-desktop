@@ -6,7 +6,7 @@ import type { HistoryBatch } from './history-import';
 import { HistoryImportProblem } from './history-import-problem';
 
 const reviewLifetime = 300_000;
-const failed = 'Orbit couldn’t finish reading this history. Try a smaller conversation file.';
+const failed = 'Pagoda couldn’t finish reading this history. Try a smaller conversation file.';
 
 export function historyWorker(source: string, ids: string[], signal: AbortSignal): Promise<HistoryBatch | undefined> {
   return new Promise((resolve, reject) => {

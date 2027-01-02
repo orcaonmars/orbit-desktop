@@ -24,7 +24,7 @@ describe('keys on the task list', () => {
 
 describe('the sign for waiting tasks', () => {
   it('counts them in the window title', () => {
-    expect([0, 1, 2].map(windowTitle)).toEqual(['Orbit', '1 needs you - Orbit', '2 need you - Orbit']);
+    expect([0, 1, 2].map(windowTitle)).toEqual(['Pagoda', '1 needs you - Pagoda', '2 need you - Pagoda']);
   });
 
   it('touches the window only when the number changes', () => {
@@ -32,8 +32,8 @@ describe('the sign for waiting tasks', () => {
     sign.show(0);
     expect(desk.title).not.toHaveBeenCalled();
     sign.show(2); sign.show(2); sign.show(0);
-    expect(desk.title.mock.calls).toEqual([['2 need you - Orbit'], ['Orbit']]);
-    expect(desk.badge.mock.calls).toEqual([[2, '2 need you - Orbit'], [0, '']]);
+    expect(desk.title.mock.calls).toEqual([['2 need you - Pagoda'], ['Pagoda']]);
+    expect(desk.badge.mock.calls).toEqual([[2, '2 need you - Pagoda'], [0, '']]);
   });
 
   it('draws a round dot with clear corners', () => {

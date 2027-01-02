@@ -1,11 +1,11 @@
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg"><img width="220" alt="Orbit" src="docs/brand/logo-on-light.svg"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg"><img width="220" alt="Pagoda" src="docs/brand/logo-on-light.svg"></picture>
 </p>
 
 <p align="center"><b>One goal, a team of models, and you approve every change.</b></p>
 
 <p align="center">
-  <a href="https://github.com/orcaonmars/orbit-desktop/releases/latest">Download</a> · <a href="INSTALL-WINDOWS.md">Install guide</a> · <a href="docs/README.md">Documentation</a> · <a href="https://github.com/orcaonmars/Orbit">Orbit for Android</a> · <a href="README.zh-CN.md">简体中文</a>
+  <a href="https://github.com/orcaonmars/orbit-desktop/releases/latest">Download</a> · <a href="INSTALL-WINDOWS.md">Install guide</a> · <a href="docs/README.md">Documentation</a> · <a href="https://github.com/orcaonmars/Orbit">Pagoda for Android</a> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -16,11 +16,11 @@
 
 <a href="docs/screenshots/showcase/fleet.png"><img width="100%" alt="A finished Fleet run: two tasks done by two models, US$0.31 of a US$2.00 cap spent, and the work on its own branch" src="docs/screenshots/showcase/fleet.png"></a>
 
-Orbit Desktop is an open-source app for Windows and Linux. Give it one goal: a lead model plans the tasks, other models do them in separate copies of your project, and your branch changes only when you apply the result. You can also just chat. There is no Orbit account and no telemetry, and you can [try a Fleet goal for free](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free) with a model on your own PC.
+Pagoda Desktop, formerly Orbit Desktop, is an open-source app for Windows and Linux. Give it one goal: a lead model plans the tasks, other models do them in separate copies of your project, and your branch changes only when you apply the result. You can also just chat. There is no Pagoda account and no telemetry, and you can [try a Fleet goal for free](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free) with a model on your own PC.
 
 ## Download
 
-Get the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest) for a 64-bit PC. On Windows, run **Orbit-Setup**, or extract **Orbit-Portable** and open `Orbit.exe`. On Debian or Ubuntu, install the `.deb` package; [tasks can't run commands there yet](docs/NATIVE-PACKAGES.md#commands). The [install guide](INSTALL-WINDOWS.md) helps if Windows shows a warning.
+Get the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest) for a 64-bit PC. On Windows, run **Pagoda-Setup**, or extract **Pagoda-Portable** and open `Pagoda.exe`. On Debian or Ubuntu, install the `.deb` package; [tasks can't run commands there yet](docs/NATIVE-PACKAGES.md#commands). The [install guide](INSTALL-WINDOWS.md) helps if Windows shows a warning.
 
 To see that this repository built your file, run `gh attestation verify <file> -R orcaonmars/orbit-desktop` with the [GitHub CLI](https://cli.github.com). Other checks are in [Security](SECURITY.md#verify-a-download), and signing is covered by the [code signing policy](docs/CODE-SIGNING-POLICY.md).
 
@@ -28,7 +28,7 @@ To see that this repository built your file, run `gh attestation verify <file> -
 
 - **Splits one goal between models.** You approve [the plan](docs/screenshots/showcase/goal-plan.png) and a spending cap before work starts.
 - **Keeps your branch safe.** Review and test the result, then apply it. One more commit undoes it.
-- **Sends progress to your phone.** [Pair Orbit for Android](docs/PAIRING.md) and choose **Follow on phone** on a running task.
+- **Sends progress to your phone.** [Pair Pagoda for Android](docs/PAIRING.md) and choose **Follow on phone** on a running task.
 - **Works with agents you already have**, such as [Gemini CLI, OpenCode or Copilot CLI](docs/USER-GUIDE.md#use-an-agent-you-already-have).
 - **Reads hundreds of screenshots at once.** Click **photo 37** in the answer to [open that photo](docs/brand/photo-fares.gif). This needs a [supported model](docs/PHOTO-BATCHES.md#capability-check).
 - **Uses the models you choose.** Bring a key from [many providers](docs/PROVIDERS.md), sign in with ChatGPT, or run [LM Studio or Ollama](docs/OLLAMA.md) without a key.

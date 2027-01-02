@@ -1,9 +1,9 @@
 import * as en from './locales/en';
 import { message as uiText, translatedIssue } from './locale';
 import { useEffect, useState } from 'react';
-import type { Orbit } from '../shared';
+import type { Pagoda } from '../shared';
 
-export function subscribeToUpdates(orbit: Pick<Orbit, 'onUpdateReady' | 'updateReady'>, setReady: (ready: boolean) => void) {
+export function subscribeToUpdates(orbit: Pick<Pagoda, 'onUpdateReady' | 'updateReady'>, setReady: (ready: boolean) => void) {
   let waiting = true;
   const unsubscribe = orbit.onUpdateReady(value => { waiting = false; setReady(value); });
   void orbit.updateReady().then(result => { if (waiting && result.ok) setReady(result.value); }).catch(() => {});

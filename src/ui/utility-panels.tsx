@@ -27,7 +27,7 @@ export function ContextRing({ used, limit, onSummarize }: { used?: number; limit
   return <span className={'context-ring' + tone} role="img" tabIndex={0} aria-label={label} title={amount}>{inside}</span>;
 }
 
-/** Above the message box when little room is left. Orbit does nothing by itself here. */
+/** Above the message box when little room is left. Pagoda does nothing by itself here. */
 export function ContextFull({ loaded, summarize, apart }: {
   /** Set when a local server loaded less than the next message needs, so it would drop the start of the chat. */
   loaded?: number; summarize: () => void; apart?: () => void;

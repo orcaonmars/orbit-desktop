@@ -25,7 +25,7 @@ describe('chat export edge cases', () => {
     const markdown = chatMarkdown(thread(messages));
     expect(markdown.startsWith('# Plan notes\n\n## You\n\nFiles:\n- a.png\n\nHi')).toBe(true);
     expect(markdown).toContain('## Workspace\n\nlisted files');
-    expect(markdown.endsWith('## Orbit\n')).toBe(true);
+    expect(markdown.endsWith('## Pagoda\n')).toBe(true);
     expect(markdown).not.toContain('hidden');
   });
 
@@ -121,7 +121,7 @@ describe('shared helpers', () => {
   });
 
   it('explains unreadable and oversized files', () => {
-    expect(unreadableFile('x.bin')).toMatch(/^Orbit can’t read x\.bin\./);
+    expect(unreadableFile('x.bin')).toMatch(/^Pagoda can’t read x\.bin\./);
     expect(uploadTooLarge('scan.pdf', 'pdf')).toBe('scan.pdf is too big. The limit for PDFs is ' + uploadSizeMB.pdf + ' MB.');
     expect(uploadTooLarge('a.txt', 'text')).toContain('text files');
   });

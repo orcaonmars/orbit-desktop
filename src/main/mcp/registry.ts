@@ -14,14 +14,14 @@ export interface McpServerStatus {
   name: string;
   /** The command of a local server, or the address of an HTTP server without its query. */
   command: string;
-  /** How Orbit reaches the server. Missing means a local stdio server. */
+  /** How Pagoda reaches the server. Missing means a local stdio server. */
   transport?: 'stdio' | 'http';
   /** Tool names from the last check, or undefined if the server has not been checked. */
   tools?: string[];
-  /** Tools that were always allowed and now say something else, so Orbit asks first again. Only right after a check. */
+  /** Tools that were always allowed and now say something else, so Pagoda asks first again. Only right after a check. */
   changed?: string[];
   error?: string;
-  /** For an HTTP server that uses OAuth: whether it asked for a sign-in, or Orbit holds one. */
+  /** For an HTTP server that uses OAuth: whether it asked for a sign-in, or Pagoda holds one. */
   signIn?: 'needed' | 'signed-in';
 }
 
@@ -45,7 +45,7 @@ const summary = (config: McpServerConfig) => ({
 /**
  * Reads the MCP settings, checks servers on request and calls their tools. A check starts the server (or opens a new
  * HTTP session) and stops it again. A call keeps it open for the same task, so the next call can build on it. It closes
- * when the task ends, its settings change, nobody used it for a while, or Orbit quits.
+ * when the task ends, its settings change, nobody used it for a while, or Pagoda quits.
  */
 export class McpRegistry {
   readonly #directory: string;
@@ -208,7 +208,7 @@ export class McpRegistry {
     const token = await this.#token(config);
     // Refreshing the token can take a while. Nothing starts if the owner pressed Stop meanwhile.
     signal?.throwIfAborted();
-    if (this.#disposed) throw new Error('Orbit is closing.');
+    if (this.#disposed) throw new Error('Pagoda is closing.');
     this.#watch();
     return this.#running.call(server, owner, { config, revision: expectedConfig, token }, tool, args, callTimeoutMs, signal);
   }

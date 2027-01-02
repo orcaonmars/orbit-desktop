@@ -130,7 +130,7 @@ internal static partial class Drive {
     }
     static void Show(string text) {
         indicator.Invoke((Action)delegate {
-            indicator.Status.Text = "Orbit Drive   /   " + (fullMode ? T("Full auto") + "   /   " : "") + (paused ? T("Paused") : text);
+            indicator.Status.Text = "Pagoda Drive   /   " + (fullMode ? T("Full auto") + "   /   " : "") + (paused ? T("Paused") : text);
             indicator.Refresh();
         });
     }
@@ -361,7 +361,7 @@ internal static partial class Drive {
         Require(!paused);
         SendResult(true, action - began, Clock.ElapsedMilliseconds - action);
     }
-    // The window no longer matches the reading, so nothing was sent. Orbit reads it again and plans from that.
+    // The window no longer matches the reading, so nothing was sent. Pagoda reads it again and plans from that.
     static void Changed() {
         snapshot = shape = null;
         SendResult(false, 0, 0);

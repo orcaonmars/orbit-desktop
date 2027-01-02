@@ -132,7 +132,7 @@ describe('the day’s amount', () => {
     const spend = new RelaySpend(() => saved, value => { saved = value; }, () => now);
     const first = spend.reserve(5, 10_000)!, second = spend.reserve(5, 5_000)!;
     expect(saved).toEqual({ day: '2026-06-01', usd: 0.25, held: expect.closeTo(0.3) });
-    // Orbit closes here. What is read from the file counts both requests.
+    // Pagoda closes here. What is read from the file counts both requests.
     const again = decodeHistory(JSON.stringify({ relaySpent: saved })).data.relaySpent;
     expect(again).toEqual({ day: '2026-06-01', usd: expect.closeTo(0.55) });
     first(0.02); second(0);

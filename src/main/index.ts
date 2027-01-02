@@ -189,7 +189,7 @@ app.commandLine.appendSwitch('disable-logging');
 app.commandLine.removeSwitch('remote-debugging-port');
 app.commandLine.removeSwitch('remote-debugging-pipe');
 const requestedProfile = app.commandLine.getSwitchValue('user-data-dir');
-// A relative folder is resolved against where Orbit was started, so it is never ignored without a word.
+// A relative folder is resolved against where Pagoda was started, so it is never ignored without a word.
 const overrideProfile = requestedProfile ? resolve(requestedProfile) : '';
 const isolatedProfile = Boolean(overrideProfile);
 const nativeLeadProof = fleetLeadNativeProof ? openLeadNativeProof({
@@ -424,7 +424,7 @@ const driveLauncher = new DriveLauncher((key, action) => globalShortcut.register
     tray.on('click', open);
     return {
       update(status) {
-        tray.setToolTip(nativeText('Orbit Drive · {0}', nativeText(status)));
+        tray.setToolTip(nativeText('Pagoda Drive · {0}', nativeText(status)));
         tray.setContextMenu(Menu.buildFromTemplate([
           { label: nativeText('Drive · {0}', nativeText(status)), enabled: false },
           { label: nativeText('Open Drive Settings'), click: open },
@@ -450,7 +450,7 @@ const drive = new DriveSession(undefined, undefined, () => driveApps(state.drive
   (id, signal) => companion.presented(id, signal), undefined, exe => notesForProgram(state.driveAppNotes, exe), undefined, allowDrive);
 const talk = new PushToTalk();
 const driveRecords = new DriveRecords();
-/** "Let Orbit use Excel?", asked by the main process so no page can answer it. */
+/** "Let Pagoda use Excel?", asked by the main process so no page can answer it. */
 async function allowDrive(app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal, verifyPlace?: string) {
   const recipient = connection ? connection.model + ' · ' + recipientOf(connection) : '', scope = scopeOf(request, recipient, connection && providerBinding(connection));
   if (!verifyPlace && granted(state.driveGrants, app, scope)) return true;
@@ -459,7 +459,7 @@ async function allowDrive(app: { app: string; exe: string }, request: DriveReque
   if (owner.isMinimized()) owner.restore();
   owner.focus();
   const { response } = await dialog.showMessageBox(owner, {
-    type: 'question', title: 'Orbit Drive', message: nativeText('Let Orbit use {0}?', app.app),
+    type: 'question', title: 'Pagoda Drive', message: nativeText('Let Pagoda use {0}?', app.app),
     detail: [...(verifyPlace ? [nativeText('Check that the foreground page or folder is {0} before allowing the next step.', verifyPlace)] : []), ...consentPlan(request, app.app, recipient)].join('\n'),
     buttons: verifyPlace ? [nativeText('Allow once'), nativeText('Cancel')] : [nativeText('Allow for 2 hours'), nativeText('Allow once'), nativeText('Cancel')],
     defaultId: verifyPlace ? 1 : 2, cancelId: verifyPlace ? 1 : 2, noLink: true, signal,
@@ -467,7 +467,7 @@ async function allowDrive(app: { app: string; exe: string }, request: DriveReque
   if (signal.aborted || (verifyPlace ? response !== 0 : response !== 0 && response !== 1)) return false;
   if (!verifyPlace && response === 0) { state.driveGrants = withGrant(state.driveGrants, app, scope); await persist(); }
   if (owner.isDestroyed()) return false;
-  // Back to the app behind Orbit. Drive stops if another one is there now.
+  // Back to the app behind Pagoda. Drive stops if another one is there now.
   owner.minimize();
   return true;
 }
@@ -646,8 +646,8 @@ function rememberTrust(scope: Folder, level: TrustLevel) { state.folderTrust = w
 async function askTrust(scope: Workspace, moment: TrustMoment) {
   if (trustOf(state.folderTrust, scope) === 'trusted') return 'trusted';
   const { message, detail, buttons, levels } = trustQuestion(scope.directory, moment);
-  if (!window || window.isDestroyed()) throw new Error('Open Orbit first.');
-  const { response } = await dialog.showMessageBox(window, { type: 'question', title: 'Orbit', message, detail, buttons,
+  if (!window || window.isDestroyed()) throw new Error('Open Pagoda first.');
+  const { response } = await dialog.showMessageBox(window, { type: 'question', title: 'Pagoda', message, detail, buttons,
     defaultId: buttons.length - 1, cancelId: buttons.length - 1, noLink: true });
   const level = levels[response];
   if (level) { rememberTrust(scope, level); await persist(); tellAllowed(); }
@@ -794,7 +794,7 @@ function browserReview(thread: Thread, step: ToolStep) {
   return { page, connection };
 }
 
-/** Hook programs get the write scope approved commands have: the task folder and Orbit's sandbox temp. */
+/** Hook programs get the write scope approved commands have: the task folder and Pagoda's sandbox temp. */
 async function hookSandbox(scope: Workspace) {
   return process.platform === 'win32' ? prepareSandbox(app.getPath('userData'), scope.directory, scope.id) : undefined;
 }
@@ -888,7 +888,7 @@ async function performTool(thread: Thread, step: ToolStep, run: ReturnType<typeo
     if (!controller) throw new Error('A command approval is required.');
     const open = step.network ? undefined : await openAdapter();
     // A VPN can connect while the card waits. The answer was for a command without the network.
-    if (open) throw new Error('Orbit can’t turn the network off while “' + open + '” is connected. Send the command again so the owner can decide.');
+    if (open) throw new Error('Pagoda can’t turn the network off while “' + open + '” is connected. Send the command again so the owner can decide.');
     const sandbox = { ...await prepareSandbox(app.getPath('userData'), scope.directory, scope.id), offline: !step.network };
     const began = performance.now();
     const result = await runShellCommand(scope.directory, source, controller.signal, delta => emitCommand(thread.id, delta), undefined, undefined, sandbox);
@@ -1173,7 +1173,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
       ...(thread.mode === 'act' && runtime.data.driveTasks && process.platform === 'win32' && permissionFor(thread.options, 'drive_app') !== 'deny' ? [driveTool] : [])];
     const allowed = [...toolNames(thread.mode, milestone), ...extraTools.map(tool => tool.name)];
     let turn = 0, latestReply: Message | undefined;
-    /** One call of a reply. `next` goes on, `stop` ends the run or waits for the owner, and `refused` means Orbit never started it. */
+    /** One call of a reply. `next` goes on, `stop` ends the run or waits for the owner, and `refused` means Pagoda never started it. */
     const takeCall = async (call: NonNullable<ReturnType<typeof parseTool>>, assistant: Message, ready?: () => Promise<string>): Promise<'next' | 'stop' | 'refused'> => {
       const guard = pageGuard(thread);
       const step: ToolStep = { ...call, name: call.name as ToolStep['name'], id: randomUUID(), status: 'pending', turn: currentTurn(thread.messages) };
@@ -1214,7 +1214,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           step.status = 'approved';
         } catch (error) {
           step.status = 'failed';
-          appendToolResult(thread, step, error instanceof Error ? error.message : 'Orbit could not read that skill.');
+          appendToolResult(thread, step, error instanceof Error ? error.message : 'Pagoda could not read that skill.');
         }
         return 'next';
       }
@@ -1271,7 +1271,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         return 'next';
       }
       if (step.name === 'browse_page') {
-        // Check the address before the owner sees it, so the card only ever offers a page Orbit would open.
+        // Check the address before the owner sees it, so the card only ever offers a page Pagoda would open.
         const checked = checkBrowseUrl(String(step.params.url));
         if ('error' in checked) {
           step.status = 'blocked';
@@ -1323,7 +1323,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           step.changes = [await previewWrite(scope, String(step.params.path), String(step.params.text ?? step.params.replace), step.name === 'edit_file' ? String(step.params.find) : undefined)];
         } catch (error) {
           step.status = 'failed';
-          appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'Orbit could not preview the requested file.');
+          appendToolResult(thread, step, error instanceof Error && !('code' in error) ? error.message : 'Pagoda could not preview the requested file.');
         }
         if (step.status !== 'pending') return 'refused';
         if (policy !== 'allow' || requiresReview(step.changes![0].path)) return 'stop';
@@ -1401,7 +1401,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           let call: ReturnType<typeof parseTool>;
           try { call = parseTool('', [raw], allowed.filter(pageGuard(thread).offers)); } catch (error) {
             refused++;
-            answerCall(thread, raw.id, error instanceof Error ? error.message : 'Orbit could not read this call.');
+            answerCall(thread, raw.id, error instanceof Error ? error.message : 'Pagoda could not read this call.');
             continue;
           }
           const outcome = await takeCall(call!, assistant, reads.get(raw.id));
@@ -1516,7 +1516,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           publishWatch();
         }
         const checkDispatch = () => {
-          // A click on Resume or Continue is its own yes. Only what Orbit repeats by itself needs the switch.
+          // A click on Resume or Continue is its own yes. Only what Pagoda repeats by itself needs the switch.
           if (pendingNudge && !asked && !enabled() || ((resumed && resume?.launches) || stalls) && !mayResend()) controller.abort();
           budget.throwIfAborted();
         };
@@ -1683,10 +1683,10 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
           else {
             assistant.error = stalled ? 'The model stopped responding. Try again.'
               : error instanceof SaveError ? error.message
-              : error instanceof Error ? friendlyError(error, connection.name).message : 'Orbit could not finish the reply. Try again.';
+              : error instanceof Error ? friendlyError(error, connection.name).message : 'Pagoda could not finish the reply. Try again.';
             if (stalled && mayResend() && thread.resume && !resume?.launches && stalls === stallRetries) {
               thread.resume.stalled = true;
-              assistant.error = 'The model stopped responding. Orbit will retry once when you reopen it.';
+              assistant.error = 'The model stopped responding. Pagoda will retry once when you reopen it.';
               keepJournal = true;
             }
           }
@@ -1765,7 +1765,7 @@ async function recoverChats() {
         const message = thread.messages.at(-1);
         if (!closingUploads && message?.id === request.entry.messageId) {
           message.status = 'error';
-          message.error = 'Orbit could not resume this reply. Check your connection and try again.';
+          message.error = 'Pagoda could not resume this reply. Check your connection and try again.';
           delete thread.resume;
           await persist().catch(() => undefined);
         }
@@ -1867,13 +1867,13 @@ async function startBridge() {
     config = await loadBridgeConfig(directory);
     identity = await loadIdentity(() => storage.key('phone-identity'), value => storage.storeKey('phone-identity', value), config.devices.length > 0);
   } catch (error) {
-    bridgeError = error instanceof KeyStoreError || (error instanceof Error && error.message.startsWith('Orbit could not')) ? error.message
-      : process.platform === 'linux' ? 'Orbit could not save the phone key, so phone access is unavailable.'
+    bridgeError = error instanceof KeyStoreError || (error instanceof Error && error.message.startsWith('Pagoda could not')) ? error.message
+      : process.platform === 'linux' ? 'Pagoda could not save the phone key, so phone access is unavailable.'
       : 'Windows could not protect the phone key, so phone access is unavailable.';
     return;
   }
   phoneHost = new PhoneHost({
-    name: () => hostname().slice(0, 60) || 'Orbit PC',
+    name: () => hostname().slice(0, 60) || 'Pagoda PC',
     version: () => app.getVersion(),
     threads: () => state.threads,
     busy: thread => streams.has(thread.id) || sending.has(thread.id) || commands.has(thread.id),
@@ -1881,7 +1881,7 @@ async function startBridge() {
     async create(folder) {
       const scope = await Workspace.open(folder.path);
       if (!bridge?.allows(scope.directory)) throw new Error('This folder is not shared with your phone.');
-      // Shared before Orbit asked about folders.
+      // Shared before Pagoda asked about folders.
       if (!trustOf(state.folderTrust, scope)) { rememberTrust(scope, 'trusted'); tellAllowed(); }
       const thread: Thread = { id: randomUUID(), title: 'New task', mode: 'plan', created: Date.now(), updated: Date.now(), messages: [],
         workspace: scope.directory, workspaceId: scope.id };
@@ -1930,7 +1930,7 @@ async function startBridge() {
         update: () => requireFleet().lead.update('phone'),
         closing: () => requireFleet().lead.closing(),
         startShared: (input, grant, cleared, picture) => {
-          if (trustOf(state.folderTrust, { id: grant.workspaceId, directory: grant.path }) === 'read-only') throw new Error('This folder is read-only in Orbit. Change that on the PC first.');
+          if (trustOf(state.folderTrust, { id: grant.workspaceId, directory: grant.path }) === 'read-only') throw new Error('This folder is read-only in Pagoda. Change that on the PC first.');
           return requireFleet().lead.startShared(input, grant, cleared, picture);
         },
         get looks() { return requireFleet().lead.looks; },
@@ -1952,7 +1952,7 @@ async function startBridge() {
 
 let linuxBridge: Promise<void> | undefined;
 /**
- * On Linux, opening the phone key can bring up the key store's own unlock window. The Orbit window never
+ * On Linux, opening the phone key can bring up the key store's own unlock window. The Pagoda window never
  * waits for it, and someone who has not used a phone sees it only after opening the Phone page.
  */
 async function startLinuxBridge(asked: boolean) {
@@ -1987,7 +1987,7 @@ function requireFleet(): FleetService {
 }
 
 function requireGithub(): GithubWorks {
-  if (!github) throw new Error('Orbit is still starting. Try again in a moment.');
+  if (!github) throw new Error('Pagoda is still starting. Try again in a moment.');
   return github;
 }
 
@@ -1997,7 +1997,7 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
       (use !== 'quick' && use !== 'companion' && window?.webContents === contents)
       || ((use === 'quick' || use === 'either') && quickWindow.controlled(contents))
       || ((use === 'drive' || use === 'companion') && companion.controlled(contents)));
-    if (!trusted) return { ok: false, error: 'Orbit rejected this request.' };
+    if (!trusted) return { ok: false, error: 'Pagoda rejected this request.' };
     try { return { ok: true, value: await handle(...args) }; }
     catch (error) {
       const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error)
@@ -2005,7 +2005,7 @@ function channel(channelName: string, handle: (...args: unknown[]) => unknown, u
         ?? setupFailure(channelName, error);
       if (keyedFailure) return keyedFailure;
       if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };
-      return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };
+      return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Pagoda could not complete this operation. Try again.' };
     }
   });
 }
@@ -2291,7 +2291,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (!owner?.isFocused() || !update?.ready || typeof hasDrafts !== 'boolean') throw new Error('No update is ready.');
     if (hasDrafts || (storage.draftsReadOnly && (drafts.chatDrafts.length || drafts.quickDraft))) {
       const result = await dialog.showMessageBox(owner, {
-        type: 'question', title: nativeText('Restart Orbit'), message: nativeText('Unsaved text and attachments will be lost.'),
+        type: 'question', title: nativeText('Restart Pagoda'), message: nativeText('Unsaved text and attachments will be lost.'),
         buttons: [nativeText('Cancel'), nativeText('Restart to update')], defaultId: 0, cancelId: 0,
       });
       if (result.response !== 1) return;
@@ -2425,7 +2425,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const thread = findThread(threadId);
     const step = thread.steps?.find(item => item.id === expectText(id, 128));
     if (step?.status !== 'pending' || step.name !== 'run_command' || !step.standing || thread.mode !== 'act' || !thread.workspaceId
-      || !grantScope(step.params.command, step.risks)) throw new Error('Orbit can’t allow this for the project. Choose another answer.');
+      || !grantScope(step.params.command, step.risks)) throw new Error('Pagoda can’t allow this for the project. Choose another answer.');
     return decideTool(thread, step, true, feedback === undefined ? '' : expectText(feedback, 2000, true), false, undefined, undefined, 'project');
   });
   channel('removeGrant', id => grants.remove(expectText(id, 128)));
@@ -2674,7 +2674,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const branch = !uncommitted.text.trim() && !uncommitted.skipped.length ? await gitBranchReviewDiff(directory) : undefined;
     const diff = branch ?? uncommitted;
     if (!diff.text.trim()) {
-      throw new Error(diff.skipped.length ? 'Only files Orbit keeps private have changes, so there is nothing to review.'
+      throw new Error(diff.skipped.length ? 'Only files Pagoda keeps private have changes, so there is nothing to review.'
         : 'There are no uncommitted changes, and this branch has no commits of its own to review.');
     }
     const connection = selectedModel(thread, chatConnection(thread));
@@ -2774,7 +2774,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('remember', async value => {
     const text = expectText(value, 300).trim();
-    if (!text) throw new Error('Enter something for Orbit to remember.');
+    if (!text) throw new Error('Enter something for Pagoda to remember.');
     const item = { id: randomUUID(), text, created: Date.now() };
     relayReviews.invalidate();
     state.memory = [item, ...(state.memory ?? [])];
@@ -2784,7 +2784,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('workspace', async id => {
     const thread = findThread(id);
     if (thread.mode !== 'plan' || thread.workspace || thread.messages.length || fixtureMode || !window) throw new Error('Open a new task to choose a different workspace.');
-    const selection = await dialog.showOpenDialog(window, { title: nativeText('Choose an Orbit workspace'), properties: ['openDirectory'] });
+    const selection = await dialog.showOpenDialog(window, { title: nativeText('Choose a Pagoda workspace'), properties: ['openDirectory'] });
     if (selection.canceled || !selection.filePaths[0]) return thread;
     const scope = await Workspace.open(selection.filePaths[0]);
     if (!trustOf(state.folderTrust, scope) && !await askTrust(scope, 'first')) return thread;
@@ -2812,7 +2812,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('reviewPlugin', async () => {
     if (fixtureMode) return pluginFixtures.review;
     if (!window) return undefined;
-    const selected = await dialog.showOpenDialog(window, { title: nativeText('Choose an Orbit plugin folder'), properties: ['openDirectory'] });
+    const selected = await dialog.showOpenDialog(window, { title: nativeText('Choose a Pagoda plugin folder'), properties: ['openDirectory'] });
     if (selected.canceled || !selected.filePaths[0]) return undefined;
     const review = await reviewPlugin(app.getPath('userData'), selected.filePaths[0]);
     pendingPlugin = { folder: selected.filePaths[0], digest: review.digest };
@@ -3010,7 +3010,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   // Only a click or typing in the main window reaches these. No chat, page, file, worker or phone has a route here.
   const agentChannel = (name: string, act: (...args: unknown[]) => unknown, focused = true) => channel(name, async (...args) => {
-    if (focused && !fixtureMode && !window?.isFocused()) throw new Error('Do this in Orbit on the PC.');
+    if (focused && !fixtureMode && !window?.isFocused()) throw new Error('Do this in Pagoda on the PC.');
     await act(...args);
     return settingsAgent.status();
   });
@@ -3034,7 +3034,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   });
   channel('checkUpdates', async value => {
     if (typeof value !== 'boolean') throw new Error('Choose on or off.');
-    if (!await updatable) throw new Error('This copy of Orbit does not update itself.');
+    if (!await updatable) throw new Error('This copy of Pagoda does not update itself.');
     await saveUpdateChoice(value);
   });
   channel('approveReads', async value => {
@@ -3084,7 +3084,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const scope = await taskWorkspace(thread), head = await gitHead(scope.directory);
     for (const change of changes) {
       try { await currentMatches(scope, change); }
-      catch { throw new Error('A file was edited after Orbit changed it. Undo it there, or ask Orbit to change it back.'); }
+      catch { throw new Error('A file was edited after Pagoda changed it. Undo it there, or ask Pagoda to change it back.'); }
     }
     if (!current()) throw new Error('The task changed. Open the review again.');
     const step: ToolStep = { id: randomUUID(), name: 'restore', params: {}, status: 'running', changes, decision: 'once', ...(head ? { head } : {}), turn };
@@ -3212,8 +3212,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('confirmHistory', token => historyReview.confirm(expectText(token, 64), state, next => storage.write(next)));
   channel('importBackup', async () => {
     if (!window || fixtureMode) return undefined;
-    const selected = await dialog.showOpenDialog(window, { title: nativeText('Open an Orbit chat backup'), properties: ['openFile'],
-      filters: [{ name: nativeText('Orbit chat backup'), extensions: ['json'] }] });
+    const selected = await dialog.showOpenDialog(window, { title: nativeText('Open a Pagoda chat backup'), properties: ['openFile'],
+      filters: [{ name: nativeText('Pagoda chat backup'), extensions: ['json'] }] });
     if (selected.canceled || !selected.filePaths[0]) return undefined;
     const source = selected.filePaths[0];
     if (isSecret(basename(source))) throw new LibraryFileImportProblem('libraryFileImport.sensitiveFile');
@@ -3242,7 +3242,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     await persist();
     return { added: merged.added, title: chat.title, id: chat.id, data: state };
   });
-  const onPc = () => { if (!window?.isFocused()) throw new Error('Do this in Orbit on the PC.'); };
+  const onPc = () => { if (!window?.isFocused()) throw new Error('Do this in Pagoda on the PC.'); };
   channel('phoneStatus', opened => {
     if (opened === true && process.platform === 'linux' && !fixtureMode && !fleetLeadNativeProof) void startLinuxBridge(true);
     return phoneStatus();
@@ -3301,7 +3301,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('phoneRevoke', async id => { await requireBridge().revoke(expectText(id, 64)); return phoneStatus(); });
   channel('phoneAddFolder', async () => {
     const shared = requireBridge();
-    if (!window) throw new Error('Open Orbit first.');
+    if (!window) throw new Error('Open Pagoda first.');
     const selection = await dialog.showOpenDialog(window, { title: nativeText('Choose a folder your phone can work in'), properties: ['openDirectory'] });
     if (selection.canceled || !selection.filePaths[0]) return phoneStatus();
     const scope = await Workspace.open(selection.filePaths[0]);
@@ -3465,7 +3465,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetRestoreCopy', id => requireFleet().restoreCopy(id));
   channel('fleetConcurrency', value => requireFleet().setConcurrency(value));
   channel('mcpStatus', () => fixtureMode ? { servers: [{ name: 'Field guide', command: 'guide', tools: ['lookup', 'tides'] },
-    { name: 'Team docs', command: 'https://docs.example.com/mcp', transport: 'http', signIn: 'needed', error: 'Team docs needs you to sign in. Choose Sign in in Settings, then approve Orbit in your browser.' }], problems: [] } : requireMcp().status());
+    { name: 'Team docs', command: 'https://docs.example.com/mcp', transport: 'http', signIn: 'needed', error: 'Team docs needs you to sign in. Choose Sign in in Settings, then approve Pagoda in your browser.' }], problems: [] } : requireMcp().status());
   /** A server that was just checked may describe its tools differently than when the owner allowed them. */
   async function recheck(server: McpServerStatus): Promise<McpServerStatus> {
     const tools = (await requireMcp().discover()).filter(tool => tool.server === server.name);
@@ -3547,7 +3547,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (thread.temporary) throw new Error('This temporary chat will not be saved.');
     const index = thread.messages.findIndex(item => item.id === expectText(answerId, 128));
     const result = index > 0 ? screenshotResult(thread.id, thread.messages[index - 1], thread.messages[index]) : undefined;
-    if (!result) throw new Error('This reply has no table Orbit can save.');
+    if (!result) throw new Error('This reply has no table Pagoda can save.');
     if (!window || fixtureMode) return undefined;
     const file = screenshotFile(result);
     const csv = result.kind === 'receipts';
@@ -3575,7 +3575,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('proposeDocument', async (value, format, name) => {
     const text = expectText(value, 1_000_000), office = (['slides', 'sheets'] as const).find(kind => officeFormats[kind] === format);
     if (format !== 'pdf' && format !== 'docx' && format !== 'pptx' && format !== 'xlsx') throw new Error('Unknown export format.');
-    if (office && officeSpec(office, text) instanceof Error) throw new Error('Orbit couldn’t make this file. Try again, or save a shorter part.');
+    if (office && officeSpec(office, text) instanceof Error) throw new Error('Pagoda couldn’t make this file. Try again, or save a shorter part.');
     const markdown = office ? text : withoutTags(text);
     const heading = name === undefined ? undefined : expectText(name, 1000);
     if (!window || fixtureMode) return undefined;
@@ -3594,7 +3594,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     if (!approved) return;
     const data = await proposal.text;
     try { await writeFile(proposal.path, data, { encoding: 'utf8', flag: 'wx' }); }
-    catch { throw new Error('Orbit couldn’t save a new file at that destination. Choose an unused name.'); }
+    catch { throw new Error('Pagoda couldn’t save a new file at that destination. Choose an unused name.'); }
   });
   channel('addImage', (name, bytes, threadId) => addTrackedUpload(uploads.add(name, bytes, true,
     threadId !== undefined && Boolean(findThread(threadId).temporary))));
@@ -3713,7 +3713,7 @@ async function describeWindow(thread: Thread, message: Message, connection: Conn
     const answer = await drive.answer(connection, (id, binding) => storage.key(id, binding), controller.signal, {
       async consent(recipient) {
         const choice = await dialog.showMessageBox(owner, {
-          type: 'question', title: nativeText('Ask about this window'), message: nativeText('Share the window behind Orbit once?'),
+          type: 'question', title: nativeText('Ask about this window'), message: nativeText('Share the window behind Pagoda once?'),
           detail: nativeText('This sends a masked screenshot and short control labels to {0}. No typing or clicking. Only the question and answer are saved in this chat.', recipient),
           buttons: [nativeText('Cancel'), nativeText('Share once')], defaultId: 0, cancelId: 0,
         });
@@ -3823,7 +3823,7 @@ async function sendPhotos(thread: Thread, question: string, connection: Connecti
     }
     thread.updated = Date.now();
     try { await persist(); } catch {
-      answer.text += '\n\nOrbit could not save this result. Copy it before closing the chat.';
+      answer.text += '\n\nPagoda could not save this result. Copy it before closing the chat.';
     }
     return thread;
   } finally {
@@ -4016,7 +4016,7 @@ function makeWindow() {
   result.on('page-title-updated', event => { event.preventDefault(); result.setTitle(waiting.title); });
   result.webContents.on('context-menu', (_event, params) => {
     const problem = () => {
-      if (!result.isDestroyed()) void dialog.showMessageBox(result, { type: 'warning', title: 'Orbit', message: nativeText('Orbit could not save this picture.') });
+      if (!result.isDestroyed()) void dialog.showMessageBox(result, { type: 'warning', title: 'Pagoda', message: nativeText('Pagoda could not save this picture.') });
     };
     const template = contextMenu(params, state?.spellcheck === true, {
       replace: word => result.webContents.replaceMisspelling(word),
@@ -4188,11 +4188,11 @@ async function captureQuick(destination: string) {
       if (width !== 640 || height < 72 || height > 480) throw new Error('Quick ask window did not fit its content.');
       const image = await captureFixture(panel, width, height);
       await writeFile(join(destination, 'quick-ask-' + name + '.png'), image);
-      await contents.executeJavaScript("Array.from(document.querySelectorAll('.quick-actions button')).find(button => button.textContent === 'Open in Orbit').click()");
+      await contents.executeJavaScript("Array.from(document.querySelectorAll('.quick-actions button')).find(button => button.textContent === 'Open in Pagoda').click()");
       const attempts = 80;
       for (let attempt = 0; attempt < attempts; attempt++) {
         if (await window.webContents.executeJavaScript("document.querySelector('.user-bubble')?.textContent.includes('tide pool visit')")) break;
-        if (attempt === attempts - 1) throw new Error('Open in Orbit did not focus the saved chat.');
+        if (attempt === attempts - 1) throw new Error('Open in Pagoda did not focus the saved chat.');
         await new Promise(resolve => setTimeout(resolve, 25));
       }
     } finally { quickWindow.close(); window.destroy(); window = undefined; }
@@ -4519,7 +4519,7 @@ async function captureFixture(browser: BrowserWindow, width = 1280, height = 800
   const png = captureScale === 2
     ? await captureHiDpiFixture(contents, width, height)
     : (await new Promise<import('electron').NativeImage>((accept, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Orbit could not paint the fixture.')), 5000);
+      const timeout = setTimeout(() => reject(new Error('Pagoda could not paint the fixture.')), 5000);
       contents.once('paint', (_event, _area, frame) => { clearTimeout(timeout); accept(frame); });
       contents.invalidate();
     })).toPNG();
@@ -4569,8 +4569,8 @@ async function ready() {
   if (!fixtureMode) {
     diagnostics = new DesktopDiagnostics(join(app.getPath('userData'), 'orbit.log'));
     crashes = new CrashReports(join(app.getPath('userData'), 'crash-report.txt'),
-      'Orbit ' + app.getVersion() + ', ' + process.platform + ' ' + process.getSystemVersion() + ' ' + process.arch);
-    // A dump with no closing line in the log means Orbit itself went down, with no chance to write a report.
+      'Pagoda ' + app.getVersion() + ', ' + process.platform + ' ' + process.getSystemVersion() + ' ' + process.arch);
+    // A dump with no closing line in the log means Pagoda itself went down, with no chance to write a report.
     const closed = diagnostics.recent(1).every(line => line.endsWith(' desktop-closed'));
     if (takeDumps(app.getPath('crashDumps')) && !closed && !crashes.pending) crashes.record('main-crashed');
     diagnostics.record('desktop-started');
@@ -4639,7 +4639,7 @@ async function ready() {
     savedKeys: settingsKeys(() => state.connections, (id, binding) => storage.key(id, binding)),
     onError: () => diagnostics?.record('fleet-failed'),
     picture: bytes => {
-      const unreadable = 'Orbit can’t read this screenshot. Send a PNG or JPEG.';
+      const unreadable = 'Pagoda can’t read this screenshot. Send a PNG or JPEG.';
       const size = uploadImageDimensions(bytes);
       if (!size || Math.max(size.width, size.height) > 8192 || size.width * size.height > 40_000_000) throw new Error(unreadable);
       const image = nativeImage.createFromBuffer(bytes);
@@ -4661,7 +4661,7 @@ async function ready() {
     workers: { start: async input => (await tasks.createPullTask(input)).id, task: id => tasks.snapshot().tasks.find(task => task.id === id),
       resume: id => tasks.control(id, 'resume'), stop: id => tasks.control(id, 'stop'), end: id => tasks.finishCopy(id, 'discard') },
     onError: () => diagnostics?.record('fleet-failed'),
-    allowed: scope => { if (trustOf(state.folderTrust, scope) === 'read-only') throw new Error('This folder is read-only in Orbit. Change that on the PC first.'); } });
+    allowed: scope => { if (trustOf(state.folderTrust, scope) === 'read-only') throw new Error('This folder is read-only in Pagoda. Change that on the PC first.'); } });
   if (!fixtureMode) await github.load();
   if (fixtureMode) fleet.useFixture(fleetFixture(Date.now()));
   if (!fixtureMode) await fleet.start().catch(() => diagnostics?.record('fleet-failed'));
@@ -4693,7 +4693,7 @@ async function ready() {
     // The saved accent, so the opening screen never shows another one first.
     await window.loadURL(origin + '/?accent=' + state.accent);
     if (storage.draftsReadOnly && !storage.sessionOnly) {
-      offerReload(window, 'Orbit couldn’t open saved drafts. Copy any new drafts before closing Orbit, then try again.', undefined, 'Close');
+      offerReload(window, 'Pagoda couldn’t open saved drafts. Copy any new drafts before closing Pagoda, then try again.', undefined, 'Close');
     }
     if (state.zoom && zoomLevels.includes(state.zoom)) window.webContents.setZoomFactor(state.zoom);
     void recoverChats().catch(() => undefined);
@@ -4721,7 +4721,7 @@ async function offerCrashReport() {
   const report = crashes?.pending;
   if (!report || !window || window.isDestroyed()) return;
   const { response } = await dialog.showMessageBox(window, {
-    type: 'question', title: 'Orbit', message: nativeText('Orbit had a problem last time. Send a report?'),
+    type: 'question', title: 'Pagoda', message: nativeText('Pagoda had a problem last time. Send a report?'),
     detail: nativeText('It says what failed and where in the app, and nothing from your chats, files or keys. You can read and change it before it is sent. GitHub issues are public.') + '\n\n' + report.slice(0, 900),
     buttons: [nativeText('Don’t send'), nativeText('Report on GitHub'), nativeText('Send by email')], defaultId: 0, cancelId: 0, noLink: true,
   });
@@ -4734,8 +4734,8 @@ async function askUpdateQuestion() {
   if (!window || window.isDestroyed()) return -1;
   // The first button is the one Enter presses, so it is the one that contacts nobody.
   const { response } = await dialog.showMessageBox(window, {
-    type: 'question', title: 'Orbit', message: nativeText('Should Orbit check for updates?'),
-    detail: nativeText('Orbit would ask GitHub for a newer release at each start and every four hours, and download it. GitHub sees your IP address. Nothing is installed until you choose to restart. You can change this in Settings.'),
+    type: 'question', title: 'Pagoda', message: nativeText('Should Pagoda check for updates?'),
+    detail: nativeText('Pagoda would ask GitHub for a newer release at each start and every four hours, and download it. GitHub sees your IP address. Nothing is installed until you choose to restart. You can change this in Settings.'),
     buttons: [nativeText('Don’t check'), nativeText('Check for updates')], defaultId: 0, cancelId: 2, noLink: true,
   });
   return response;
@@ -4750,7 +4750,7 @@ function offerReload(target: BrowserWindow, message: string, reload: string | un
   if (now - (shownProblems.get(message) ?? 0) < 60_000) return;
   shownProblems.set(message, now);
   const buttons = (reload ? [reload, dismiss] : [dismiss]).map(label => nativeText(label));
-  void dialog.showMessageBox(target, { type: 'warning', title: 'Orbit', message: nativeText(message), buttons, defaultId: dismiss === 'Wait' ? 1 : 0,
+  void dialog.showMessageBox(target, { type: 'warning', title: 'Pagoda', message: nativeText(message), buttons, defaultId: dismiss === 'Wait' ? 1 : 0,
     cancelId: buttons.length - 1, noLink: true })
     .then(({ response }) => {
       if (target.isDestroyed()) return;
@@ -4762,20 +4762,20 @@ function offerReload(target: BrowserWindow, message: string, reload: string | un
 function mainFailure(event: DiagnosticEvent, reason?: unknown) {
   // persist() already counted a failed save.
   if (!(reason instanceof SaveError)) { diagnostics?.record(event); crashes?.record(event, reason); }
-  // Once the window is up, a stray error should not close Orbit and lose what is on screen.
+  // Once the window is up, a stray error should not close Pagoda and lose what is on screen.
   if (event !== 'startup-failed' && window && !window.isDestroyed() && !fixtureMode) {
     if (reason instanceof SaveError) offerReload(window, reason.message, undefined, 'Close');
     else offerReload(window, mainProblemMessage, 'Reload', 'Keep working');
     return;
   }
-  if (fixtureMode) process.stderr.write('Orbit could not complete the screenshot fixture.\n');
-  else process.stderr.write('Orbit could not start. Details are in ' + join(app.getPath('userData'), 'orbit.log') + '.\n');
+  if (fixtureMode) process.stderr.write('Pagoda could not complete the screenshot fixture.\n');
+  else process.stderr.write('Pagoda could not start. Details are in ' + join(app.getPath('userData'), 'orbit.log') + '.\n');
   app.exit(1);
 }
 
 const headless = fixtureMode ? undefined : parseHeadlessArgs(process.argv);
 if (headless) {
-  // A headless run opens no window and takes no single-instance lock, so it works while Orbit is open.
+  // A headless run opens no window and takes no single-instance lock, so it works while Pagoda is open.
   if ('error' in headless) {
     process.stderr.write(headless.error + '\n');
     app.exit(1);
@@ -4790,7 +4790,7 @@ if (headless) {
       return runHeadless(headless, {
         userData: app.getPath('userData'),
         makeFleet: directory => new FleetService({ directory, userData: app.getPath('userData'), pageReader: () => pageReader, secrets: {
-          store: async () => { throw new Error('Add keys in the Orbit window.'); },
+          store: async () => { throw new Error('Add keys in the Pagoda window.'); },
           read: (id, binding) => keys.key(id, binding),
           forget: async () => undefined,
         }, savedKeys: settingsKeys(() => connections, (id, binding) => keys.key(id, binding)) }),
@@ -4800,7 +4800,7 @@ if (headless) {
     }).then(code => app.exit(code), () => app.exit(1));
   }
 } else if (!fixtureMode && !app.requestSingleInstanceLock()) {
-  process.stderr.write('Orbit is already open for this profile. Close that window, or start again with --user-data-dir=<an absolute folder> for a separate profile.\n');
+  process.stderr.write('Pagoda is already open for this profile. Close that window, or start again with --user-data-dir=<an absolute folder> for a separate profile.\n');
   app.exit(1);
 } else {
   // Dumps stay on this PC and are deleted at the next start.

@@ -7,8 +7,8 @@ const app = (named: boolean, ...path: string[]) => ({ isPackaged: named, getAppP
 
 it('counts every package as packaged, also when the program is still named Electron', () => {
   expect(isPackaged(app(false, 'opt', 'orbit-desktop', 'resources', 'app.asar'))).toBe(true);
-  expect(isPackaged(app(false, 'Applications', 'Orbit Desktop.app', 'Contents', 'Resources', 'app.asar'))).toBe(true);
-  expect(isPackaged(app(true, 'Orbit', 'resources', 'app.asar'))).toBe(true);
+  expect(isPackaged(app(false, 'Applications', 'Pagoda Desktop.app', 'Contents', 'Resources', 'app.asar'))).toBe(true);
+  expect(isPackaged(app(true, 'Pagoda', 'resources', 'app.asar'))).toBe(true);
 });
 
 it('counts a source folder as unpackaged', () => {

@@ -7,8 +7,8 @@ import type { Connection, ReplyUsage } from '../shared';
 export const pictureIssues = {
   refused: 'The provider refused to make this picture. Describe it differently, then try again.',
   missing: 'The provider answered without a picture. It may still charge for the request.',
-  tooLarge: 'The picture was too large for Orbit to receive. The provider may still charge for it.',
-  notSaved: 'The picture was made, but Orbit couldn’t save it on this PC. Free up some space first.',
+  tooLarge: 'The picture was too large for Pagoda to receive. The provider may still charge for it.',
+  notSaved: 'The picture was made, but Pagoda couldn’t save it on this PC. Free up some space first.',
 } as const;
 
 /** A picture that failed after the service may have charged for it. */

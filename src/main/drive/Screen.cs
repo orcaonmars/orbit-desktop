@@ -20,7 +20,7 @@ internal sealed class Indicator : Form {
         get { var p = base.CreateParams; p.ExStyle |= 0x08080020; return p; }
     }
     internal readonly Label Status = new Label {
-        Text = "Orbit Drive   /   " + Drive.T("Screen on"), Dock = DockStyle.Fill,
+        Text = "Pagoda Drive   /   " + Drive.T("Screen on"), Dock = DockStyle.Fill,
         TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false
     };
     internal Indicator() {
@@ -82,7 +82,7 @@ internal sealed class GuideFrame : Form {
     }
 }
 
-// A still line along the edge of the screen that Orbit is using. Only the line exists: the region cuts
+// A still line along the edge of the screen that Pagoda is using. Only the line exists: the region cuts
 // the middle out, so there is nothing there to cover an app or take a click.
 internal sealed class ControlFrame : Form {
     internal const int Line = 3;
@@ -95,7 +95,7 @@ internal sealed class ControlFrame : Form {
         edge.Exclude(new Rectangle(line, line, size.Width - 2 * line, size.Height - 2 * line));
         return edge;
     }
-    // Six hex digits from Orbit's palette. Anything else keeps the default.
+    // Six hex digits from Pagoda's palette. Anything else keeps the default.
     internal static Color Accent(string value) {
         if (value == null || !Regex.IsMatch(value, @"^[0-9A-Fa-f]{6}\z")) value = "FFC53D";
         return Color.FromArgb(255, Color.FromArgb(Convert.ToInt32(value, 16)));
@@ -113,11 +113,11 @@ internal sealed class ControlFrame : Form {
 }
 
 internal static partial class Drive {
-    // Overlay captions follow the language Orbit passes in ORBIT_LANGUAGE. App names and control labels stay as read.
+    // Overlay captions follow the language Pagoda passes in ORBIT_LANGUAGE. App names and control labels stay as read.
     static bool chinese = Environment.GetEnvironmentVariable("ORBIT_LANGUAGE") == "zh-CN";
     static readonly Dictionary<string, string> Chinese = new Dictionary<string, string> {
         {"Screen on", "屏幕会话已开启"}, {"Full auto", "全自动"},
-        {"App behind Orbit", "Orbit 后方的应用"},
+        {"App behind Pagoda", "Pagoda 后方的应用"},
         {"Guide", "引导"},
         {"Dry-run", "仅预演"},
         {"Pointer-free", "不移动指针"},
@@ -180,12 +180,12 @@ internal static partial class Drive {
         finally { if (input != IntPtr.Zero) CloseDesktop(input); }
     }
     // Shells, system tools, sign-in and permission prompts, password managers, remote sessions and
-    // Orbit itself. Matches neverDriven in apps.ts. Refused before a single control is read.
+    // Pagoda itself. Matches neverDriven in apps.ts. Refused before a single control is read.
     static readonly HashSet<string> Never = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
         "cmd","powershell","pwsh","WindowsTerminal","wt","OpenConsole","conhost","regedit","mmc","taskmgr",
         "consent","LogonUI","LockApp","CredentialUIBroker","SecHealthUI","SecurityHealthHost",
         "UserAccountControlSettings","KeePass","KeePassXC","1Password","Bitwarden","Dashlane","LastPass","Enpass",
-        "mstsc","msrdc","Orbit","OrbitDrive","OrbitSnip","electron"
+        "mstsc","msrdc","Pagoda","Orbit","OrbitDrive","OrbitSnip","electron"
     };
     static readonly Dictionary<string, string> Friendly = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
         {"CalculatorApp","Calculator"}, {"Notepad","Notepad"}, {"mspaint","Paint"}, {"explorer","File Explorer"},
@@ -239,7 +239,7 @@ internal static partial class Drive {
         public bool focused;
         internal string identity, type;
         internal bool guarded, withheld, instruction;
-        // Every step on a withheld control is refused, so Orbit must not offer it to a model.
+        // Every step on a withheld control is refused, so Pagoda must not offer it to a model.
         public bool hidden { get { return withheld; } }
         internal Point Center { get { return new Point(x + width / 2, y + height / 2); } }
     }
@@ -270,7 +270,7 @@ internal static partial class Drive {
         return null;
     }
     internal static bool Editor(Target t) { return t.kind == "text field" || t.kind == "document"; }
-    // Control names only. Orbit cleans them again and hides anything that looks private.
+    // Control names only. Pagoda cleans them again and hides anything that looks private.
     // Values, document text, help text, selection and window titles are never read.
     internal static string Label(string name) {
         // Formatting marks cannot reorder or conceal words in a local F8 prompt.
@@ -644,7 +644,7 @@ internal static partial class Drive {
             Desktop();
             Require(SetProcessDpiAwarenessContext(new IntPtr(-4)));
             indicator = new Indicator();
-            indicator.Status.Text = "Orbit Drive   /   " + (fullMode ? T("Full auto") + "   /   " : "") + T("Screen on") + "   /   " + (requestedApp == "any" ? T("App behind Orbit") : requestedApp)
+            indicator.Status.Text = "Pagoda Drive   /   " + (fullMode ? T("Full auto") + "   /   " : "") + T("Screen on") + "   /   " + (requestedApp == "any" ? T("App behind Pagoda") : requestedApp)
                 + (guideOnly ? "   /   " + T("Guide") : preview ? "   /   " + T("Dry-run") : semanticOnly ? "   /   " + T("Pointer-free") : "")
                 + "\n" + T(listen ? "Move to pause   /   Esc twice or say stop" : "Move to pause   /   Esc twice to stop");
             var watch = new System.Windows.Forms.Timer { Interval = 150 };

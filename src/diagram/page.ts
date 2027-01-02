@@ -21,8 +21,8 @@ function problemOf(error: unknown): DrawingProblem {
 }
 
 /**
- * Runs one drawing page. It sits in a sandbox with an opaque origin, no Orbit access and no network, and is allowed there by
- * its hash (src/main/diagram-page.ts). Orbit hears one of three words, the height, and for a mistake where it is.
+ * Runs one drawing page. It sits in a sandbox with an opaque origin, no Pagoda access and no network, and is allowed there by
+ * its hash (src/main/diagram-page.ts). Pagoda hears one of three words, the height, and for a mistake where it is.
  */
 export function drawPage(kind: DrawingKind, draw: Draw): void {
   if (window.orbitDrawers) { window.orbitDrawers[kind] = draw; return; }

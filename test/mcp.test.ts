@@ -28,8 +28,8 @@ describe('MCP stdio client', () => {
   it('calls a tool and returns its text', async () => {
     const mcp = client();
     await mcp.start();
-    const result = await mcp.callTool('echo', { text: 'hello from Orbit' });
-    expect(result).toEqual({ text: 'hello from Orbit', isError: false });
+    const result = await mcp.callTool('echo', { text: 'hello from Pagoda' });
+    expect(result).toEqual({ text: 'hello from Pagoda', isError: false });
     expect((await mcp.callTool('shout', { text: 'quiet' })).text).toBe('QUIET');
   });
 
@@ -120,7 +120,7 @@ describe('MCP settings and environment', () => {
     expect(parseMcpConfig('{}').servers).toEqual([]);
   });
 
-  it('never passes Orbit secrets or unrelated variables to a server', () => {
+  it('never passes Pagoda secrets or unrelated variables to a server', () => {
     const previous = process.env.ORBIT_TEST_SECRET;
     process.env.ORBIT_TEST_SECRET = 'sk-should-not-leak';
     try {

@@ -96,13 +96,13 @@ describe('Drive screen boundary', () => {
   });
 
   it('refuses always-refused programs, unknown kinds and invalid geometry', () => {
-    for (const change of [{ exe: 'WindowsTerminal.exe' }, { exe: 'powershell.EXE' }, { exe: 'Orbit.exe' }, { items: [] }, { png: png.slice(0, 40) },
+    for (const change of [{ exe: 'WindowsTerminal.exe' }, { exe: 'powershell.EXE' }, { exe: 'Pagoda.exe' }, { items: [] }, { png: png.slice(0, 40) },
       ...[{ kind: 'editor' }, { kind: 'window' }, { label: 'x'.repeat(101) }, { label: 'a\nb' }, { x: NaN }, { focused: 1 }].map(extra => ({ items: [{ ...item, ...extra }] }))]) {
       expect(() => decodeWindow({ ...raw, ...change }, true)).toThrow();
     }
   });
 
-  it('hides private-looking names but keeps their numbers so the helper and Orbit agree', () => {
+  it('hides private-looking names but keeps their numbers so the helper and Pagoda agree', () => {
     const names = ['Password', 'Card number 4111 1111', '338427511+orcaonmars@users.noreply.github.com', 'https://bank.example', '', '\u200b'];
     const items = [...names.map(label => ({ ...item, label })), { ...item, label: 'Equals' }];
     const reading = decodeWindow({ ...raw, items, png: '' }, false);
@@ -114,9 +114,9 @@ describe('Drive screen boundary', () => {
 
 it('requires the two-field identity and refuses blocked programs even if explicitly listed', () => {
   const reader = new ScreenReader();
-  const apps = { only: ['Calculator', 'Orbit'], never: [] };
+  const apps = { only: ['Calculator', 'Pagoda'], never: [] };
   expect(reader.identify({ app: 'Calculator', exe: 'CalculatorApp.exe' }, apps)).toEqual({ app: 'Calculator', exe: 'CalculatorApp.exe' });
-  for (const value of [{ app: 'Calculator' }, { app: 'Calculator', exe: 'CalculatorApp.exe', code: 1 }, { app: 'Tool', exe: 'tool' }, { app: 'Bad\u202ename', exe: 'bad.exe' }, null, { app: 'Orbit', exe: 'Orbit.exe' }, { app: 'Unknown', exe: 'Unknown.exe' }])
+  for (const value of [{ app: 'Calculator' }, { app: 'Calculator', exe: 'CalculatorApp.exe', code: 1 }, { app: 'Tool', exe: 'tool' }, { app: 'Bad\u202ename', exe: 'bad.exe' }, null, { app: 'Pagoda', exe: 'Pagoda.exe' }, { app: 'Unknown', exe: 'Unknown.exe' }])
     expect(() => reader.identify(value, apps)).toThrow();
   expect(() => reader.identify({ app: 'Calculator', exe: 'CalculatorApp.exe' }, { ...apps, never: ['CalculatorApp'] })).toThrow();
 });

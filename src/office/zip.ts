@@ -1,6 +1,6 @@
 import { zipSync } from 'fflate';
 
-/** Stands in for jszip, as much of it as the slide library uses. fflate, which Orbit has already, does the work. */
+/** Stands in for jszip, as much of it as the slide library uses. fflate, which Pagoda has already, does the work. */
 export default class SmallZip {
   private readonly files: Record<string, Uint8Array>;
   constructor(files?: Record<string, Uint8Array>, private readonly root = '') { this.files = files ?? {}; }

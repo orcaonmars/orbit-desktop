@@ -15,7 +15,7 @@ function checked(executable, args, options = {}) {
   return result.stdout ?? '';
 }
 
-if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('Orbit distribution currently targets Windows x64.');
+if (process.platform !== 'win32' || process.arch !== 'x64') throw new Error('Pagoda distribution currently targets Windows x64.');
 const version = JSON.parse(await readFile('package.json', 'utf8')).version;
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Expected a three-part Windows package version.');
 const { directory: releaseName, setup, zip } = windowsPackage(version);
@@ -30,11 +30,11 @@ const stage = await mkdtemp(join(cache, 'dist-'));
 const unpacked = join(stage, 'app');
 const payload = join(stage, 'payload.zip');
 const outputs = [{ name: setup, setup: true },
-  { name: 'Orbit-Portable-' + version + '-x64.exe', setup: false }];
+  { name: 'Pagoda-Portable-' + version + '-x64.exe', setup: false }];
 
 try {
   await cp(runtime, unpacked, { recursive: true, filter: includeInPayload });
-  await rename(join(unpacked, 'electron.exe'), join(unpacked, 'Orbit.exe'));
+  await rename(join(unpacked, 'electron.exe'), join(unpacked, 'Pagoda.exe'));
   const resources = join(unpacked, 'resources');
   const code = join(stage, 'code');
   await mkdir(code);
@@ -45,7 +45,7 @@ try {
   }));
   const integrity = join(stage, 'integrity.json');
   await writeFile(integrity, JSON.stringify([{ file: 'resources\\app.asar', alg: 'SHA256', value: await packApp(code, resources) }]));
-  // Orbit runs only from app.asar. This folder keeps the licenses readable, and the icon where existing
+  // Pagoda runs only from app.asar. This folder keeps the licenses readable, and the icon where existing
   // shortcuts, pinned ones included, already look for it.
   const app = join(resources, 'app');
   await mkdir(join(app, 'dist', 'ui'), { recursive: true });
@@ -57,8 +57,8 @@ try {
   const compiler = join(windows, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
   const brand = join(stage, 'Brand.exe');
   checked(compiler, ['/nologo', '/platform:x64', '/out:' + brand, resolve('packaging/Brand.cs')]);
-  checked(brand, [join(unpacked, 'Orbit.exe'), resolve('.cache/build/orbit.ico'), integrity]);
-  await setFuses(join(unpacked, 'Orbit.exe'));
+  checked(brand, [join(unpacked, 'Pagoda.exe'), resolve('.cache/build/orbit.ico'), integrity]);
+  await setFuses(join(unpacked, 'Pagoda.exe'));
   // Keep ordinary Deflate for both the .NET installer and Explorer. The stronger encoder
   // on the Windows runner saves several MB without dropping runtime files.
   const programs = process.env.ProgramFiles;

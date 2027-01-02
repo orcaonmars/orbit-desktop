@@ -17,7 +17,7 @@ import type { Thread, ToolStep } from '../src/shared';
 import * as en from '../src/ui/locales/en';
 import chinese from '../src/ui/locales/zh-CN';
 
-// Nothing here is ever run. Each case only asks what Orbit would decide.
+// Nothing here is ever run. Each case only asks what Pagoda would decide.
 const root = 'C:\\work\\demo';
 const encoded = (text: string) => Buffer.from(text, 'utf16le').toString('base64');
 
@@ -169,7 +169,7 @@ describe('commands that always need a person', () => {
     expect(review.blocked).toMatch(/^Blocked\./);
     expect(review.risks).toBeUndefined();
     // The last gate before a program starts. It refuses, so nothing is started.
-    await expect(runShellCommand(root, command, AbortSignal.abort(), () => {})).rejects.toThrow('Orbit never runs this, even with approval');
+    await expect(runShellCommand(root, command, AbortSignal.abort(), () => {})).rejects.toThrow('Pagoda never runs this, even with approval');
   });
 
   const asks = (['container', 'cluster', 'database', 'unclear', 'reset', 'hidden'] as const).flatMap(kind => dangerous[kind].map(command => [command, kind] as const));
@@ -504,7 +504,7 @@ describe('project folders', () => {
     const copy = path.join(base, name);
     expect(mainCopy(copy)).toBe(false);
     expect(sharedBranch(copy)).toBe(true);
-    const message = 'Blocked. Orbit never runs this, even with approval: ' + dangerReasons.reset + '.';
+    const message = 'Blocked. Pagoda never runs this, even with approval: ' + dangerReasons.reset + '.';
     for (const command of sharedReset) {
       expect(reviewTaskCommand(command, copy), command).toEqual({ blocked: message });
       expect(reviewShellCommand(command, copy, 'sh'), command).toEqual({ blocked: message });

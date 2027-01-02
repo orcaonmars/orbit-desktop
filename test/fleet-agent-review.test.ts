@@ -64,7 +64,7 @@ it('lets the task’s edit setting cover ordinary files in the copy and nothing 
   }
 });
 
-it('refuses what Orbit’s own workers could not do, with a reason', async () => {
+it('refuses what Pagoda’s own workers could not do, with a reason', async () => {
   await symlink(join(base, 'copy-other'), join(copy, 'out'), process.platform === 'win32' ? 'junction' : 'dir');
   const run = (command: unknown, more = {}) => ({ kind: 'execute', rawInput: { command, ...more } });
   const refused: [object, string][] = [

@@ -80,7 +80,7 @@ await run('pictures', async (client, page) => {
 .name { position: absolute; left: 40px; top: 34px; display: flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 600 } .name img { width: 29px }
 .words { position: absolute; left: 40px; top: 172px } h1 { font-size: 38px; line-height: 1.16; font-weight: 600; letter-spacing: -.02em } .words p { margin-top: 18px; font-size: 18px; color: #a5abb2 }
 .fine { position: absolute; left: 40px; bottom: 32px; font-size: 14px; color: #a5abb2 } .app { position: absolute; right: 28px; top: 10px; border-radius: 12px; outline: 1px solid #2a2d31 }
-</style><div class="name"><img src="${pathToFileURL(resolve('docs/site/mark.svg'))}">Orbit Desktop</div><div class="words"><h1>${title}</h1><p>${note}</p></div>
+</style><div class="name"><img src="${pathToFileURL(resolve('docs/site/mark.svg'))}">Pagoda Desktop</div><div class="words"><h1>${title}</h1><p>${note}</p></div>
 <p class="fine">Fictional fares, simulated reply</p><img class="app" src="${name}">`);
     await page.goto(pathToFileURL(join(out, 'frame.html')).href);
     await writeFile(join(out, 'frame-' + String(index).padStart(2, '0') + '.png'), await shoot(canvas));

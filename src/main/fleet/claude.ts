@@ -8,7 +8,7 @@ import { fileNow, oneLine, pathIn } from './agent-request';
 import { claudeArgs } from './agents';
 import { promptServer, startPromptServer } from './prompt-server';
 
-/** The first version that takes Orbit's answers and waits for its server before it starts. */
+/** The first version that takes Pagoda's answers and waits for its server before it starts. */
 const oldest = [2, 1, 207];
 const textLimit = 20_000, checkMs = 60_000;
 const options = [{ optionId: 'allow', kind: 'allow_once' }, { optionId: 'deny', kind: 'reject_once' }];
@@ -22,7 +22,7 @@ export function recentEnough(version: string) {
   return index === -1 || found[index] > oldest[index];
 }
 
-/** Turns a tool of the program into the request that Orbit's rules know. Undefined can't be read. */
+/** Turns a tool of the program into the request that Pagoda's rules know. Undefined can't be read. */
 export async function claudeCall(directory: string, request: Json): Promise<Json | undefined> {
   const name = text(request.tool_name), { input } = request;
   if (!name || !isObject(input)) return;
@@ -82,14 +82,14 @@ async function check(command: AgentCommand, name: string, signal: AbortSignal) {
     catch { signal.throwIfAborted(); throw new AgentError(`${name} could not start. Check that it is installed, then try again.`); }
   };
   let version = '';
-  if (await run(['--version'], chunk => { version = (version + chunk).slice(0, 200); }) !== 0 || !recentEnough(version)) throw new AgentError(`${name} is too old for Orbit. Update it, then choose Resume.`);
+  if (await run(['--version'], chunk => { version = (version + chunk).slice(0, 200); }) !== 0 || !recentEnough(version)) throw new AgentError(`${name} is too old for Pagoda. Update it, then choose Resume.`);
   // Its output names the account, so only the exit code counts.
   if (await run(['auth', 'status']) !== 0) throw new AgentError(`${name} needs you to sign in. Start ${name} in a terminal, sign in there, then choose Resume.`);
 }
 
 /**
  * Runs the owner's own `claude` program on one task, unmodified and in its documented non-interactive mode. The owner signs in
- * with the program itself. Orbit never opens its settings folder. It only asks the program whether it is signed in, and reads
+ * with the program itself. Pagoda never opens its settings folder. It only asks the program whether it is signed in, and reads
  * the exit code. Every permission request comes back through `prompt-server.ts` and the same gate as for other agents.
  */
 export const runClaude: typeof runAgent = async ({ task, command, signal, alive, hooks }): Promise<AgentEnd> => {
@@ -100,7 +100,7 @@ export const runClaude: typeof runAgent = async ({ task, command, signal, alive,
   const gate = permissionGate(task, hooks, signal, () => working && !unsafe);
   const server = await startPromptServer(async (request, gone) => {
     const { review, reason } = await gate(() => claudeCall(directory, request), options, gone);
-    return review ? { allow: true } : { allow: false, message: reason ? 'Orbit refused this: ' + reason : 'The owner declined this. Don’t try it in another way.' };
+    return review ? { allow: true } : { allow: false, message: reason ? 'Pagoda refused this: ' + reason : 'The owner declined this. Don’t try it in another way.' };
   });
   let folder: string | undefined, program: ClaudeProgram | undefined;
   try {
@@ -116,7 +116,7 @@ export const runClaude: typeof runAgent = async ({ task, command, signal, alive,
           const servers = Array.isArray(value.mcp_servers) ? value.mcp_servers.filter(isObject) : [];
           // Without these two, it would not ask the owner.
           if (value.permissionMode !== 'default' || !servers.some(item => item.name === promptServer.name && (item.status === 'connected' || item.status === 'pending'))) {
-            unsafe = new AgentError(`${name} did not start in the mode that asks you first, so Orbit ended it.`);
+            unsafe = new AgentError(`${name} did not start in the mode that asks you first, so Pagoda ended it.`);
             throw unsafe;
           }
         }

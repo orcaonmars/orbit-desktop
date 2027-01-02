@@ -2,7 +2,7 @@
 export const visualHeight = 720, visualSizes = 30;
 /** Most text one interactive visual may have, in bytes. */
 export const visualLimit = 256 * 1024;
-/** The only code a visual can ask for. Each is a file inside Orbit, never an address. */
+/** The only code a visual can ask for. Each is a file inside Pagoda, never an address. */
 export const visualLibraries = ['chart.js', 'three', 'katex'] as const;
 export type VisualLibrary = typeof visualLibraries[number];
 export interface Visual { title: string; html: string; libraries: VisualLibrary[] }

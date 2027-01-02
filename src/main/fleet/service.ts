@@ -66,7 +66,7 @@ export interface FleetServiceOptions {
   /** The thing a task waited for was answered, here or on the phone. */
   onAnswered?: (target: NoticeTarget) => void;
   onError?: (error: unknown) => void;
-  /** Orbit's version, which an agent is told when it starts. */
+  /** Pagoda's version, which an agent is told when it starts. */
   version?: string;
   /** Clock for schedules. Tests pass their own. */
   now?: () => number;
@@ -343,7 +343,7 @@ export class FleetService {
       slots: availableForGoal(this.#fleet), models: () => probeLocalModels('lmstudio') });
   }
 
-  /** Saves a schedule that starts the same task again and again while Orbit is open. */
+  /** Saves a schedule that starts the same task again and again while Pagoda is open. */
   async createSchedule(input: Parameters<FleetService['createTask']>[0] & ScheduleInput): Promise<FleetSchedule> {
     if (this.#schedules.length >= maxSchedules) throw new Error(`Fleet keeps up to ${maxSchedules} schedules. Remove one first.`);
     if (input.agent !== undefined) throw new Error('A schedule can’t start an agent. Start each agent task yourself.');
@@ -414,7 +414,7 @@ export class FleetService {
       if (action === 'wait') continue;
       changed = true;
       if (action === 'skip') {
-        recordRun(schedule, { at: schedule.nextRun, result: 'skipped', note: 'Orbit was closed at the scheduled time.' });
+        recordRun(schedule, { at: schedule.nextRun, result: 'skipped', note: 'Pagoda was closed at the scheduled time.' });
         schedule.nextRun = nextRun(schedule, now);
       } else await this.#startRun(schedule, now);
     }
@@ -442,7 +442,7 @@ export class FleetService {
       if (!pending) continue;
       recordRun(schedule, this.#fleet.task(pending.taskId)
         ? { ...pending, result: 'started' }
-        : { at: pending.at, result: 'failed', note: 'Orbit closed before the run was saved. Check before trying again.' });
+        : { at: pending.at, result: 'failed', note: 'Pagoda closed before the run was saved. Check before trying again.' });
       delete schedule.pendingRun;
       changed = true;
     }
@@ -465,7 +465,7 @@ export class FleetService {
       await this.#saveSchedules();
     } catch {
       delete schedule.pendingRun;
-      recordRun(schedule, { at, result: 'failed', note: 'Orbit could not save the run. No task was started.' });
+      recordRun(schedule, { at, result: 'failed', note: 'Pagoda could not save the run. No task was started.' });
       return;
     }
     try {
@@ -587,7 +587,7 @@ export class FleetService {
   }
 
   /**
-   * A task that Orbit starts for a pull request: always in a separate copy, from exactly this commit. Edits in the copy don't ask,
+   * A task that Pagoda starts for a pull request: always in a separate copy, from exactly this commit. Edits in the copy don't ask,
    * and commands ask as in any other task. Nothing leaves the copy by itself. `reference` is text from GitHub, which the model gets as information.
    */
   async createPullTask(input: { folder: string; start: string; title: string; goal: string; reference: string; provider: unknown; model: unknown; spendCapUsd?: number }): Promise<FleetTask> {
@@ -664,9 +664,9 @@ export class FleetService {
   /** Only the owner's own choice on this PC gets here: schedules, phones and the lead can't name an agent. */
   async #chosenAgent(input: Parameters<FleetService['createTask']>[0]) {
     const choice = (await this.agents()).find(item => item.id === input.agent);
-    if (!choice) throw new Error('This agent is no longer in Orbit. Choose another one.');
+    if (!choice) throw new Error('This agent is no longer in Pagoda. Choose another one.');
     if (typeof input.workspace !== 'string' || !input.workspace.trim() || input.separate !== true) throw new Error('An agent works in a separate copy. Choose a folder in a Git project first.');
-    if (input.browse !== undefined || input.readPage !== undefined) throw new Error('Orbit’s web pages aren’t available to an agent.');
+    if (input.browse !== undefined || input.readPage !== undefined) throw new Error('Pagoda’s web pages aren’t available to an agent.');
     const capped = spendCapFromUsd(input.spendCapUsd === '' || input.spendCapUsd === null ? undefined : input.spendCapUsd) !== undefined;
     if (capped && input.agentBill !== true) throw new Error('The spending cap can’t cover this agent. Confirm that its own account pays, or remove the cap.');
     const command = await agentCommand(choice.id, this.#agents);
@@ -675,7 +675,7 @@ export class FleetService {
     return { id: choice.id, name: choice.name, ...(choice.key ? { key: true as const } : {}), ...(input.agentBill === true ? { ownBill: true as const } : {}) };
   }
 
-  /** One Anthropic key for an agent that takes a key. It is only read here: Orbit can't see how the agent uses it. */
+  /** One Anthropic key for an agent that takes a key. It is only read here: Pagoda can't see how the agent uses it. */
   async #agentKey() {
     const lease = this.#pool.lease('anthropic');
     if (!lease) throw new Error(this.#pool.hasUsableKey('anthropic') ? 'Your Anthropic keys are in use or resting. Choose Resume in a moment.' : needsKey);
@@ -1009,7 +1009,7 @@ export class FleetService {
     this.#checkOpen(id);
     const approval = this.#fleet.approvalOf(id);
     if (!approval || approval.id !== approvalId) throw new Error('Nothing is waiting for approval on that task.');
-    // The agent does it by itself, so Orbit runs nothing here.
+    // The agent does it by itself, so Pagoda runs nothing here.
     if (approval.kind === 'agent') {
       // Agents take only a yes or a no. The note reaches them as guidance once they finish the turn they are in.
       if (approved !== true && note.trim()) this.#fleet.steer(id, note);
@@ -1041,7 +1041,7 @@ export class FleetService {
     // Bind before the checkpoint write. A later Settings change invalidates this exact browser instance.
     const browser = approval.kind === 'browse_page' || approval.kind === 'browser_action' ? this.#browsers.forTask(task) : undefined;
     this.#fleet.runApprovedStep(id, async signal => {
-      // After a restart of Orbit, the services aren't running yet when the owner approves the step that waited.
+      // After a restart of Pagoda, the services aren't running yet when the owner approves the step that waited.
       if (approval.kind === 'run_command') try { await this.#environments.ready(task, signal, () => {}); } catch (error) {
         signal.throwIfAborted();
         return 'The command did not run. ' + (error instanceof Error ? error.message : '');

@@ -91,7 +91,7 @@ async function applyBatch(workspace: Workspace, changes: WorkspaceChange[]) {
       try { await replace(workspace, { ...change, before: change.after, after: change.before }); }
       catch { rollbackFailed = true; }
     }
-    if (rollbackFailed) throw new Error('Orbit could not roll back every file. The checkpoint is available for inspection.');
+    if (rollbackFailed) throw new Error('Pagoda could not roll back every file. The checkpoint is available for inspection.');
     throw original;
   }
 }

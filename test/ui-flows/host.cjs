@@ -214,7 +214,7 @@ handle('saveConnection',(connection,key)=>{ assert.ok(!key); assert.ok(['lmstudi
 if (paidFlow) {
   register('create',async mode=>{
     assert.equal(mode,'chat');
-    if (flow === 'create-fails' && stats.calls.filter(call=>call==='create').length === 1) return {ok:false,error:'Orbit could not save the chat.'};
+    if (flow === 'create-fails' && stats.calls.filter(call=>call==='create').length === 1) return {ok:false,error:'Pagoda could not save the chat.'};
     // Hold every new chat until the driver has pressed twice, as a slow disk would.
     await createGate;
     const thread={id:'tour-'+(state.threads.length+1),title:'Museum tour',updated:1,mode,messages:[],steps:[]};
@@ -223,7 +223,7 @@ if (paidFlow) {
   });
   register('send',async (id,text,options)=>{
     // The model answered, then the chat could not be saved: the request was already paid for.
-    if (flow === 'queue-save-failure' || flow === 'queue-pair') return {ok:false,error:'Orbit could not save the reply.'};
+    if (flow === 'queue-save-failure' || flow === 'queue-pair') return {ok:false,error:'Pagoda could not save the reply.'};
     const thread=state.threads.find(t=>t.id===id);
     // A missing connection or folder, or a file that is too large, stops a follow-up before it leaves the queue.
     if (flow === 'queue-returned' && options.fromQueue) return {ok:false,error:'Choose a workspace folder first.'};
@@ -266,7 +266,7 @@ handle('send',(id,text,options)=>{const thread=state.threads.find(t=>t.id===id);
   thread.messages.push({id:'question',role:'user',text},{id:'answer',role:'assistant',text:'The sundial is in room 7.',status:'complete'}); return thread;});
 }
 handle('profiles', ()=> ({current:'main',profiles:[{id:'main',name:''}]}));
-handle('copyDiagnostics', ()=> {stats.clipboard='Orbit 0.0.0';});
+handle('copyDiagnostics', ()=> {stats.clipboard='Pagoda 0.0.0';});
 handle('copyChatCode', id=> {stats.clipboard=encodeChatCode(state.threads.find(t=>t.id===id));});
 handle('quickInfo',()=>({theme:'dark',model:'Museum fixture',draft:stats.quickDraft}));
 handle('quickDraft',text=>{stats.quickDraft=text;});
@@ -289,7 +289,7 @@ register('quickSend', async input => {
       window.webContents.send('orbit:stream', {threadId,messageId,waiting:true});
     });
     window.webContents.send('orbit:stream', {threadId,messageId,done:true});
-    if (quickFailure === 'request') return {ok:false,error:'Orbit could not save the reply.'};
+    if (quickFailure === 'request') return {ok:false,error:'Pagoda could not save the reply.'};
   }
   const failed = number === 1;
   return {ok:true,value:{id:threadId,mode:'chat',messages:[
@@ -460,7 +460,7 @@ if (requestedFlow === 'queue-write') {
   state.threads.push({ ...state.threads[0], id:'gallery', title:'Gallery notes', messages:[] });
   sceneHost.replace('changeQueue',async ()=>{
     await createGate;
-    throw new Error('Orbit could not save the message.');
+    throw new Error('Pagoda could not save the message.');
   });
   sceneHost.replace('chatDraft',(slot,text)=>{
     drafts.setChat(slot,text);

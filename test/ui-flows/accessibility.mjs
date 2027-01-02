@@ -95,7 +95,7 @@ async function proveItFails(client, page) {
   for (const rule of ['button-name', 'color-contrast', 'target-size']) assert.ok(found.has(rule), 'The check missed a seeded ' + rule + ' problem');
 }
 
-// axe-core is a test tool. None of it may be in what Orbit ships.
+// axe-core is a test tool. None of it may be in what Pagoda ships.
 for (const entry of await readdir('dist', { recursive: true, withFileTypes: true })) {
   if (entry.isFile() && /\.(?:c?js|html|css)$/.test(entry.name)) {
     assert.ok(!/axe-core|dequeuniversity/i.test(await readFile(join(entry.parentPath, entry.name), 'utf8')), 'axe-core reached the build in ' + entry.name);

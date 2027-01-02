@@ -29,7 +29,7 @@ export function separateCalls(calls: readonly ToolCall[]): { calls: ToolCall[]; 
 
 /** How much of each result is kept, so that many results of one reply still fit in the next request. */
 export const resultRoom = (count: number) => count < 2 ? 60_000 : Math.max(8_000, Math.min(60_000, Math.floor(120_000 / count)));
-const shortened = '\n[Shortened by Orbit, because this reply asked for several results at once. Ask for less at a time to see the rest.]';
+const shortened = '\n[Shortened by Pagoda, because this reply asked for several results at once. Ask for less at a time to see the rest.]';
 export function fitResult(text: string, count: number) {
   const room = resultRoom(count);
   return text.length <= room || count < 2 ? text.slice(0, room) : text.slice(0, room - shortened.length) + shortened;

@@ -2,7 +2,7 @@ import { fleetLimits } from '../../fleet-types';
 import { pageProposal } from '../page-scope';
 import { isLocalProvider, type LocalProviderKind } from '../../shared';
 
-/** Orbit Desk phone protocol, version 1. See docs/PROTOCOL.md. */
+/** Pagoda Desk phone protocol, version 1. See docs/PROTOCOL.md. */
 export const protocolVersion = 1;
 export const prologue = Buffer.from('orbit-desk/1', 'ascii');
 export const defaultPort = 18813;
@@ -443,7 +443,7 @@ export function encodeQr(offer: { name: string; key: Buffer; pairing: string; co
 
 export function decodeQr(value: string) {
   const start = value.indexOf(qrPrefix);
-  if (start < 0) throw new Error('This is not an Orbit Desk pairing code.');
+  if (start < 0) throw new Error('This is not a Pagoda Desk pairing code.');
   const data = JSON.parse(Buffer.from(value.slice(start + qrPrefix.length).trim(), 'base64url').toString('utf8')) as Record<string, unknown>;
   if (data.v !== protocolVersion || typeof data.k !== 'string' || typeof data.i !== 'string' || typeof data.c !== 'string'
     || !Array.isArray(data.h) || typeof data.p !== 'number') throw new Error('This pairing code is damaged.');

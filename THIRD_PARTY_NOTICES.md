@@ -1,6 +1,6 @@
 # Third-party notices
 
-Packages added for Orbit Desktop 0.2.0. Versions match the installed npm lockfile.
+Packages added for Pagoda Desktop 0.2.0. Versions match the installed npm lockfile.
 
 | Package | License |
 | --- | --- |
@@ -99,7 +99,7 @@ each package folder under `licenses` has a `THIRD_PARTY_NOTICES` file where that
 | `@mermaid-js/shared@13.0.0` | MIT |
 | `mermaid@13.0.0` | MIT |
 
-Packages used to make PDF, Word, PowerPoint and Excel files. Orbit has the parts of exceljs and pptxgenjs that write files,
+Packages used to make PDF, Word, PowerPoint and Excel files. Pagoda has the parts of exceljs and pptxgenjs that write files,
 without the packages they need only in Node:
 
 | Package | License |
@@ -121,7 +121,7 @@ Packages an interactive visual can use:
 | `three@0.188.0` | MIT |
 
 Packages used to draw charts, and to clean every drawing before it is shown. DOMPurify is offered under MPL-2.0 or
-Apache-2.0, and Orbit uses it under Apache-2.0.
+Apache-2.0, and Pagoda uses it under Apache-2.0.
 
 | Package | License |
 | --- | --- |
@@ -178,7 +178,7 @@ Apache-2.0, and Orbit uses it under Apache-2.0.
 | `vega-view-transforms@5.2.6` | BSD-3-Clause |
 | `vega-wordcloud@5.1.7` | BSD-3-Clause |
 
-Orbit Desktop was released under Apache-2.0 before it moved to AGPL-3.0. Changes from other people that were merged before then
+Pagoda Desktop was released under Apache-2.0 before it moved to AGPL-3.0. Changes from other people that were merged before then
 came in under Apache-2.0, and that license still applies to them: pull requests #209 by TariQMah, #252 and #423 by Aaryanvyas,
 and #254 by shiwng. The full text is in `licenses/orbit-contributions/LICENSE` in the app and `third-party/licenses/apache-2.0.txt` in the source.
 

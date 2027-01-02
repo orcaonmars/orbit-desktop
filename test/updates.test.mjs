@@ -39,13 +39,13 @@ async function mockedRelease(edit = text => text, bytes = payload, current = '0.
   await writeUpdateFeed(directory, version, privateKey);
   const manifest = edit(await readFile(join(directory, 'latest.yml'), 'utf8'));
   const app = {
-    version: current, name: 'Orbit', isPackaged: true, appUpdateConfigPath,
+    version: current, name: 'Pagoda', isPackaged: true, appUpdateConfigPath,
     userDataPath: directory, baseCachePath: directory, whenReady: async () => {}, onQuit: vi.fn(), quit: vi.fn(),
   };
   const updater = new NsisUpdater(null, app);
   updater._testOnlyOptions = { platform: 'win32' };
   const request = vi.fn(async ({ path }) => {
-    if (path === root + '.atom') return '<feed><entry><title>Orbit</title><link href="https://github.com' +
+    if (path === root + '.atom') return '<feed><entry><title>Pagoda</title><link href="https://github.com' +
       root + '/tag/v' + version + '"/><content>Notes</content></entry></feed>';
     if (path === root + '/latest') return JSON.stringify({ tag_name: 'v' + version });
     if (path === root + '/download/v' + version + '/latest.yml') return manifest;
@@ -76,16 +76,16 @@ describe('installed desktop updater', () => {
 
   it('checks only a marked Windows installation, never dev, portable or a foreign install', async () => {
     const home = 'C:\\Local';
-    const exe = home + '\\Programs\\Orbit\\Orbit.exe';
+    const exe = home + '\\Programs\\Pagoda\\Pagoda.exe';
     const marker = vi.fn(async () => 'Orbit Desktop');
     expect(await installedBuild(false, 'win32', exe, home, marker)).toBe(false);
     expect(await installedBuild(true, 'linux', exe, home, marker)).toBe(false);
-    expect(await installedBuild(true, 'win32', home + '\\Orbit\\portable\\Orbit.exe', home, marker)).toBe(false);
+    expect(await installedBuild(true, 'win32', home + '\\Orbit\\portable\\Pagoda.exe', home, marker)).toBe(false);
     expect(await installedBuild(true, 'win32', exe, undefined, marker)).toBe(false);
     expect(marker).not.toHaveBeenCalled();
     expect(await installedBuild(true, 'win32', exe, home, marker)).toBe(true);
-    expect(marker).toHaveBeenCalledWith(home + '\\Programs\\Orbit\\.orbit-install');
-    expect(await installedBuild(true, 'win32', exe, home, async () => 'Orbit Desktop portable')).toBe(false);
+    expect(marker).toHaveBeenCalledWith(home + '\\Programs\\Pagoda\\.orbit-install');
+    expect(await installedBuild(true, 'win32', exe, home, async () => 'Pagoda Desktop portable')).toBe(false);
     expect(await installedBuild(true, 'win32', exe, home, async () => { throw new Error('missing'); })).toBe(false);
   });
 
@@ -121,7 +121,7 @@ describe('installed desktop updater', () => {
   });
 
   it.each([
-    text => text.replace(name, 'Orbit-Portable-0.4.0-x64.exe'),
+    text => text.replace(name, 'Pagoda-Portable-0.4.0-x64.exe'),
     text => text.replace(name, 'https://invalid.test/installer.exe'),
     text => text.replace('version: 0.4.0', 'version: 0.4.1'),
     text => text.replace('version: 0.4.0', 'version: 0.4.0-beta.1'),
@@ -266,7 +266,7 @@ describe('installed desktop updater', () => {
     expect(choice.current).toBeUndefined();
   });
 
-  it('drops an updater that finishes loading after a no or after Orbit closes', async () => {
+  it('drops an updater that finishes loading after a no or after Pagoda closes', async () => {
     for (const stop of [choice => choice.set(false), choice => choice.dispose()]) {
       const late = { ready: false, restart: vi.fn(), dispose: vi.fn() };
       let loaded;

@@ -18,7 +18,7 @@ export function branchFor(title: string, taskId: string) {
 /** Finished copies past this many are put away, the oldest first. Their work stays on their branches. */
 export const copiesKept = 15;
 
-/** Where the separate copies are kept, inside Orbit's data folder. */
+/** Where the separate copies are kept, inside Pagoda's data folder. */
 export const copiesFolder = (userData: string) => join(userData, 'worktrees');
 
 /**
@@ -148,13 +148,13 @@ export async function finishWorktree(worktree: FleetWorktree, title: string, mod
         await inCopy(['reset', '--quiet']);
         throw new Error(outsideLink(late));
       }
-      await inCopy(['commit', '--quiet', '-m', 'Work from the Orbit task "' + title.replace(/["\s]+/g, ' ').trim() + '"'], { timeout: 120_000 });
+      await inCopy(['commit', '--quiet', '-m', 'Work from the Pagoda task "' + title.replace(/["\s]+/g, ' ').trim() + '"'], { timeout: 120_000 });
       committed = true;
     }
   }
   if (exists) {
     if (mode === 'keep') {
-      // Git refuses to remove a copy with unsaved work or submodules, so ask it only then. Orbit deletes the files itself, because Git on Windows can leave a copy with a junction in it behind.
+      // Git refuses to remove a copy with unsaved work or submodules, so ask it only then. Pagoda deletes the files itself, because Git on Windows can leave a copy with a junction in it behind.
       const unsaved = (await inCopy(['status', '--porcelain', '--untracked-files=all', '--ignore-submodules=none'])).trim();
       const modules = await lstat(resolve(worktree.root, (await inCopy(['rev-parse', '--git-path', 'modules'])).trim())).catch(() => undefined);
       // A submodule can hold commits of its own. A list that is too long to read is Git's to judge.

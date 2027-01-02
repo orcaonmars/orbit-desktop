@@ -1,12 +1,12 @@
-# Pair Orbit Desktop with Android
+# Pair Pagoda Desktop with Android
 
-Use a Windows PC and the [latest Orbit for Android](https://github.com/orcaonmars/Orbit/releases/latest).
+Use a Windows PC and the [latest Pagoda for Android](https://github.com/orcaonmars/Orbit/releases/latest).
 The older Python companion is not needed.
 
-1. Keep Orbit Desktop open. Connect both devices to the same trusted network.
+1. Keep Pagoda Desktop open. Connect both devices to the same trusted network.
    On the PC, open **Phone**.
 2. Select **Show pairing code**. This also turns on **Let paired phones connect**.
-   If Windows asks, allow private networks only. Do not forward a router port. On Android, choose **Orbit Desktop** from the
+   If Windows asks, allow private networks only. Do not forward a router port. On Android, choose **Pagoda Desktop** from the
    sidebar profile menu. Use **Photograph QR code** with a trusted camera app,
    or use **Copy as text** on the PC and paste privately on the phone. Select
    **Review code**. The code is single-use and expires in five minutes.
@@ -26,7 +26,7 @@ changes and each file listing or preview on the PC.
 
 To chat on the phone with the models in LM Studio or Ollama on this PC, turn on **Let paired phones chat
 with these models**. The chat uses the encrypted pairing, so you don't open the model server to your network.
-The PC must be awake with Orbit and the model program open. It stays awake while a reply is being written, but the phone can't wake it.
+The PC must be awake with Pagoda and the model program open. It stays awake while a reply is being written, but the phone can't wake it.
 
 For a Fleet lead run, the phone can start a goal, approve or change the plan, raise a cap,
 answer and stop. A goal starts only in a folder you shared, with the models you last chose for
@@ -43,9 +43,9 @@ Away from home, use your own Tailscale network on both devices and enable
 code. If the code expires, choose **Show pairing code** again. After a disconnect,
 reconnect and check the current task before repeating any action.
 
-If no phone gets through for a while, the Phone page offers two things. **Check the network** tells whether Orbit answers
+If no phone gets through for a while, the Phone page offers two things. **Check the network** tells whether Pagoda answers
 at this PC's network address and whether Windows treats the network as Public, where it may block phones. It changes
-nothing and can't see the firewall's rules. **Open firewall settings** opens the Windows page where you allow Orbit.
+nothing and can't see the firewall's rules. **Open firewall settings** opens the Windows page where you allow Pagoda.
 
 To end access, choose **Revoke** on the PC. Forgetting the PC on Android removes
 that phone’s local pairing only. See the [phone link protocol](PROTOCOL.md).

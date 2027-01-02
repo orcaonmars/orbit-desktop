@@ -5,7 +5,7 @@ import { McpClient, McpSession, type McpHttpServerConfig, type McpServerConfig }
 /**
  * MCP over the Streamable HTTP transport: every JSON-RPC message is a POST to one URL, and the
  * server answers with either a JSON body or a short event stream. The server may hand out a
- * session id during initialize; Orbit sends it back on later requests and ends the session on close.
+ * session id during initialize; Pagoda sends it back on later requests and ends the session on close.
  * Each client is used for one check or one call, like a fresh stdio process.
  */
 
@@ -17,7 +17,7 @@ const closeTimeoutMs = 3_000;
 export interface McpHttpClientOptions {
   timeoutMs?: number;
   fetch?: typeof fetch;
-  /** An OAuth access token from Orbit's sign-in, sent as a bearer token. */
+  /** An OAuth access token from Pagoda's sign-in, sent as a bearer token. */
   token?: string;
 }
 
@@ -75,7 +75,7 @@ export class McpHttpClient extends McpSession {
     const result = await this.request('initialize', {
       protocolVersion: mcpHttpProtocolVersion,
       capabilities: {},
-      clientInfo: { name: 'Orbit', version: '0' },
+      clientInfo: { name: 'Pagoda', version: '0' },
     }) as { protocolVersion?: unknown } | undefined;
     if (typeof result?.protocolVersion === 'string' && /^[\w.-]{1,40}$/.test(result.protocolVersion)) this.#protocol = result.protocolVersion;
     await this.#post({ jsonrpc: '2.0', method: 'notifications/initialized' });
@@ -141,7 +141,7 @@ export class McpHttpClient extends McpSession {
       if (message.method === 'initialize') {
         const session = response.headers.get('mcp-session-id');
         if (session !== null) {
-          if (!/^[\x21-\x7e]{1,256}$/.test(session)) throw new Reported(`${name} sent a session id Orbit could not use.`);
+          if (!/^[\x21-\x7e]{1,256}$/.test(session)) throw new Reported(`${name} sent a session id Pagoda could not use.`);
           this.#session = session;
         }
       }
@@ -226,7 +226,7 @@ export class McpHttpClient extends McpSession {
     for (const message of Array.isArray(parsed) ? parsed : [parsed]) {
       const item = message as { id?: unknown; method?: unknown } | null;
       if (item && typeof item === 'object' && typeof item.method === 'string' && (Number.isSafeInteger(item.id) || typeof item.id === 'string')) {
-        void this.#post({ jsonrpc: '2.0', id: item.id, error: { code: -32601, message: 'Not supported by Orbit.' } }).catch(() => undefined);
+        void this.#post({ jsonrpc: '2.0', id: item.id, error: { code: -32601, message: 'Not supported by Pagoda.' } }).catch(() => undefined);
       }
     }
     return settle(parsed, id);

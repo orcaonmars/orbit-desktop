@@ -19,7 +19,7 @@ export function recentTurns(messages: readonly Message[], context?: number, syst
   let newest = rest.length - 1;
   while (newest > 0 && rest[newest].role === 'tool') newest--;
   const turns = rest.map((turn, index) => turn.role === 'tool' && index < Math.min(rest.length - 8, newest) && turn.text.length > 2000
-    ? { ...turn, text: turn.text.slice(0, 2000) + '\n[Older output shortened by Orbit]' } : turn);
+    ? { ...turn, text: turn.text.slice(0, 2000) + '\n[Older output shortened by Pagoda]' } : turn);
   const asked = turns.map(turn => turn.role).lastIndexOf('user');
   const cost = (turn: Message) => estimateTokens(turn.text + (turn.toolCalls ?? []).map(call => call.arguments).join('')) + 4;
   // Leaves room for the answer and for the tools that are described in the request.

@@ -52,7 +52,7 @@ export async function loadBridgeConfig(directory: string) {
   catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return defaultBridgeConfig();
     // Starting with empty settings would save over the paired phones and shared folders.
-    throw new Error('Orbit could not read the phone settings, so it left them alone. Restart Orbit to try again.', { cause: error });
+    throw new Error('Pagoda could not read the phone settings, so it left them alone. Restart Pagoda to try again.', { cause: error });
   }
   try { JSON.parse(text); }
   catch { await rename(path, `${path}.${randomUUID()}.damaged`); }
@@ -69,7 +69,7 @@ export async function saveBridgeConfig(directory: string, config: BridgeConfig) 
   } finally { await rm(temp, { force: true }); }
 }
 
-export const phoneKeyChanged = 'Orbit could not open the phone key with this key store. Switch back, or delete credential-phone-identity.bin from the Orbit data folder. Then restart Orbit.';
+export const phoneKeyChanged = 'Pagoda could not open the phone key with this key store. Switch back, or delete credential-phone-identity.bin from the Pagoda data folder. Then restart Pagoda.';
 
 /**
  * The PC's long-term key. The private half is kept with the same system protection as model keys.
@@ -83,7 +83,7 @@ export async function loadIdentity(read: () => Promise<string>, write: (value: s
     if (error instanceof KeyStoreError) throw error.reason === 'changed' ? new Error(phoneKeyChanged, { cause: error }) : error;
     const missing = error instanceof Error && (error.cause as NodeJS.ErrnoException | undefined)?.code === 'ENOENT';
     if (paired && !missing) {
-      throw new Error('Orbit could not open the phone key, so it left your paired phones alone. Restart Orbit to try again. If this keeps happening, delete credential-phone-identity.bin from the Orbit data folder and pair again.', { cause: error });
+      throw new Error('Pagoda could not open the phone key, so it left your paired phones alone. Restart Pagoda to try again. If this keeps happening, delete credential-phone-identity.bin from the Pagoda data folder and pair again.', { cause: error });
     }
   }
   const privateKey = Buffer.from(saved, 'base64url');

@@ -64,7 +64,7 @@ function ChipMenu<T extends string>({ name, title, rows, value, pick, keys, foot
   </details>;
 }
 
-/** The composer's two chips: what Orbit does with a message, and in a project folder how much it may do before it asks. */
+/** The composer's two chips: what Pagoda does with a message, and in a project folder how much it may do before it asks. */
 export function ModeChips({ mode, folder, access, busy, setMode, setAccess }: {
   mode: Mode; folder: boolean; access: Access; busy: boolean; setMode: (mode: Mode) => void; setAccess: (access: Access) => void;
 }) {

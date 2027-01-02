@@ -23,7 +23,7 @@ export const AgentOptions = ({ agents }: { agents: FleetAgentChoice[] }) => <opt
   {agents.map(agent => <option key={agent.id} value={'agent:' + agent.id} disabled={!agent.found}>{agent.found ? agent.name : uiText(en.fleet_agent_missing, agent.name)}</option>)}
 </optgroup>;
 
-/** What the owner has to know before a program that isn't Orbit's starts, and the yes that a spending cap needs. */
+/** What the owner has to know before a program that isn't Pagoda's starts, and the yes that a spending cap needs. */
 export function AgentTerms({ agent, capped, accepted, accept }: { agent: FleetAgentChoice; capped: boolean; accepted: boolean; accept: (yes: boolean) => void }) {
   return <div className="fleet-wide fleet-warning" role="note">
     <p>{uiText(en.fleet_agent_terms, agent.name)} {rich(en.fleet_agent_starts, <code>{agent.command}</code>)}</p>
@@ -86,7 +86,7 @@ export function AgentStatus({ task }: { task: FleetTask }) {
   </div>;
 }
 
-/** What Orbit does and doesn't limit when another program does the work. */
+/** What Pagoda does and doesn't limit when another program does the work. */
 export function AgentFacts({ access }: { access: FleetAccess }) {
   const row = (name: string, ...lines: string[]) => <div key={name}><dt>{uiText(name as typeof en.fleet_access_write)}</dt><dd>{lines.map(line => <p key={line}>{line}</p>)}</dd></div>;
   const name = plain(access.agent!), { cap } = access;

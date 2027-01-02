@@ -45,7 +45,7 @@ it('starts a save that waits for nobody at once', async () => {
   expect(performance.now() - began).toBeLessThan(600);
 });
 
-it('does not wait out the pause when Orbit closes', async () => {
+it('does not wait out the pause when Pagoda closes', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
     const { storage } = counted();

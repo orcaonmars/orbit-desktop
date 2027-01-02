@@ -1,7 +1,7 @@
 import { runsUnseen } from '../access';
 import { usesNetwork } from './shell';
 
-/** One exact command the owner allowed in one folder. Grants live in memory only, so they also end when Orbit closes. */
+/** One exact command the owner allowed in one folder. Grants live in memory only, so they also end when Pagoda closes. */
 export interface Grant { id: string; folderId: string; folder: string; command: string; granted: number; used: number }
 
 const hour = 3_600_000;
@@ -11,7 +11,7 @@ const most = 50;
 // Commands that delete or overwrite. Their second run can lose something the first one didn't.
 const loses = /[<>]|\b(?:remove|clear|set|move|rename|copy|new)-[a-z]+|\b(?:rm|ri|del|erase|rd|rmdir|unlink|mv|move|mi|ren|rni|cp|cpi|copy|robocopy|xcopy|sc|clc|ni|out-file|add-content|ac|tee|tee-object|truncate|shred|drop|delete|destroy|prune|purge|reset|clean|undo|rollback|deploy|publish|release|push|send|start|invoke-expression|iex)\b/i;
 
-/** The exact text a grant would cover, or nothing when Orbit has to ask each time. The card shows all of it. */
+/** The exact text a grant would cover, or nothing when Pagoda has to ask each time. The card shows all of it. */
 export function grantScope(command: unknown, risks: readonly string[] = []): string | undefined {
   // Plain characters only: two commands that look the same are then the same.
   if (typeof command !== 'string' || !/^[\x21-\x7e](?:[\x20-\x7e]{0,78}[\x21-\x7e])?$/.test(command)) return undefined;

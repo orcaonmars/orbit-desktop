@@ -5,7 +5,7 @@ import { historyImportBytes, partTooLarge, readHistoryExport } from './history-i
 import { hasZipEntry, readZipEntry, ZipEntryTooLarge } from './zip';
 
 const choose = 'Choose the zip you downloaded from ChatGPT or Claude, or its conversations.json.';
-const unreadable = 'Orbit couldn’t read that file. Extract the export and choose the conversation file again.';
+const unreadable = 'Pagoda couldn’t read that file. Extract the export and choose the conversation file again.';
 const zipBytes = 256_000_000;
 const zipEntries = 65_000;
 
@@ -29,7 +29,7 @@ export async function readPickedHistory(source: string, ids: string[]) {
   const bytes = await readFileBytes(source, zip ? zipBytes : historyImportBytes).catch(() => undefined);
   if (!bytes) throw new Error(unreadable);
   if (bytes === 'large' && zip) throw new Error('This zip is over 256 MB. Extract it and choose conversations.json.');
-  if (bytes === 'large') throw new Error('Choose a conversation file no larger than 128 MB. Orbit on Android can import exports up to 512 MB.');
+  if (bytes === 'large') throw new Error('Choose a conversation file no larger than 128 MB. Pagoda on Android can import exports up to 512 MB.');
   return readHistoryExport(zip ? zipped(bytes) : bytes, ids);
 }
 

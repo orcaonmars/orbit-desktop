@@ -61,7 +61,7 @@ export function ProjectEnvironment({ folder }: { folder: string }) {
   </details>;
 }
 
-/** What Orbit started for a task by itself, and why a setup failed. */
+/** What Pagoda started for a task by itself, and why a setup failed. */
 export function TaskEnvironment({ task }: { task: Pick<FleetTask, 'environment'> }) {
   const { setup, output, services } = task.environment ?? {};
   if (setup !== 'running' && setup !== 'failed' && !services?.length) return null;

@@ -1,4 +1,4 @@
-/** Pull requests of a project the owner turned this on for, and the work Orbit does on them. */
+/** Pull requests of a project the owner turned this on for, and the work Pagoda does on them. */
 export const githubLimits = {
   projects: 50, pulls: 50, log: 60, works: 20,
   /** How long checks may take to appear on a new commit, and to finish. */
@@ -47,7 +47,7 @@ export const workSteps = ['waiting', 'checks', 'fixing', 'review', 'pushing', 'a
 export type WorkStep = (typeof workSteps)[number];
 export interface WorkItem {
   number: number; title: string; url: string; branch: string; base: string;
-  /** The commit this work is about. Only Orbit's own reviewed push moves it. */
+  /** The commit this work is about. Only Pagoda's own reviewed push moves it. */
   head: string;
   step: WorkStep;
   /** Fixes started for its checks. */
@@ -111,11 +111,11 @@ export interface GithubStatus { projects: GithubProject[]; works: GithubWork[] }
 export const githubIssues = {
   off: 'Turn on pull requests for this project first.',
   moved: 'This project now belongs to another GitHub repository. Turn pull requests on again.',
-  busy: 'Orbit is already working on a pull request in this project.',
+  busy: 'Pagoda is already working on a pull request in this project.',
   gone: 'This work is no longer here.',
   root: 'Choose the main folder of a Git project, not one inside it.',
-  full: 'Orbit keeps up to {0} projects here. Turn one off first.',
-  unreadable: 'Orbit couldn’t read its saved pull request work, so nothing was changed.',
+  full: 'Pagoda keeps up to {0} projects here. Turn one off first.',
+  unreadable: 'Pagoda couldn’t read its saved pull request work, so nothing was changed.',
   pick: 'Choose a pull request from the list.',
   method: 'This repository doesn’t allow this way of merging.',
   closed: 'Pull request #{0} was closed.',
@@ -134,7 +134,7 @@ export const githubIssues = {
   checks_slow: 'Checks on pull request #{0} took longer than {1} hours.',
   refused: 'GitHub didn’t merge pull request #{0}. {1}',
   no_failure: 'No check has failed on pull request #{0}.',
-  fork: 'Pull request #{0} comes from a repository this project doesn’t push to, so Orbit can’t change it.',
+  fork: 'Pull request #{0} comes from a repository this project doesn’t push to, so Pagoda can’t change it.',
   attempts: 'Choose between 1 and {0} attempts.',
   model: 'Choose a provider and a model first.',
   no_log: 'GitHub gave no log for the failed checks of pull request #{0}.',
@@ -147,29 +147,29 @@ export const githubIssues = {
   review_gone: 'Open the review again. Something changed in the meantime.',
   note: 'Write what should change, in up to {0} characters.',
   push_refused: 'GitHub didn’t take the fix for pull request #{0}. {1}',
-  push_unknown: 'Orbit couldn’t confirm whether the fix for pull request #{0} reached GitHub.',
+  push_unknown: 'Pagoda couldn’t confirm whether the fix for pull request #{0} reached GitHub.',
   list_size: 'Choose between 1 and {0} different pull requests.',
   list_base: 'All pull requests in a list have to go into the same branch.',
   conflict_model: 'Pull request #{0} has conflicts with {1}. Solve them yourself, or start again with a model.',
   git_old: 'Update Git to version 2.38 or newer first.',
-  merge_driver: 'This project has its own merge program in its Git settings, so Orbit doesn’t merge here.',
+  merge_driver: 'This project has its own merge program in its Git settings, so Pagoda doesn’t merge here.',
   merge_failed: 'Git couldn’t bring {1} into pull request #{0}.',
   markers: 'The result for pull request #{0} still has conflict markers: {1}',
   main_failed: 'Checks failed on {0}: {1}',
   main_none: 'No checks started on {0} after the merge.',
   main_slow: 'Checks on {0} took longer than {1} hours.',
-  main_moving: '{1} changed again each time Orbit brought it into pull request #{0}.',
-  restarted: 'Orbit was closed while it worked on this.',
-  offline: 'Orbit couldn’t reach GitHub several times in a row. {0}',
+  main_moving: '{1} changed again each time Pagoda brought it into pull request #{0}.',
+  restarted: 'Pagoda was closed while it worked on this.',
+  offline: 'Pagoda couldn’t reach GitHub several times in a row. {0}',
   gh_missing: 'Install GitHub’s own program, gh, from cli.github.com. Then sign in with “gh auth login” in a terminal.',
   gh_signed_out: 'gh isn’t signed in to this GitHub server. Run “gh auth login” in a terminal, then try again.',
-  gh_unreadable: 'gh gave an answer Orbit can’t read. Update gh, then try again.',
+  gh_unreadable: 'gh gave an answer Pagoda can’t read. Update gh, then try again.',
 } as const;
 export type GithubIssue = keyof typeof githubIssues;
 
 export const issueText = (issue: GithubIssue, ...args: (string | number)[]) =>
   githubIssues[issue].replace(/\{(\d)\}/g, (_, at: string) => String(args[Number(at)] ?? ''));
-/** A refusal in Orbit's own words. */
+/** A refusal in Pagoda's own words. */
 export class GithubProblem extends Error {
   constructor(readonly issue: GithubIssue, ...args: (string | number)[]) { super(issueText(issue, ...args)); }
 }

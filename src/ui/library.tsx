@@ -158,7 +158,7 @@ export function pairingExpired(showing: boolean, shownUntil: number | undefined,
   return !showing && shownUntil !== undefined && shownUntil <= now;
 }
 
-/** Pair Orbit Android with this PC, choose the folders it may work in, and revoke phones. */
+/** Pair Pagoda Android with this PC, choose the folders it may work in, and revoke phones. */
 export function Phone({ close, onHealth }: { close: () => void; onHealth?: (value: PhoneHealth) => void }) {
   const [status, setStatus] = useState<PhoneStatus>();
   const [notice, setNotice] = useState('');

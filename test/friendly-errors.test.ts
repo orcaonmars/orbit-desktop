@@ -36,8 +36,8 @@ it('explains timeouts, lost networks and bare fetch failures', () => {
   expect(friendlyError(new DOMException('The operation was aborted due to timeout', 'TimeoutError')).message)
     .toBe('The model server took too long to respond. Try again in a moment.');
   expect(friendlyError('getaddrinfo ENOTFOUND api.example.com', 'OpenAI').message)
-    .toBe("Orbit couldn’t find OpenAI. Check your connection and the address in Settings > Models.");
-  expect(friendlyError('Failed to fetch', 'OpenAI').message).toBe("Orbit couldn’t reach OpenAI. Check your connection and try again.");
+    .toBe("Pagoda couldn’t find OpenAI. Check your connection and the address in Settings > Models.");
+  expect(friendlyError('Failed to fetch', 'OpenAI').message).toBe("Pagoda couldn’t reach OpenAI. Check your connection and try again.");
 });
 
 it('maps status codes carried on an error or in raw text', () => {
@@ -48,7 +48,7 @@ it('maps status codes carried on an error or in raw text', () => {
   expect(friendlyError(403).message).toContain('turned down the API key');
 });
 
-it('keeps messages Orbit already wrote for people', () => {
+it('keeps messages Pagoda already wrote for people', () => {
   for (const message of ['No enabled key for google.', 'Mock says you’ve hit a limit. Wait a minute, then try again.',
     'OpenAI took too long to respond. Try again in a moment.', 'Choose a model before running the test.']) {
     expect(friendlyError(message)).toEqual({ message });

@@ -146,7 +146,7 @@ describe('fleet views for the phone', () => {
         sent.push(id + ':' + text);
       } } satisfies FleetBridge;
     const host = hostWith(fleet);
-    expect(() => host.answerFleet('task-1', 'Staging.')).toThrow('Update Orbit');
+    expect(() => host.answerFleet('task-1', 'Staging.')).toThrow('Update Pagoda');
     expect(() => host.answerFleet('task-1', 'Staging.', 'rev0')).toThrow('latest question');
     host.answerFleet('task-1', 'Staging.', 'rev1');
     expect(sent).toEqual(['task-1:Staging.']);

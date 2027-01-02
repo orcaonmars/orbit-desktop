@@ -10,7 +10,7 @@ describe('chat reply status', () => {
 
   it('shows Watching while a reply streams, with the limit in plain words', () => {
     expect(replyWatch({ ...base, status: 'streaming' })).toEqual({
-      label: 'Watching', detail: 'Orbit restarts this reply if it goes silent for 90 seconds.', tone: 'active',
+      label: 'Watching', detail: 'Pagoda restarts this reply if it goes silent for 90 seconds.', tone: 'active',
     });
   });
 
@@ -61,7 +61,7 @@ describe('retry timing', () => {
   });
 
   it('tells the owner when a restarted reply will be retried', () => {
-    const view = replyWatch({ ...base, status: 'error', error: 'No reply for 90 seconds. Orbit is asking the model to continue.', restarts: 1, retryInSeconds: 30 });
+    const view = replyWatch({ ...base, status: 'error', error: 'No reply for 90 seconds. Pagoda is asking the model to continue.', restarts: 1, retryInSeconds: 30 });
     expect(view?.label).toBe('Restarted');
     expect(view?.detail).toContain('Retrying in 30 s.');
   });

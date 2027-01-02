@@ -42,7 +42,7 @@ it('puts the entire report inside the draft body with one fixed subject and reci
   expect(draft.protocol).toBe('mailto:');
   expect(draft.pathname).toBe('orcaonmars@gmail.com');
   expect([...draft.searchParams.keys()]).toEqual(['subject', 'body']);
-  expect(draft.searchParams.get('subject')).toBe('Orbit Desktop closed or stopped unexpectedly');
+  expect(draft.searchParams.get('subject')).toBe('Pagoda Desktop closed or stopped unexpectedly');
   expect(draft.searchParams.get('body')).toBe('What were you doing?\n\n\nReport\n' + report);
   expect(draft.hash).toBe('');
 });
@@ -70,7 +70,7 @@ it('opens external addresses only through these helpers, and links in answers on
   expect(link.match(/openWebPage/g)).toHaveLength(1);
 });
 
-it('opens the one fixed page with Orbit’s downloads', async () => {
+it('opens the one fixed page with Pagoda’s downloads', async () => {
   const { openReleasesPage } = await import('../src/main/open-external');
   await (openReleasesPage as (value?: string) => Promise<void>)('https://example.com/');
   expect(openExternal.mock.calls).toEqual([['https://github.com/orcaonmars/orbit-desktop/releases/latest']]);

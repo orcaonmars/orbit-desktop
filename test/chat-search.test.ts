@@ -119,7 +119,7 @@ describe('chatMarkdown and chatFileName', () => {
       message('r', '', 'assistant'),
       message('t', 'ran', 'tool'),
     ]);
-    expect(chatMarkdown(chat)).toBe('# First Second\n\n## You\n\nFiles:\n- notes.txt\n\nRead this\n\n## Orbit\n\n## Workspace\n\nran\n');
+    expect(chatMarkdown(chat)).toBe('# First Second\n\n## You\n\nFiles:\n- notes.txt\n\nRead this\n\n## Pagoda\n\n## Workspace\n\nran\n');
   });
 
   it('makes a safe Windows file name', () => {

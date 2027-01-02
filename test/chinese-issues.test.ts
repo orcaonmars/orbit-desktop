@@ -25,7 +25,7 @@ it('keeps the changing part and uses Chinese punctuation', () => {
   }
 });
 
-it('translates whole messages from Orbit and nothing else', () => {
+it('translates whole messages from Pagoda and nothing else', () => {
   expect(chinese('Choose a workspace folder first.')).toBe('请先选择工作文件夹。');
   expect(chinese('This task\'s work is already finished.')).toBe('此任务的工作已经完成。');
   expect(chinese('The goal is longer than 4,000 characters.')).toBe('目标超过了 4,000 个字符。');

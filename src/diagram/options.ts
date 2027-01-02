@@ -4,7 +4,7 @@ import { diagramLimit } from '../shared';
 /** Keys a diagram may not set for itself. Mermaid already refuses its security and limit keys from diagram text. */
 const ownerOnly = ['theme', 'themeVariables', 'themeCSS', 'fontFamily', 'altFontFamily', 'look', 'htmlLabels'];
 
-// Orbit's own neutral surfaces (docs/DESIGN.md, src/ui/theme.css). The sandboxed page can't read the app's styles.
+// Pagoda's own neutral surfaces (docs/DESIGN.md, src/ui/theme.css). The sandboxed page can't read the app's styles.
 export const drawingColors = {
   dark: { background: '#1B1E22', mainBkg: '#272B30', border: '#8E959D', text: '#ECEEF0' },
   light: { background: '#FFFFFF', mainBkg: '#ECEEF0', border: '#5F666E', text: '#15181B' },

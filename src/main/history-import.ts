@@ -13,8 +13,8 @@ const opaque = (scope: string, key: string) => createHash('sha256').update('orbi
 const [arrayStart, arrayEnd, objectStart, objectEnd, comma, quote, slash, colon] =
   Buffer.from('[]{},"\\:');
 const tooLarge = 'This history is too large. Choose a smaller conversation file.';
-const invalid = 'Orbit can’t read chats from this file. Choose the zip you downloaded from ChatGPT or Claude, or its conversations.json.';
-export const partTooLarge = 'A conversation file in this zip is over 128 MB. Orbit on Android can import exports up to 512 MB.';
+const invalid = 'Pagoda can’t read chats from this file. Choose the zip you downloaded from ChatGPT or Claude, or its conversations.json.';
+export const partTooLarge = 'A conversation file in this zip is over 128 MB. Pagoda on Android can import exports up to 512 MB.';
 function limit(ok: boolean) { if (!ok) throw new Error(tooLarge); }
 /** One chat is over its own limits. The chats after it can still be imported. */
 class ChatTooLong extends Error {}

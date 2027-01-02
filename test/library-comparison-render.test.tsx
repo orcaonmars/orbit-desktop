@@ -56,7 +56,7 @@ describe('Library', () => {
     const html = library(data, 'persona');
     expect(html).toContain('aria-pressed="true">In use');
     expect(html).toContain('aria-pressed="false">Use in new chats');
-    expect(html).toContain('<small>Imported Orbit assistant</small>');
+    expect(html).toContain('<small>Imported Pagoda assistant</small>');
     expect(html).toContain('orbit-persona:v1:');
     expect(html).not.toContain('Saved prompts</h2>');
   });
@@ -98,7 +98,7 @@ describe('ComparisonView', () => {
     const html = view({ candidate: { model: 'model-b', reply: reply('', 'Partial', { status: 'streaming' }), streaming: true } });
     expect(count(html, 'disabled=""')).toBe(2);
     expect(html).toContain('>Stop</button>');
-    expect(html).toContain('aria-label="Orbit is writing"');
+    expect(html).toContain('aria-label="Pagoda is writing"');
   });
 
   it('splits a long model name to keep its ending visible', () => {
@@ -115,7 +115,7 @@ describe('ComparisonView', () => {
       candidate: { model: 'model-b', reply: reply('b', '', { status: 'error' }), waiting: true },
     });
     expect(html).toContain('<p class="stopped-reply">Stopped</p>');
-    expect(html).toContain('Orbit could not finish the reply. Try again.');
+    expect(html).toContain('Pagoda could not finish the reply. Try again.');
     expect(html).toContain('Still waiting for the model.');
   });
 

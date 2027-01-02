@@ -79,7 +79,7 @@ try {
         $version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
         if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid package version.' }
         $folder = if ($version -eq '0.1.0') { 'release' } else { "release-$version" }
-        Sign-Package (Join-Path $root "$folder\Orbit-Setup-$version-x64.exe") $identity $true $TimestampServer
+        Sign-Package (Join-Path $root "$folder\Pagoda-Setup-$version-x64.exe") $identity $true $TimestampServer
         $mode = 'signed'
     }
     if ($env:GITHUB_OUTPUT) { Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value "mode=$mode" }

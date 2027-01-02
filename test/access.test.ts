@@ -20,7 +20,7 @@ import type { Connection, Mode, Thread } from '../src/shared';
 const profile = vi.hoisted(() => ({ folder: '' }));
 vi.mock('electron', () => ({
   crashReporter: { start() {} },
-  // Orbit's own error handler closes the app. Here Vitest reports the error instead of the worker dying without it.
+  // Pagoda's own error handler closes the app. Here Vitest reports the error instead of the worker dying without it.
   app: { exit() {}, getPath: () => profile.folder, isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
     enableSandbox() {}, requestSingleInstanceLock: () => true, on() {}, whenReady: () => new Promise(() => {}) },
   protocol: { registerSchemesAsPrivileged() {} },
@@ -129,7 +129,7 @@ describe('the tools each level lets through', () => {
     expect(await run('act', 'full', edit, command)).toEqual(['edit_file approved', 'run_command approved']);
     expect(await notes()).toBe('new');
   });
-  it.each(['edit', 'full'] as const)('still asks at %s before a file that steers Orbit or Git changes', async level => {
+  it.each(['edit', 'full'] as const)('still asks at %s before a file that steers Pagoda or Git changes', async level => {
     for (const path of ['.git/config', '.orbit/hooks.json', 'AGENTS.md']) {
       await mkdir(join(folder, '.orbit'), { recursive: true });
       const steps = await run('act', level, { name: 'write_file', arguments: { path, text: 'x' } });

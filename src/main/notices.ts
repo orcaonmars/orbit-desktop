@@ -5,9 +5,9 @@ import { mergeChanges, workSteps } from '../work-changes';
 import { stripStatus } from './continuity';
 import { nativeText } from './native-text';
 
-/** Orbit calls the owner for three things only. */
+/** Pagoda calls the owner for three things only. */
 export type NoticeKind = 'needs-you' | 'done' | 'failed';
-/** A text of Orbit's own with its values apart, or words that are shown as they are. */
+/** A text of Pagoda's own with its values apart, or words that are shown as they are. */
 export type NoticeBody = string | [string, ...string[]];
 export interface Notice { kind: NoticeKind; target: NoticeTarget; title: string; body: NoticeBody }
 
@@ -59,7 +59,7 @@ export class FleetNotices {
   constructor(private readonly find: (id: string) => FleetTask | undefined, private readonly send: (notice: Notice) => void,
     private readonly answered: (target: NoticeTarget) => void = () => {}) {}
 
-  /** Tasks that waited before Orbit started are on screen already. */
+  /** Tasks that waited before Pagoda started are on screen already. */
   load(tasks: readonly FleetTask[]) { for (const task of tasks) this.#seen.set(task.id, waitsFor(task)); }
 
   #long(id: string) {

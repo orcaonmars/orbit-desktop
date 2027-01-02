@@ -29,7 +29,7 @@ export function relativeWorkspacePath(root: string, input: string, api = path): 
   for (const [index, part] of components.entries()) {
     if (!part || part === '.' || (absolute && windows && index === 0 && /^[A-Za-z]:$/.test(part))) continue;
     if (part.includes(':') || /[ .]$/.test(part) || reserved.test(part)) throw new Error('This Windows path is blocked.');
-    if (isSecret(part)) throw new Error('Orbit skips secret files.');
+    if (isSecret(part)) throw new Error('Pagoda skips secret files.');
   }
   const inside = api.relative(root, absolute ? api.resolve(candidate) : api.resolve(root, candidate));
   if (inside === '..' || inside.startsWith('..' + api.sep) || api.isAbsolute(inside)) throw new Error('The path is outside this workspace.');
@@ -72,7 +72,7 @@ export function matchingLines(rule: RegExp, files: { path: string; text: string 
       void worker.terminate();
       done(found);
     });
-    worker.once('error', () => { clearTimeout(timer); fail(new Error('Orbit could not complete this search.')); });
+    worker.once('error', () => { clearTimeout(timer); fail(new Error('Pagoda could not complete this search.')); });
   });
 }
 
@@ -91,7 +91,7 @@ export class Workspace {
       root = await realpath(directory);
       stat = await lstat(root, { bigint: true });
     } catch (error) {
-      throw new Error(fileErrorMessage(error, 'the workspace folder') ?? 'Orbit could not open the workspace folder.');
+      throw new Error(fileErrorMessage(error, 'the workspace folder') ?? 'Pagoda could not open the workspace folder.');
     }
     if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Choose a local workspace folder.');
     if (previous && previous !== identity(stat)) throw new Error('The workspace folder changed. Reopen it in a new task.');
@@ -130,7 +130,7 @@ export class Workspace {
     try {
       const [opened, current] = await Promise.all([handle.stat({ bigint: true }), this.resolve(input)]);
       if (!opened.isFile() || opened.nlink !== 1n || !current.stat || !sameIdentity(opened, first.stat) || !sameIdentity(opened, current.stat)) {
-        throw new Error('The file changed while Orbit was opening it.');
+        throw new Error('The file changed while Pagoda was opening it.');
       }
       const buffer = Buffer.alloc(limit + 1);
       let size = 0;

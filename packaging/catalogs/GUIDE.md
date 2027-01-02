@@ -10,4 +10,4 @@ a Start menu shortcut. No credentials or internet connection are needed.
 
 When the owner publishes the matching release, check both URLs against its assets
 and run `winget validate --manifest NEW_OUTPUT_DIRECTORY/winget` on Windows.
-These are local drafts. They do not register Orbit with either catalog.
+These are local drafts. They do not register Pagoda with either catalog.

@@ -14,7 +14,7 @@ type Feed = Pick<AppUpdater, 'autoDownload' | 'allowDowngrade' | 'allowPrereleas
 export async function installedBuild(packaged: boolean, platform: string, executable: string,
   local: string | undefined, marker = async (path: string) => readFile(path, 'utf8')) {
   if (!packaged || platform !== 'win32' || !local || !win32.isAbsolute(local)) return false;
-  const expected = win32.join(local, 'Programs', 'Orbit', 'Orbit.exe');
+  const expected = win32.join(local, 'Programs', 'Pagoda', 'Pagoda.exe');
   if (win32.normalize(executable).toLowerCase() !== expected.toLowerCase()) return false;
   // The portable launcher shares our payload, but uses a different marker and location.
   try { return await marker(win32.join(win32.dirname(executable), '.orbit-install')) === 'Orbit Desktop'; }
@@ -34,7 +34,7 @@ function installer(info: UpdateInfo & { tag?: string; orbitSignature?: string },
   if (!asset || asset.isAdminRightsRequired || 'sha2' in asset
     || Object.keys(asset).some(field => !['url', 'size', 'sha512'].includes(field))) return;
   const { url: name, sha512, size } = asset;
-  if (name !== 'Orbit-Setup-' + version + '-x64.exe' || !size || !Number.isSafeInteger(size)
+  if (name !== 'Pagoda-Setup-' + version + '-x64.exe' || !size || !Number.isSafeInteger(size)
     || size < 1 || size > 2_147_483_647 || info.path !== name || info.sha512 !== sha512
     || typeof sha512 !== 'string' || !/^[A-Za-z0-9+/]{86}==$/.test(sha512)) return;
   const key = createPublicKey({ key: Buffer.from(pin, 'base64'), type: 'spki', format: 'der' });
@@ -118,9 +118,9 @@ export function watchUpdates(feed: Feed, changed: (ready: boolean) => void, pin 
         if (!await intact(ready)) {
           ready = undefined;
           changed(false);
-          throw new Error('The downloaded update changed. Orbit will check again later.');
+          throw new Error('The downloaded update changed. Pagoda will check again later.');
         }
-        if (stopped || busy()) throw new Error('Finish or pause your work before restarting Orbit.');
+        if (stopped || busy()) throw new Error('Finish or pause your work before restarting Pagoda.');
         feed.quitAndInstall(true, true);
       } catch (error) {
         restarting = false;
@@ -147,7 +147,7 @@ export function updateChoice(start: () => Promise<Watcher>, changed: (ready: boo
     if (wanted && !closed) {
       if (watcher) return;
       const started = await start().catch(() => undefined);
-      // The owner may have said no, or closed Orbit, while the updater loaded.
+      // The owner may have said no, or closed Pagoda, while the updater loaded.
       if (wanted && !closed) watcher = started;
       else started?.dispose();
     } else if (watcher) {
@@ -182,12 +182,12 @@ export async function askAboutUpdates(state: { checkUpdates?: boolean; firstRun:
   await save(answer === 1);
 }
 
-/** The feed chooses nothing here: the text and the address are Orbit's own. */
+/** The feed chooses nothing here: the text and the address are Pagoda's own. */
 async function offerReleases() {
   const [{ dialog }, { nativeText }, { openReleasesPage }] = await Promise.all([import('electron'), import('./native-text'), import('./open-external')]);
   const { response } = await dialog.showMessageBox({
-    type: 'info', title: 'Orbit', message: nativeText('A new version is on GitHub'),
-    detail: nativeText('Orbit couldn’t check that this update is genuine, so it downloaded nothing. You can get the new version from the Releases page.'),
+    type: 'info', title: 'Pagoda', message: nativeText('A new version is on GitHub'),
+    detail: nativeText('Pagoda couldn’t check that this update is genuine, so it downloaded nothing. You can get the new version from the Releases page.'),
     buttons: [nativeText('Not now'), nativeText('Open Releases')], defaultId: 0, cancelId: 0, noLink: true,
   });
   if (response === 1) await openReleasesPage();

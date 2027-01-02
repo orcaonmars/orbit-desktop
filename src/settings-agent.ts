@@ -21,7 +21,7 @@ export type AutoLevel = typeof autoLevels[number];
 
 /** On or off, one of a few choices, a text, a number, a saved model's id, or several ids or names. null is off. */
 export type SettingValue = boolean | number | string | string[] | null;
-/** Settings that Orbit doesn't keep with the others. The main process reads and writes them. */
+/** Settings that Pagoda doesn't keep with the others. The main process reads and writes them. */
 export const liveSettings = ['fullAutonomy', 'tasksAtOnce', 'language', 'checkUpdates', 'quickAskKey', 'quickAsk', 'snipKey', 'snipToAsk', 'driveTray', 'driveShortcut',
   'phonePort', 'phoneAccess', 'phoneTailnet', 'phoneFleet', 'phoneResults', 'phoneSettings', 'phoneChats'] as const;
 export type LiveSetting = typeof liveSettings[number];
@@ -36,7 +36,7 @@ interface Rule {
   range?: readonly [number, number];
   /** The longest text. */
   longest?: number;
-  /** The text or list as Orbit saves it. Undefined when it can't be used. */
+  /** The text or list as Pagoda saves it. Undefined when it can't be used. */
   tidy?(value: string | string[]): string | string[] | undefined;
   read(data: AppData): SettingValue;
   write(data: AppData, value: never): void;
@@ -50,7 +50,7 @@ export function onThisPc({ kind, model, url }: Pick<Connection, 'kind' | 'model'
   if (kind === 'codex' || isCloudModel(kind, model)) return false;
   try { return loopback.has(new URL(url).hostname); } catch { return false; }
 }
-/** Orbit can't see a provider's free tier, so a hosted model counts as paid unless its own name says that it is free. */
+/** Pagoda can't see a provider's free tier, so a hosted model counts as paid unless its own name says that it is free. */
 export function mayCost(connection: Pick<Connection, 'kind' | 'model' | 'url'>) {
   return !onThisPc(connection) && !(connection.kind === 'openrouter' && connection.url === presets.openrouter.url && connection.model.endsWith(':free'));
 }
@@ -94,7 +94,7 @@ function relayRisk(before: SettingValue, after: SettingValue, data: AppData, all
 }
 
 const unrelated = 'These models can’t follow each other. Choose 2 to 5 saved models at different services, without web search.';
-const sameService = 'Two keys at one service can only follow each other when Orbit switches by itself. Ask for automatic switching too.';
+const sameService = 'Two keys at one service can only follow each other when Pagoda switches by itself. Ask for automatic switching too.';
 const wrongValue = 'That isn’t a value this setting can have.';
 
 /**
@@ -109,13 +109,13 @@ export function relayAfter(data: AppData, asked: Partial<Record<RelaySetting, Se
     throw new Error('Say which models to switch between first.');
   }
   const auto = asked.relayAuto === undefined ? now.relayAuto : asked.relayAuto === true, daily = asked.relayDailyUsd;
-  if (!auto && asked.relayAuto === undefined && (typeof daily === 'number' || asked.relayPcOnly === true)) throw new Error('This only counts when Orbit switches by itself. Ask for automatic switching too.');
+  if (!auto && asked.relayAuto === undefined && (typeof daily === 'number' || asked.relayPcOnly === true)) throw new Error('This only counts when Pagoda switches by itself. Ask for automatic switching too.');
   // A daily amount is for models that cost money, and none of those run on this PC.
   const pcOnly = asked.relayPcOnly === undefined ? typeof daily !== 'number' && now.relayPcOnly : asked.relayPcOnly === true;
   const dailyUsd = asked.relayPcOnly === true ? undefined : daily === undefined ? now.relayDailyUsd ?? undefined : daily as number ?? undefined;
   const own = auto ? { ...(pcOnly ? { pcOnly: true as const } : {}), ...(dailyUsd === undefined ? {} : { dailyUsd }) } : undefined;
   const order = ids.map(id => { const saved = find(data, id); return saved && relayTarget(saved); }), next = order.slice(1);
-  if (own && order.every(Boolean) && !next.some(target => relayAllows(own, target!))) throw new Error('Orbit would have no model to switch to. Add one on this PC, or say how much paid models may cost a day.');
+  if (own && order.every(Boolean) && !next.some(target => relayAllows(own, target!))) throw new Error('Pagoda would have no model to switch to. Add one on this PC, or say how much paid models may cost a day.');
   const cached = next.some(target => relayCache(target));
   if (asked.relayCache === true && !cached) throw new Error(wrongValue);
   const route = relayRoute({ enabled: true, carry: asked.relayCarry ?? now.relayCarry, order,
@@ -151,7 +151,7 @@ const outside = (rule: Omit<Rule, 'read' | 'write'>): Rule => ({ ...rule, read: 
 const font = (key: 'ui' | 'code', about: string): Rule => ({ about: about + ' Any installed font by its name. Empty means the default.', kind: 'text', longest: 64, tidy: value => value === '' ? '' : sanitizeFontName(value),
   read: data => data.fonts?.[key] ?? '', write: (data, value: string) => { data.fonts = fontsFor({ ...data.fonts, [key]: value }); }, risk: 'low' });
 const about = (key: 'name' | 'about', words: string, longest: number): Rule => ({ about: words, kind: 'text', longest, read: data => personal(data)[key], write: (data, value: string) => { data.personal = { ...personal(data), [key]: value }; }, risk: 'medium' });
-/** Orbit drops what isn't an app's name. Here that would save something else than the card shows, so it is refused. */
+/** Pagoda drops what isn't an app's name. Here that would save something else than the card shows, so it is refused. */
 const apps = (value: string | string[]) => { const list = appList(value); return list.length === value.length ? list : undefined; };
 const driveList = (key: 'only' | 'never', about: string, risk: Rule['risk']): Rule => ({ about: about + ' Give the whole list, with what should stay.', kind: 'names', tidy: apps,
   read: data => appList(data.driveApps?.[key]), write: (data, value: string[]) => { data.driveApps = { only: appList(data.driveApps?.only), never: appList(data.driveApps?.never), [key]: value }; }, risk });
@@ -161,14 +161,14 @@ const rules = {
   accent: choice('Accent color.', Object.keys(accentNames) as (keyof typeof accentNames)[], data => data.accent ?? defaultAccent, (data, value) => { data.accent = value; }),
   readingFont: choice('Typeface of replies.', Object.keys(readingFontNames) as (keyof typeof readingFontNames)[], data => data.readingFont ?? 'sans', (data, value) => { data.readingFont = value; }),
   zoom: choice('Size of all text. 1 is 100%.', zoomLevels, data => data.zoom ?? 1, (data, value) => { data.zoom = value; }),
-  noticeSound: choice('When notifications make a sound. background means only while Orbit is not in front.', noticeSounds, data => data.noticeSound ?? 'never', (data, value) => { data.noticeSound = value; }),
+  noticeSound: choice('When notifications make a sound. background means only while Pagoda is not in front.', noticeSounds, data => data.noticeSound ?? 'never', (data, value) => { data.noticeSound = value; }),
   reduceMotion: toggle('reduceMotion', 'Fewer animations.', 'low'),
   showThinking: toggle('showThinking', 'Show what a model thought before its reply.', 'low'),
   followUps: { about: 'Suggest two follow-up questions under a reply.', kind: 'toggle', read: data => !data.hideFollowUps, write: (data, value: boolean) => { data.hideFollowUps = !value; }, risk: 'low' },
   spellcheck: toggle('spellcheck', 'Underline misspelled words.', 'low'),
   vimKeys: toggle('vimKeys', 'Vim keys in the message box.', 'low'),
   sidebarCollapsed: toggle('sidebarCollapsed', 'Hide the sidebar.', 'low'),
-  language: outside({ about: 'Language of Orbit itself. system follows Windows.', kind: 'choice', choices: ['system', 'en', 'zh-CN'], risk: 'low' }),
+  language: outside({ about: 'Language of Pagoda itself. system follows Windows.', kind: 'choice', choices: ['system', 'en', 'zh-CN'], risk: 'low' }),
   interfaceFont: font('ui', 'Font of buttons, menus and text.'),
   codeFont: font('code', 'Font of code.'),
   codeSize: choice('Size of code in pixels. 0 is the default.', [0, ...codeSizes], data => data.fonts?.codeSize ?? 0, (data, value) => { data.fonts = fontsFor({ ...data.fonts, codeSize: value } satisfies FontPrefs); }),
@@ -184,7 +184,7 @@ const rules = {
     kind: 'text', read: data => data.personal?.reply ?? '', write: (data, value: string) => { data.personal = { ...personal(data), reply: value }; }, risk: 'low' },
   modelOrder: { about: 'Order of the saved models in the model menu. Give every model once. This never switches models by itself.', kind: 'models', read: data => data.connections.map(item => item.id),
     write: (data, value: string[]) => { data.connections = value.map(id => find(data, id)!); }, risk: 'low' },
-  useMemory: toggle('useMemory', 'Send what Orbit was asked to remember along with chats.', 'medium'),
+  useMemory: toggle('useMemory', 'Send what Pagoda was asked to remember along with chats.', 'medium'),
   defaultModel: { about: 'The saved model that new chats and tasks use.', kind: 'model', read: data => data.activeConnection ?? null, write: (data, value: string) => { data.activeConnection = value; }, risk: modelRisk },
   relay: relayPart('relay', { about: 'What to use when a model’s service is out of credits, over its limit or down: 2 to 5 saved models in order, the first choice first. null turns it off. This is the setting for “when X runs out, use Y” and “try X first, then Y, then Z”. Every saved model has its own key, so “then my second key” means the saved model with that key.', kind: 'models', risk: relayRisk }),
   relayAuto: relayPart('relayAuto', { about: 'Switch to the next model of relay without asking. false asks before each switch. Needs relay. Set it only when the request says to switch automatically, by itself or without asking.', kind: 'toggle', risk: guarded }),
@@ -193,7 +193,7 @@ const rules = {
   relayPcOnly: relayPart('relayPcOnly', { about: 'Automatic switching only uses models on this PC. Needs relayAuto.', kind: 'toggle', risk: widens((before, after) => before === true && after === false) }),
   relayCarry: relayPart('relayCarry', { about: 'How much of a chat goes to the next model of relay. light is a summary and the last 4 turns, balanced a summary and the last 10, full is everything.', kind: 'choice', choices: carries, risk: widens(carriesMore) }),
   relayCache: relayPart('relayCache', { about: 'Ask Anthropic models in relay to cache the text they get. Can cost extra.', kind: 'toggle', risk: guarded }),
-  autoContinue: { about: 'Let Orbit start a reply again that went silent, and go on when a task stopped early. Can use more of a paid model.', kind: 'toggle', read: data => continuity(data).autoContinue,
+  autoContinue: { about: 'Let Pagoda start a reply again that went silent, and go on when a task stopped early. Can use more of a paid model.', kind: 'toggle', read: data => continuity(data).autoContinue,
     write: (data, value: boolean) => { data.continuity = { ...continuity(data), autoContinue: value }; }, risk: guarded },
   stallSeconds: choice('Seconds without a sign of life before a silent reply is started again.', stallChoices, data => continuity(data).stallSeconds, (data, value) => { data.continuity = { ...continuity(data), stallSeconds: value }; }, 'medium'),
   resendHosted: { about: 'Also send a silent reply again when its model is hosted. It can be billed twice.', kind: 'toggle', read: data => Boolean(data.continuity?.resendHosted),
@@ -212,7 +212,7 @@ const rules = {
     risk: (before, after) => without(list(before), list(after)).length ? 'high' : 'medium' },
   tasksAtOnce: outside({ about: 'How many Fleet tasks run at the same time.', kind: 'number', range: [fleetLimits.minConcurrency, fleetLimits.maxConcurrency],
     risk: (before, after) => Number(after) > Number(before) ? 'high' : 'medium' }),
-  checkUpdates: outside({ about: 'Ask GitHub for new versions of Orbit.', kind: 'toggle', risk: guarded }),
+  checkUpdates: outside({ about: 'Ask GitHub for new versions of Pagoda.', kind: 'toggle', risk: guarded }),
   phonePort: outside({ about: 'Port on which this PC waits for paired phones. A phone that is already paired has to pair again.', kind: 'number', range: [1024, 65_535], risk: 'high' }),
   phoneAccess: outside({ about: 'Let paired phones connect to this PC.', kind: 'toggle', risk: guarded }),
   phoneTailnet: outside({ about: 'Also accept phones on the owner’s Tailscale network.', kind: 'toggle', risk: guarded }),
@@ -237,11 +237,11 @@ export interface SettingChange { setting: SettingId; before: SettingValue; after
 export interface SettingsProposal {
   id: string;
   changes: SettingChange[];
-  /** The highest of all its changes. Orbit works it out; a model never says how risky something is. */
+  /** The highest of all its changes. Pagoda works it out; a model never says how risky something is. */
   risk: SettingRisk;
   /** The model's own words, shortened. */
   why?: string;
-  /** The relay order changes or more of a chat goes along, and Orbit switches without asking. */
+  /** The relay order changes or more of a chat goes along, and Pagoda switches without asking. */
   alone?: true;
   expires: number;
 }
@@ -284,7 +284,7 @@ const saved = ['theme', 'accent', 'readingFont', 'zoom', 'noticeSound', 'reduceM
 /** Everything a change can touch, for the window to show. */
 export const settingData = (data: AppData): Partial<AppData> => Object.fromEntries(saved.map(key => [key, data[key]]));
 
-/** The value as Orbit would save it, or a plain reason why it can't. */
+/** The value as Pagoda would save it, or a plain reason why it can't. */
 export function checkSetting(id: SettingId, value: unknown, data: AppData): SettingValue {
   const { kind, choices, range, tidy } = ruleOf(id);
   if (kind === 'toggle' && typeof value === 'boolean') return value;

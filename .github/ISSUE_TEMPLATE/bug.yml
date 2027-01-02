@@ -1,5 +1,5 @@
 name: Report a bug
-description: Show how to reproduce unexpected behavior in Orbit Desktop.
+description: Show how to reproduce unexpected behavior in Pagoda Desktop.
 labels: ["bug"]
 body:
   - type: markdown
@@ -10,7 +10,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Orbit and Windows versions
+      label: Pagoda and Windows versions
       description: Include the app version or commit, Windows version and installer, portable or source build.
     validations:
       required: true

@@ -19,7 +19,7 @@ const signedSteps = new WeakMap<FleetTurn, SignedStep>();
 const resultLimit = 8000;
 /** How much of each of several results goes to the model, so that many of them still fit. */
 const shareOf = (count: number) => Math.max(1500, Math.min(resultLimit, Math.floor(16_000 / count)));
-const shortNote = '\n[Shortened by Orbit, because this reply asked for several results at once.]';
+const shortNote = '\n[Shortened by Pagoda, because this reply asked for several results at once.]';
 
 function resultNudge(task: FleetTask, label: string, result: string, instruction: string, batch?: CallBatch) {
   const room = batch ? shareOf(batch.calls.length) : resultLimit;
@@ -421,7 +421,7 @@ export class Fleet {
     for (const task of this.#tasks.values()) {
       if (task.status === 'running' || task.status === 'queued' || task.status === 'waiting-key') {
         task.status = 'paused';
-        task.healthNote = 'Orbit closed while this task was running. Resume to continue.';
+        task.healthNote = 'Pagoda closed while this task was running. Resume to continue.';
         this.#save(task);
       }
     }
@@ -682,13 +682,13 @@ export class Fleet {
     } catch (error) {
       const { reason } = signal, stalled = reason instanceof StallError;
       turn(stalled ? 'stalled' : 'failed');
-      // The owner or Orbit itself ended it, and the task already says so, unless it was waiting for an answer when Orbit closed.
+      // The owner or Pagoda itself ended it, and the task already says so, unless it was waiting for an answer when Pagoda closed.
       if (reason instanceof PauseError && reason.message === 'closed' && task.status === 'needs-attention') {
-        Object.assign(task, { status: 'paused', healthNote: 'Orbit closed while this task was running. Resume to continue.' });
+        Object.assign(task, { status: 'paused', healthNote: 'Pagoda closed while this task was running. Resume to continue.' });
       }
       if (reason instanceof PauseError || reason instanceof StopError || error instanceof PauseError) return;
       Object.assign(task, { status: 'needs-attention', health: stalled ? 'stalled' : 'healthy', healthNote: '',
-        error: stalled ? `${name} sent nothing for ${Math.round(this.#effectStallMs / 60_000)} minutes, so Orbit ended it. Its copy is kept.`
+        error: stalled ? `${name} sent nothing for ${Math.round(this.#effectStallMs / 60_000)} minutes, so Pagoda ended it. Its copy is kept.`
           : error instanceof Error ? friendlyError(error).message.slice(0, 300) : `${name} could not run. Try again.` });
     } finally {
       this.#asks.delete(task.id);
@@ -905,7 +905,7 @@ export class Fleet {
       delete task.effectInFlight;
       if (task.status === 'running') {
         task.status = 'needs-attention';
-        task.healthNote = 'Orbit could not save the checkpoint. The step did not run.';
+        task.healthNote = 'Pagoda could not save the checkpoint. The step did not run.';
         controller.abort(new PauseError('checkpoint'));
       }
       this.#onError(error);
@@ -1013,7 +1013,7 @@ export class Fleet {
       if (step) batch.steps.push(step);
       while (batch.outputs.length < batch.calls.length) batch.outputs.push(notRun.rejected);
     } else if (task.otherCalls) {
-      result += '\nYour reply asked for other steps too. Orbit was closed before you could get their results. Ask again for what you still need.';
+      result += '\nYour reply asked for other steps too. Pagoda was closed before you could get their results. Ask again for what you still need.';
     }
     this.#goOn(task, result, step, batch);
   }

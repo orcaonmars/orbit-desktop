@@ -22,7 +22,7 @@ describe('command output', () => {
     expect([long.head.length, long.hidden, long.tail.length]).toEqual([25, 30, 25]);
   });
 
-  it('leaves out what Orbit wrote for the model', () => {
+  it('leaves out what Pagoda wrote for the model', () => {
     expect(commandOutput('Command completed. Exit code 1.\r\none\r\ntwo\n')).toBe('one\ntwo');
     expect(commandOutput('Orbit tool result (run_command):\nCommand completed.\nCommand completed. twice')).toBe('Command completed. twice');
     expect(commandOutput('Command timed-out.\n(No output)')).toBe('');

@@ -112,7 +112,7 @@ it('hands signed calls back with one result each, when only the first is signed'
   expect(results.map(message => message.content).join()).toMatch(/Note a.*Updated b\.txt\..*Note c/s);
 });
 
-it('tells the model to ask again when Orbit was closed before the other results arrived', async () => {
+it('tells the model to ask again when Pagoda was closed before the other results arrived', async () => {
   await start('review', [read('a'), edit('b'), read('c')]);
   await waits('b.txt');
   await service.dispose();

@@ -31,7 +31,7 @@ internal sealed class OrbitSnip : Form {
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
-        Text = "Orbit: select part of the active window";
+        Text = "Pagoda: select part of the active window";
         AccessibleName = "Drag to select, or use arrow keys and Space to mark two corners. Escape cancels.";
         Bounds = bounds;
         TopMost = true;
@@ -128,7 +128,7 @@ internal sealed class OrbitSnip : Form {
 }
 
 // Use the exact desktop, executable, app identity and physical-display checks used
-// elsewhere in Orbit, without importing a second copy of the blocked-app list.
+// elsewhere in Pagoda, without importing a second copy of the blocked-app list.
 internal static partial class Drive {
     [StructLayout(LayoutKind.Sequential)]
     struct Edges { internal int left, top, right, bottom; }
@@ -194,7 +194,7 @@ internal static partial class Drive {
         using (var banner = new Indicator()) {
             banner.Bounds = new Rectangle(display.X, display.Y, display.Width,
                 Math.Min(display.Height / 4, Math.Max(64, SystemFonts.MessageBoxFont.Height * 4)));
-            banner.Status.Text = "Orbit: Snip to ask   /   Drag in the active window, or mark two corners with arrows and Space."
+            banner.Status.Text = "Pagoda: Snip to ask   /   Drag in the active window, or mark two corners with arrows and Space."
                 + "\nEsc cancels. Keep private details outside the box. Review before sending.";
             banner.BackColor = SystemInformation.HighContrast ? SystemColors.Info : Color.FromArgb(36, 36, 36);
             banner.ForeColor = SystemInformation.HighContrast ? SystemColors.InfoText : Color.White;
@@ -206,7 +206,7 @@ internal static partial class Drive {
             // The main process applies the current app policy before it grants the picker.
             Require(Console.ReadLine() == "choose");
             CheckWindow();
-            banner.Status.Text = "Orbit: Snip to ask in " + app + "   /   Drag, or mark two corners with arrows and Space."
+            banner.Status.Text = "Pagoda: Snip to ask in " + app + "   /   Drag, or mark two corners with arrows and Space."
                 + "\nEsc cancels. Keep private details outside the box. Review before sending.";
             banner.Refresh();
             var client = ClientArea();
@@ -218,7 +218,7 @@ internal static partial class Drive {
             using (var chooser = new OrbitSnip(area)) {
                 if (chooser.ShowDialog() != DialogResult.OK) return 2;
                 Require(DwmFlush() == 0);
-                banner.Status.Text = "Orbit: Checking your selection. Nothing has been sent.";
+                banner.Status.Text = "Pagoda: Checking your selection. Nothing has been sent.";
                 banner.Refresh();
                 Rectangle chosen = chooser.Selection;
                 OrbitSnip.WriteSelection(chosen, area, delegate {

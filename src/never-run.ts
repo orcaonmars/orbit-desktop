@@ -1,4 +1,4 @@
-/** Commands Orbit blocks by default, whoever approves them. The owner can remove one in Settings. */
+/** Commands Pagoda blocks by default, whoever approves them. The owner can remove one in Settings. */
 export const defaultStops = ['shutdown', 'disk', 'outside', 'gitfolder', 'force', 'wipe', 'registry', 'firewall', 'service',
   'download', 'encoded', 'credentials'] as const;
 export type DefaultStop = typeof defaultStops[number];

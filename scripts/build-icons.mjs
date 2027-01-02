@@ -39,7 +39,7 @@ function dotPath(svg) {
 }
 
 const manifest = JSON.stringify({
-  name: 'Orbit', short_name: 'Orbit', start_url: '../index.html', display: 'browser',
+  name: 'Pagoda', short_name: 'Pagoda', start_url: '../index.html', display: 'browser',
   background_color: color('tile'), theme_color: color('tile'),
   icons: [
     { src: 'icon.svg', type: 'image/svg+xml', sizes: 'any' },
@@ -105,7 +105,7 @@ export async function androidIcons() {
     108, 108, stroked(line, paint) + '\n' + inGroup('dot', dot, paint + '_dot'));
   const icon = iconPng(512, { square: 72 });
   return {
-    'app/src/main/res/drawable/ic_launcher_foreground.xml': vector('The Orbit mark. Everything stays within radius 32.3 of the middle, inside the 66dp safe zone.',
+    'app/src/main/res/drawable/ic_launcher_foreground.xml': vector('The Pagoda mark. Everything stays within radius 32.3 of the middle, inside the 66dp safe zone.',
       108, 108, stroked(line, '@color/orbit_mark') + '\n' + filled(dot.d, '@color/orbit_mark_dot')),
     'app/src/main/res/drawable/ic_launcher_monochrome.xml': vector('The mark as filled shapes in one color, which the system tints for a themed icon.',
       108, 108, filled(outline(line), white) + '\n' + filled(dot.d, white)),

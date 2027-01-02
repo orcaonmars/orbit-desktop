@@ -61,7 +61,7 @@ function codexAppLocation(): Promise<string | undefined> {
 }
 
 async function codexAppCli(): Promise<string | undefined> {
-  // One lookup a minute at most; installing the app needs no Orbit restart.
+  // One lookup a minute at most; installing the app needs no Pagoda restart.
   if (cliTestHooks.codexAppLocation || !codexAppLookup || Date.now() - codexAppLookup.at > 60_000) {
     codexAppLookup = { at: Date.now(), found: (cliTestHooks.codexAppLocation ?? codexAppLocation)().then(location => location && codexAppExecutable(location, process.env.ProgramFiles)) };
   }

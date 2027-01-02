@@ -84,7 +84,7 @@ describe('the page of a visual', () => {
   });
 });
 
-describe('what a visual tells Orbit', () => {
+describe('what a visual tells Pagoda', () => {
   it('is checked and cut to size', () => {
     expect(readVisualReport({ orbitVisual: 'ready', extra: 1 })).toEqual({ is: 'ready' });
     expect(readVisualReport({ orbitVisual: 'height', height: 5 })).toEqual({ is: 'height', height: 120 });

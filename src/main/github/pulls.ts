@@ -16,7 +16,7 @@ const good = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 export function readCheck(value: unknown): Check {
   const item = object(value), status = text(item.status).toUpperCase(), conclusion = text(item.conclusion).toUpperCase(), plain = text(item.state).toUpperCase();
   const name = plainLine(text(item.name) || text(item.context)).slice(0, 200) || '?';
-  // A commit status has one word. A check run has a status and, once it is completed, a conclusion. A word Orbit doesn't know never counts as passed.
+  // A commit status has one word. A check run has a status and, once it is completed, a conclusion. A word Pagoda doesn't know never counts as passed.
   const state = plain ? plain === 'PENDING' || plain === 'EXPECTED' ? 'running' : good.has(plain) ? 'passed' : 'failed'
     : status !== 'COMPLETED' ? 'running' : good.has(conclusion) ? 'passed' : 'failed';
   return { name, state, ...(conclusion === 'CANCELLED' || conclusion === 'STALE' ? { cancelled: true as const } : {}), workflow: text(item.workflowName),
@@ -117,7 +117,7 @@ export async function mergePull({ base }: ProjectRepos, number: number, head: st
   await gh(['pr', 'merge', String(number), '--repo', fullName(base), '--' + method, '--match-head-commit', head]);
 }
 
-/** gh's own line, without Orbit's words in front of it. */
+/** gh's own line, without Pagoda's words in front of it. */
 export const ghReason = (error: unknown) => {
   const message = error instanceof Error ? error.message : '';
   return Object.values(githubIssues).includes(message as never) ? message : message.replace(/^gh couldn’t finish\. /, '').slice(0, 300);

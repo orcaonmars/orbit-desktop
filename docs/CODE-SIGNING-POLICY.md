@@ -1,6 +1,6 @@
 # Code signing policy
 
-**Status:** Orbit's downloads are not signed yet. This page is the policy for signing them, and for an application to
+**Status:** Pagoda's downloads are not signed yet. This page is the policy for signing them, and for an application to
 SignPath Foundation, which gives open-source projects a free certificate. No application has been accepted.
 Until the release notes say otherwise, expect a Windows warning and check the file against `SHA256SUMS.txt`.
 
@@ -20,16 +20,16 @@ Everyone with a role must use multi-factor authentication on GitHub and SignPath
 
 ## What gets signed
 
-- Only Orbit's own files, built from this repository by [GitHub Actions](https://github.com/orcaonmars/orbit-desktop/actions)
+- Only Pagoda's own files, built from this repository by [GitHub Actions](https://github.com/orcaonmars/orbit-desktop/actions)
   from a commit on `main`. Files built on someone's own computer are never signed.
 - Every release needs its own manual approval. No push, pull request or schedule can approve one.
 - Libraries from other open-source projects keep their own signatures, or stay unsigned inside the package. They are listed
   in the [third-party notices](../THIRD_PARTY_NOTICES.md).
-- The product name is always Orbit, and the version matches `package.json` and the release.
+- The product name is always Pagoda, and the version matches `package.json` and the release.
 
 ## Privacy
 
-Orbit has no account and sends the project no usage data. It sends your chats and files only to the AI providers and servers
+Pagoda has no account and sends the project no usage data. It sends your chats and files only to the AI providers and servers
 you set up or choose to use. It connects to other systems in these cases:
 
 - **Services you set up or use:** model providers, local model servers, web search, tools and paired phones get what a request
@@ -38,7 +38,7 @@ you set up or choose to use. It connects to other systems in these cases:
   newer release, when it starts and every four hours, and download it. GitHub sees your IP address, as with any download. It is
   installed only when you choose to restart. Turn the checks on or off in Settings.
 
-[How Orbit protects your work](SECURITY.md) · [Uninstall](../INSTALL-WINDOWS.md#uninstall)
+[How Pagoda protects your work](SECURITY.md) · [Uninstall](../INSTALL-WINDOWS.md#uninstall)
 
 ## Report a problem
 

@@ -7,7 +7,7 @@ import { makeDocument } from '../../src/main/document-maker';
 import { docxText } from '../../src/main/docx';
 import { readZipEntry } from '../../src/main/zip';
 
-// Makes both files from the sample in Orbit's real hidden window and reads them back. Run by scripts/document-e2e.mjs.
+// Makes both files from the sample in Pagoda's real hidden window and reads them back. Run by scripts/document-e2e.mjs.
 const option = (name: string) => process.argv.find(value => value.startsWith('--' + name + '='))!.slice(name.length + 3);
 const dist = option('dist'), out = option('out');
 const sample = readFileSync(option('sample'), 'utf8').replace(/\r\n/g, '\n');
@@ -80,7 +80,7 @@ async function run() {
   check('Hostile text stays text', (await extractText(hostileFile, { mergePages: true })).text.includes('Still here.'));
   check('Hostile links are gone', !(await (await hostileFile.getPage(1)).getAnnotations()).length);
   const slow = await makeDocument(job('pdf'), { dist, timeout: 1 }).then(() => 'made', (error: Error) => error.message);
-  check('A file that takes too long stops', slow.startsWith('Orbit couldn’t make this file.'), slow);
+  check('A file that takes too long stops', slow.startsWith('Pagoda couldn’t make this file.'), slow);
   check('No window is left', BrowserWindow.getAllWindows().length === 0);
 }
 void app.whenReady().then(run).catch(error => { console.error(error); failed++; }).then(() => app.exit(failed ? 1 : 0));

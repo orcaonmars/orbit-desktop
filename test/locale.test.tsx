@@ -174,8 +174,8 @@ it('translates real normalized provider errors before showing the chat status', 
 it('translates the fixed update restart errors shown in the toast', async () => {
   vi.stubGlobal('localStorage', { setItem: noop });
   await chooseLanguage('zh-CN');
-  expect(translatedIssue('The downloaded update changed. Orbit will check again later.')).toBe('已下载的更新发生了变化。Orbit 稍后会重新检查。');
-  expect(translatedIssue('Finish or pause your work before restarting Orbit.')).toBe('重启 Orbit 前请完成或暂停当前工作。');
+  expect(translatedIssue('The downloaded update changed. Pagoda will check again later.')).toBe('已下载的更新发生了变化。Pagoda 稍后会重新检查。');
+  expect(translatedIssue('Finish or pause your work before restarting Pagoda.')).toBe('重启 Pagoda 前请完成或暂停当前工作。');
   expect(translatedIssue('No update is ready.')).toBe('没有可安装的更新。');
   await chooseLanguage('en');
   expect(translatedIssue('No update is ready.')).toBe('No update is ready.');
@@ -199,7 +199,7 @@ it('keeps real reply countdowns, completion counts, and photo batches readable',
   const normal = replyWatch({ enabled: true, status: 'streaming', stallSeconds: 20 })!;
   const retry = replyWatch({ enabled: true, status: 'streaming', stallSeconds: 20, retryInSeconds: 5 })!;
   const finished = replyWatch({ enabled: true, status: 'done', stallSeconds: 20, restarts: 1, continuation: 2 })!;
-  expect(translatedWatch(normal.detail)).toBe('如果回复在 20 秒内无响应，Orbit 会重启回复。');
+  expect(translatedWatch(normal.detail)).toBe('如果回复在 20 秒内无响应，Pagoda 会重启回复。');
   expect(translatedWatch(retry.detail)).toBe('将在 5 秒后重试。');
   expect(translatedWatch(finished.detail)).toBe('自动执行 2 步并重启 1 次后已完成。');
   expect(renderToStaticMarkup(<PhotoBatches progress={{ completed: 80, last: 120, total: 214 }}/>))
@@ -252,7 +252,7 @@ it('localizes the renderer action history, sign-in and voice labels without rewr
     .toBe('没有未提交的更改，分支：review/demo');
   expect(renderToStaticMarkup(<CodexSignIn/>)).toContain('正在检查 Codex CLI…');
   const voice = renderToStaticMarkup(<VoiceNotice error="no_microphone"/>);
-  expect(voice).toContain('Orbit 无法使用麦克风');
+  expect(voice).toContain('Pagoda 无法使用麦克风');
   expect(voice).toContain('打开麦克风设置');
   const palette = renderToStaticMarkup(<Palette actions={[]} chats={[]} openChat={noop} close={noop}/>);
   expect(palette).toContain('aria-label="查找对话或操作"');
@@ -320,8 +320,8 @@ it('keeps English rewind wording and translates fleet notes, shortcuts and nativ
   expect(chineseMenu).toContain('请先完成待处理的审核，再回退。');
   expect(localFleetNote('No reply for 42 seconds. Retrying with the checkpoint.')).toBe('42 秒内没有回复，正在从检查点重试。');
   expect(localFleetNote('All keys are resting. The next one is free in 7 seconds.')).toContain('7 秒后');
-  expect(localFleetNote(outsideLink('src/far'))).toBe('Orbit 遇到一个指向此任务副本之外的链接，已停止处理：src/far');
-  expect(localFleetNote('A provider sentence Orbit did not write.')).toBe('A provider sentence Orbit did not write.');
+  expect(localFleetNote(outsideLink('src/far'))).toBe('Pagoda 遇到一个指向此任务副本之外的链接，已停止处理：src/far');
+  expect(localFleetNote('A provider sentence Pagoda did not write.')).toBe('A provider sentence Pagoda did not write.');
   const sheet = renderToStaticMarkup(<ShortcutsSheet close={noop}/>);
   expect(sheet).toContain('编辑上一条消息');
   expect(sheet).toContain('<kbd>Ctrl+Shift+E</kbd>');

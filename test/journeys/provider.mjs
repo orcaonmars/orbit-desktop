@@ -1,6 +1,6 @@
 // A pretend OpenAI-compatible provider on loopback. The last message of the person decides the reply:
 //   "slow"  many words, one at a time      "fail"  an HTTP 500
-//   "tool <name> <json>"  asks Orbit to run that tool, then answers with the result
+//   "tool <name> <json>"  asks Pagoda to run that tool, then answers with the result
 //   else    "Echo:" and the message
 import { createServer } from 'node:http';
 import { once } from 'node:events';
@@ -8,7 +8,7 @@ import { once } from 'node:events';
 export const model = 'orbit-test-model';
 
 export async function startProvider() {
-  /** Every chat request, in order: the person's last message and the tools Orbit offered. */
+  /** Every chat request, in order: the person's last message and the tools Pagoda offered. */
   const requests = [];
   const sockets = new Set();
   const server = createServer(async (req, res) => {

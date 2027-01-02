@@ -23,7 +23,7 @@ const issues: Record<GithubIssue, English> = {
   merge_failed: en.github_issue_merge_failed, markers: en.github_issue_markers, main_failed: en.github_issue_main_failed, main_none: en.github_issue_main_none, main_slow: en.github_issue_main_slow, main_moving: en.github_issue_main_moving,
   restarted: en.github_issue_restarted, offline: en.github_issue_offline, gh_missing: en.github_issue_gh_missing, gh_signed_out: en.github_issue_gh_signed_out, gh_unreadable: en.github_issue_gh_unreadable,
 };
-/** Orbit's own sentences in the owner's language. What GitHub or Git said stays as it is. */
+/** Pagoda's own sentences in the owner's language. What GitHub or Git said stays as it is. */
 export function githubText(text: string): string {
   const found = readIssue(text);
   return found ? uiText(issues[found.issue], ...found.args) : text;
@@ -193,7 +193,7 @@ export function MergeList({ list, method, folder, act, busy, working, helper, st
   </details>;
 }
 
-/** The work Orbit does in this project now, or how the last one ended. */
+/** The work Pagoda does in this project now, or how the last one ended. */
 export function WorkCard({ work, act, busy }: { work: GithubWork; act: Act; busy: boolean }) {
   const problem = work.problem && githubText(work.problem), item = work.items[work.at]!;
   return <section className="github-work" aria-label={uiText(en.github_work)}>

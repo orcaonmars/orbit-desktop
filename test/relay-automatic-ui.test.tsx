@@ -28,10 +28,10 @@ it('shows the daily amount only with the paid choice, and marks a model that is 
   // A warning about money is never folded away.
   expect(html(route({ dailyUsd: 2.5 }))).toMatch(/<p id="relay-daily-note"[^>]*>[^<]*The last one can go over\./);
   const other = { ...hydrogen, id: 'o', name: 'Other', url: 'https://other.example/v1' };
-  expect(html(route({}, [hydrogen, other, desk]), [hydrogen, other, desk])).toContain('Orbit skips this one');
+  expect(html(route({}, [hydrogen, other, desk]), [hydrogen, other, desk])).toContain('Pagoda skips this one');
   const local = html(route({ pcOnly: true }));
   expect(local).not.toContain('Allow models that can cost money');
-  expect(local.match(/Orbit skips this one/g)).toHaveLength(1);
+  expect(local.match(/Pagoda skips this one/g)).toHaveLength(1);
 });
 
 it('offers two keys of one provider, and says when they may share a limit', () => {

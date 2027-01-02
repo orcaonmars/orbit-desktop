@@ -32,7 +32,7 @@ async function openPull({ base, push }: ProjectRepos, branch: string) {
 
 function pullUrl(value: unknown) {
   const url = typeof value === 'string' && /https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+\/pull\/\d+/.exec(value)?.[0];
-  if (!url) throw new Error('gh gave an answer Orbit can’t read. Look for the pull request on GitHub.');
+  if (!url) throw new Error('gh gave an answer Pagoda can’t read. Look for the pull request on GitHub.');
   return url;
 }
 
@@ -42,7 +42,7 @@ export async function preparePull(pin: LeadPin, id: string, tip: string): Promis
   const repos = await projectRepos(pin.folder), { base: target, baseRemote, push, pushRemote } = repos;
   const about = await ghJson(['repo', 'view', fullName(target), '--json', 'visibility,defaultBranchRef']) as { visibility?: unknown; defaultBranchRef?: { name?: unknown } } | null;
   const visibility = String(about?.visibility).toLowerCase() as PreparedPull['visibility'], main = about?.defaultBranchRef?.name;
-  if (!['public', 'private', 'internal'].includes(visibility)) throw new Error('gh didn’t say who can see this repository, so Orbit won’t push to it.');
+  if (!['public', 'private', 'internal'].includes(visibility)) throw new Error('gh didn’t say who can see this repository, so Pagoda won’t push to it.');
   if (typeof main !== 'string' || !main) throw new Error('This GitHub repository is empty. Push your main branch to it first.');
   const existing = await openPull(repos, branch);
   // The branch the project is on, when GitHub has it. A pull request that is already open keeps its own target.
@@ -55,7 +55,7 @@ export async function preparePull(pin: LeadPin, id: string, tip: string): Promis
   const missing = async (commit: string) => !await git(['cat-file', '-e', commit + '^{commit}']).then(() => true, () => false);
   if (await missing(from)) await mine(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--no-recurse-submodules', '--refmap=', '--', baseRemote, 'refs/heads/' + base], network).catch(unreachable(baseRemote));
   if (known && (await missing(known) || !await git(['merge-base', '--is-ancestor', known, tip]).then(() => true, () => false))) {
-    throw new Error('The branch ' + branch + ' on GitHub has other commits. Orbit never overwrites them, so finish this one yourself.');
+    throw new Error('The branch ' + branch + ' on GitHub has other commits. Pagoda never overwrites them, so finish this one yourself.');
   }
   const start = (await git(['merge-base', from, tip]).catch(() => '')).trim();
   if (!oid.test(start)) throw new Error('This project and the branch ' + base + ' on GitHub have no common history.');
@@ -72,7 +72,7 @@ export async function preparePull(pin: LeadPin, id: string, tip: string): Promis
     authors: [...new Set(lines(await log('%an <%ae>%n%cn <%ce>')))], ...(existing ? { update: existing.url } : {}), repos, ...(known ? { known } : {}) };
 }
 
-/** Why GitHub refused, in fixed words where Orbit knows the reason. */
+/** Why GitHub refused, in fixed words where Pagoda knows the reason. */
 export function refusal(error: unknown) {
   const { cause, message } = (error ?? {}) as { cause?: unknown; message?: string }, text = typeof cause === 'string' ? cause : '';
   if (/GH007|private email/i.test(text)) return 'Your GitHub settings block commits that show your private email address.';
@@ -101,7 +101,7 @@ export async function publishPull(pin: LeadPin, review: PreparedPull, text: Pull
     } catch (error) {
       // The answer can be lost after the branch arrived, so GitHub has the last word.
       const there = await remoteHeads(pin.folder, repos.pushRemote, [branch]).catch(() => undefined);
-      if (!there) throw new Error('Orbit couldn’t confirm whether the branch reached GitHub. Review the pull request again when you are online.', { cause: error });
+      if (!there) throw new Error('Pagoda couldn’t confirm whether the branch reached GitHub. Review the pull request again when you are online.', { cause: error });
       if (there.get(branch) !== commit) throw new Error('GitHub didn’t take the branch, so nothing was published. ' + refusal(error), { cause: error });
     }
   }

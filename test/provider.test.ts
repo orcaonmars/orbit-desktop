@@ -137,9 +137,9 @@ it('refuses redirects', async () => {
 });
 it('streams split UTF-8 and CRLF, with usage', async () => {
   const chunks: string[] = [];
-  const input = 'data: {"choices":[{"delta":{"content":"Orbit ✨"}}]}\r\n\r\ndata: {"usage":{"total_tokens":12}}\n\ndata: [DONE]\n\n';
-  expect(await consumeStream(byteStream(input), value => chunks.push(value))).toEqual({ content: 'Orbit ✨', calls: [], tokens: 12 });
-  expect(chunks).toEqual(['Orbit ✨']);
+  const input = 'data: {"choices":[{"delta":{"content":"Pagoda ✨"}}]}\r\n\r\ndata: {"usage":{"total_tokens":12}}\n\ndata: [DONE]\n\n';
+  expect(await consumeStream(byteStream(input), value => chunks.push(value))).toEqual({ content: 'Pagoda ✨', calls: [], tokens: 12 });
+  expect(chunks).toEqual(['Pagoda ✨']);
 });
 it('rejects malformed streaming JSON', async () => {
   await expect(consumeStream(byteStream('data: nope\n\n'), () => {})).rejects.toThrow('invalid streaming response');
@@ -255,7 +255,7 @@ it('accepts finish_reason followed by EOF and rejects unreadable output without 
   });
   expect(await streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {})).toMatchObject({ content: 'Finished' });
   await expect(streamChat(connection, undefined, [], AbortSignal.timeout(1000), () => {}))
-    .rejects.toThrow("The model sent a reply Orbit couldn’t read. Check the server and try again.");
+    .rejects.toThrow("The model sent a reply Pagoda couldn’t read. Check the server and try again.");
 });
 
 it('offers every model of a service with a long list', async () => {

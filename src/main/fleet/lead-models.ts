@@ -29,25 +29,25 @@ export const leadModelName = ({ provider, model, effort }: LeadModel, list: Lead
 export function readLeadModel(value: unknown): LeadModel {
   const { provider, model, effort, rate } = (value ?? {}) as Partial<LeadModel>;
   if (!isLocalProvider(provider!) && !(keyedConnections as readonly unknown[]).includes(provider)) throw new Error('Choose a provider for this run.');
-  // Orbit has no prices for a custom server, so its cap could not hold.
-  if (provider === 'custom') throw new Error('Orbit can’t price a custom server, so it can’t keep a spending cap. Choose another provider.');
+  // Pagoda has no prices for a custom server, so its cap could not hold.
+  if (provider === 'custom') throw new Error('Pagoda can’t price a custom server, so it can’t keep a spending cap. Choose another provider.');
   if (typeof model !== 'string' || !model.trim() || model.length > 256 || /[\p{Cc}\p{Bidi_Control}]/u.test(model)) throw new Error('Enter the model name for this run.');
   if (effort !== undefined && !efforts.includes(effort)) throw new Error('Choose a reasoning level.');
   if (rate !== undefined && !validRate(rate)) throw new Error('Enter both prices for ' + model.trim() + ' as US dollars per million tokens.');
   return { provider: provider!, model: model.trim(), ...(effort ? { effort } : {}), ...(rate ? { rate: { input: rate.input, output: rate.output } } : {}) };
 }
 
-/** Adds what a model costs. Orbit's own price always wins. OpenRouter reports each reply's cost, so it can go without one. */
+/** Adds what a model costs. Pagoda's own price always wins. OpenRouter reports each reply's cost, so it can go without one. */
 export function pricedModel({ rate, ...use }: LeadModel, facts: LeadFacts): PricedModel {
   if (facts.price) return { ...use, price: facts.price, ...(facts.reply ? { reply: facts.reply } : {}) };
   if (isLocalProvider(use.provider) || (use.provider === 'openrouter' && !rate)) return use;
-  if (!rate) throw new Error('Orbit doesn’t know the price of ' + use.model + ', so it can’t keep your spending cap. Enter its prices, or choose another model.');
+  if (!rate) throw new Error('Pagoda doesn’t know the price of ' + use.model + ', so it can’t keep your spending cap. Enter its prices, or choose another model.');
   return { ...use, rate, price: rate };
 }
 
 /** Ollama can list models that run on its own servers. They are neither private to this PC nor free, so they can't count as local. */
 export function remoteProblem({ provider, model }: LeadModel, facts: LeadFacts) {
-  if (facts.remote || isCloudModel(provider, model)) return model + ' runs on Ollama’s servers, not on this PC, and Orbit can’t price it. Choose a model that is downloaded to this PC.';
+  if (facts.remote || isCloudModel(provider, model)) return model + ' runs on Ollama’s servers, not on this PC, and Pagoda can’t price it. Choose a model that is downloaded to this PC.';
 }
 
 /** Why a model cannot do a worker's job, or nothing when no problem is known. */
@@ -184,7 +184,7 @@ export async function localFacts({ provider, model }: LeadModel, fetcher: typeof
   return facts(about?.capabilities?.trained_for_tool_use === true || undefined, about?.max_context_length, (copies.find(copy => copy.id === model) ?? copies[0])?.config?.context_length);
 }
 
-/** Facts from Orbit's own price table, plus OpenRouter's public model list. The request carries no key and no project data. */
+/** Facts from Pagoda's own price table, plus OpenRouter's public model list. The request carries no key and no project data. */
 export function leadFacts(fetcher: typeof fetch = fetch) {
   let list: Promise<Map<string, LeadFacts>> | undefined;
   const load = async () => {

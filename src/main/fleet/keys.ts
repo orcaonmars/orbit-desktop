@@ -3,7 +3,7 @@ import type { ProviderKind } from '../../shared';
 import { fleetLimits, type FleetKey, type FleetKeyState } from '../../fleet-types';
 
 /** What happened when a key was used. The pool uses it to schedule the next request. */
-/** Why Orbit turned a key off, written for the Keys list. */
+/** Why Pagoda turned a key off, written for the Keys list. */
 export const keyNotes = {
   rejected: 'The provider rejected this key. Check it, then choose Turn on.',
   noCredit: 'This key is out of credit. Add credit with the provider, then choose Turn on.',
@@ -126,7 +126,7 @@ export class KeyPool {
 
   /** Register a key whose secret the caller has already stored under `id`. */
   add(input: { id?: string; provider: ProviderKind; secretFingerprint: string; label?: string; mask: string; baseUrl?: string; connectionId?: string }): FleetKey {
-    if (this.#records.size >= fleetLimits.maxKeys) throw new Error(`Orbit keeps up to ${fleetLimits.maxKeys} keys in one pool.`);
+    if (this.#records.size >= fleetLimits.maxKeys) throw new Error(`Pagoda keeps up to ${fleetLimits.maxKeys} keys in one pool.`);
     if (this.hasFingerprint(input.secretFingerprint)) throw new Error('That key is already in the pool.');
     const id = input.id ?? randomUUID();
     const record: PoolRecord = {

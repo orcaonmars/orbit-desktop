@@ -3,7 +3,7 @@ import { isLocalProvider, type ReplyUsage } from '../../shared';
 import { UnreachedError } from '../provider';
 
 /**
- * A turn's cost from the provider's own usage report: OpenRouter credits when reported, otherwise Orbit's estimate at
+ * A turn's cost from the provider's own usage report: OpenRouter credits when reported, otherwise Pagoda's estimate at
  * standard rates, otherwise the price the owner entered. Cached input counts in full at that price, so it is never too low.
  * A model on this PC costs nothing, unless Ollama passes its requests on (`away`). Anything else is unknown, never guessed as zero.
  */

@@ -10,7 +10,7 @@ import { reviewTaskCommand, runShellCommand, type ShellResult } from '../shell';
 import { projectGit } from './goal-review';
 import { removeCopy } from './lead-git';
 
-/** Runs commands in one folder. `close` removes what the commands left in Orbit's own temporary folder. */
+/** Runs commands in one folder. `close` removes what the commands left in Pagoda's own temporary folder. */
 export interface CheckRunner { run(command: string, signal: AbortSignal): Promise<ShellResult>; close(): Promise<void> }
 
 /**
@@ -22,14 +22,14 @@ export const strict = (command: string) => ['$Error.Clear(); try { & {', command
   "} 2>&1 | ForEach-Object { if ($_ -is [Management.Automation.ErrorRecord] -and $_.FullyQualifiedErrorId -like 'NativeCommand*') { $_.Exception.Message } else { $_ } } } catch { $_; $global:LASTEXITCODE = 1 }",
   "if (-not $global:LASTEXITCODE -and @($Error | Where-Object { $_.FullyQualifiedErrorId -notlike 'NativeCommand*' }).Count) { $global:LASTEXITCODE = 1 }"].join('\n');
 
-/** Orbit's command sandbox: writes stay in this copy and a temporary folder, and no key or token is in the environment. */
+/** Pagoda's command sandbox: writes stay in this copy and a temporary folder, and no key or token is in the environment. */
 export const sandboxedChecks = (userData: string, port: () => Promise<number | undefined>) => async (directory: string): Promise<CheckRunner> => {
   const sandbox = { ...await prepareSandbox(userData, directory), copy: true, port: await port() };
   return {
     // Test programs report failures last, so read far more than is kept.
     run: async (command, signal) => {
       // A list saved earlier runs without another question, so look again at what it would do.
-      refuseDangers(commandDangers(command, directory), 'Orbit didn’t run “' + command.slice(0, 80) + '” as a check.');
+      refuseDangers(commandDangers(command, directory), 'Pagoda didn’t run “' + command.slice(0, 80) + '” as a check.');
       return runShellCommand(directory, strict(command), signal, () => {}, leadLimits.checkMs, 4 * 1024 * 1024, sandbox);
     },
     close: () => rm(sandbox.temp, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined),
@@ -45,7 +45,7 @@ export function readChecks(value: unknown, folder: string): string[] {
     // Only the last program's exit code counts on one line, so an earlier failure would go unseen.
     if (command.replace(/'[^']*'|"[^"]*"/g, '').includes(';')) throw new Error('Write each command on its own line instead of using “;”.');
     const { blocked, risks } = reviewTaskCommand(command, folder);
-    if (blocked || risks?.length) throw new Error('Orbit can’t use “' + command.slice(0, 80) + '” as a check. ' + (blocked || risks?.join('. ')));
+    if (blocked || risks?.length) throw new Error('Pagoda can’t use “' + command.slice(0, 80) + '” as a check. ' + (blocked || risks?.join('. ')));
   }
   return commands;
 }

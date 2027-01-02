@@ -92,7 +92,7 @@ export class DriveFrames {
   }
 }
 
-/** Keep the last masked and numbered window captures with only the names Orbit cleaned, after
+/** Keep the last masked and numbered window captures with only the names Pagoda cleaned, after
  * the caller has rechecked the allowed foreground window. No desktop coordinates persist. */
 export class WindowObservations {
   private window?: string;

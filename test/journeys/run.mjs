@@ -97,7 +97,7 @@ const journeys = {
 
     await send(page, 'tool write_file {"path":"no.txt","text":"never"}');
     await visible(card);
-    assert.deepEqual(await readdir(folder), ['notes.txt'], 'Nothing is written while Orbit asks');
+    assert.deepEqual(await readdir(folder), ['notes.txt'], 'Nothing is written while Pagoda asks');
     await card.locator('.approval-actions .secondary').last().click();
     await gone(card);
     await button(page, 'Send message').waitFor();

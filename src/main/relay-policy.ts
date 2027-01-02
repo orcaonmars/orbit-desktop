@@ -119,7 +119,7 @@ export class RelayCooldowns {
   }
 }
 
-// Ollama may have said only while Orbit runs that it passes a model on.
+// Ollama may have said only while Pagoda runs that it passes a model on.
 const mayCost = (target: RelayTarget) => relayMayCost(target) || runsElsewhere(target.kind, target.model);
 const automaticAllows = (auto: RelayAuto, target: RelayTarget) => relayAllows(auto, target) &&
   (!runsElsewhere(target.kind, target.model) || !auto.pcOnly && auto.dailyUsd !== undefined);

@@ -1,12 +1,12 @@
-Orbit Desktop {{VERSION}} for Windows x64 and Linux x64.
+Pagoda Desktop {{VERSION}} for Windows x64 and Linux x64.
 
 {{CHANGES}}
 
 ## Download
 
-- `Orbit-Setup-{{VERSION}}-x64.exe` installs Orbit for this Windows account and can update itself if you allow it.
-- `Orbit-Portable-{{VERSION}}-x64.zip` runs on Windows without installing.
-- `orbit-desktop_{{VERSION}}_amd64.deb` installs on Debian and Ubuntu. It doesn't update itself.
+- `Pagoda-Setup-{{VERSION}}-x64.exe` installs Pagoda for this Windows account and can update itself if you allow it.
+- `Pagoda-Portable-{{VERSION}}-x64.zip` runs on Windows without installing.
+- `pagoda-desktop_{{VERSION}}_amd64.deb` installs on Debian and Ubuntu. It doesn't update itself.
 
 {{SIGNING}}
 
@@ -23,9 +23,9 @@ Orbit Desktop {{VERSION}} for Windows x64 and Linux x64.
 
 ## 下载
 
-- `Orbit-Setup-{{VERSION}}-x64.exe`：为当前 Windows 账户安装 Orbit，经你允许后可自动更新。
-- `Orbit-Portable-{{VERSION}}-x64.zip`：在 Windows 上免安装运行。
-- `orbit-desktop_{{VERSION}}_amd64.deb`：用于 Debian 和 Ubuntu，不会自动更新。
+- `Pagoda-Setup-{{VERSION}}-x64.exe`：为当前 Windows 账户安装 Pagoda，经你允许后可自动更新。
+- `Pagoda-Portable-{{VERSION}}-x64.zip`：在 Windows 上免安装运行。
+- `pagoda-desktop_{{VERSION}}_amd64.deb`：用于 Debian 和 Ubuntu，不会自动更新。
 
 {{SIGNING_ZH}}
 

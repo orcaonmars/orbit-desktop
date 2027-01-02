@@ -38,5 +38,5 @@ it('explains an empty prompt and persona library', () => {
   const prompts = renderToStaticMarkup(<Library data={data} update={noop} close={noop} usePrompt={noop}/>);
   expect(prompts).toContain('No saved prompts yet. Write one and choose Save prompt, or import a prompt pack.');
   const personas = renderToStaticMarkup(<Library data={data} update={noop} close={noop} usePrompt={noop} initial="persona"/>);
-  expect(personas).toContain('No assistants yet. Copy an assistant code from Orbit on Android and import it below.');
+  expect(personas).toContain('No assistants yet. Copy an assistant code from Pagoda on Android and import it below.');
 });

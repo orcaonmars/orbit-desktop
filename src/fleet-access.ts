@@ -33,12 +33,12 @@ export interface AccessModel {
 /**
  * none: no command tool. unavailable: the tool exists, but commands can't start on this system.
  * `temp` is the other folder that approved commands can write to.
- * server: approved commands run on the server, where Orbit has no sandbox.
+ * server: approved commands run on the server, where Pagoda has no sandbox.
  */
 export type AccessCommands = 'none' | 'unavailable' | 'server' | { temp: string };
 
 export interface FleetAccess {
-  /** A separate program does the work, so most of what it can touch isn't Orbit's to limit. */
+  /** A separate program does the work, so most of what it can touch isn't Pagoda's to limit. */
   agent?: string;
   /** The agent gets one of the owner's Anthropic keys. */
   agentKey?: true;
@@ -57,7 +57,7 @@ export interface FleetAccess {
   checks: AccessCommands;
   /** page: one approved page. ask: each page waits. open: pages open without asking. */
   web: 'off' | 'page' | 'ask' | 'open';
-  /** 'unknown' is an amount Orbit would refuse. Absent when there is no cap. */
+  /** 'unknown' is an amount Pagoda would refuse. Absent when there is no cap. */
   cap?: { micros: number | 'unknown'; workerMicros?: number;
     /** The most a reply can cost is set aside before it is sent. False when that is so for none of the models. */
     held: boolean;
@@ -65,7 +65,7 @@ export interface FleetAccess {
     open: string[];
     /** Priced models whose hidden thinking no limit covers, so their last reply can cost more than was set aside. */
     thinking?: string[];
-    /** Models whose replies Orbit may not be able to price, so the cap can't measure them. */
+    /** Models whose replies Pagoda may not be able to price, so the cap can't measure them. */
     unpriced: string[] };
   models: AccessModel[];
 }

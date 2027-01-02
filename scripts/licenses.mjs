@@ -8,7 +8,7 @@ const testOnly = new Map([['axe-core', 'MPL-2.0']]);
 // Fonts that ship, each allowed by name with its license.
 const fonts = new Map([['@fontsource-variable/schibsted-grotesk', 'OFL-1.1'], ['@fontsource/commit-mono', 'OFL-1.1']]);
 // Packages whose license field needs a closer look, each allowed by name with that exact field:
-// dompurify offers a choice and Orbit takes Apache-2.0; 0BSD is the BSD license without the notice rule.
+// dompurify offers a choice and Pagoda takes Apache-2.0; 0BSD is the BSD license without the notice rule.
 const checked = new Map([['dompurify', '(MPL-2.0 OR Apache-2.0)'], ['tslib', '0BSD']]);
 const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
 const dependencies = new Map();

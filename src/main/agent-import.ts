@@ -33,7 +33,7 @@ function time(value: unknown) {
 }
 
 /**
- * Reads a Claude Code or Codex session file (JSON Lines) into an Orbit chat with the conversation's
+ * Reads a Claude Code or Codex session file (JSON Lines) into a Pagoda chat with the conversation's
  * text. Tool calls, tool output and the agents' own context are left out; the chat can be continued
  * with any model.
  */

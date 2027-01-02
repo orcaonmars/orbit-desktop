@@ -23,7 +23,7 @@ export function spentAtStart(value: unknown): RelaySpent | undefined {
   return spent && typeof held === 'number' && Number.isFinite(held) && held > 0 ? { ...spent, usd: spent.usd + held } : spent;
 }
 
-/** What one reply cost. Orbit takes the provider's own number, then its price list, then the high count above. */
+/** What one reply cost. Pagoda takes the provider's own number, then its price list, then the high count above. */
 export function replyUsd(usage: ReplyUsage | undefined, sentTokens: number, writtenBytes: number) {
   const reported = usage?.costUnknown ? undefined : usage?.credits ?? usage?.estimatedUsd;
   if (reported !== undefined && Number.isFinite(reported) && reported >= 0) return reported;
@@ -31,7 +31,7 @@ export function replyUsd(usage: ReplyUsage | undefined, sentTokens: number, writ
   return ((usage?.input ?? sentTokens) * unpriced.input + (usage?.output ?? Math.ceil(writtenBytes / 3)) * unpriced.output) / 1_000_000;
 }
 
-/** The day's amount for models Orbit switched to by itself. Two chats at once share it. */
+/** The day's amount for models Pagoda switched to by itself. Two chats at once share it. */
 export class RelaySpend {
   #held = 0;
   #open = 0;

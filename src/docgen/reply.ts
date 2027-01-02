@@ -1,6 +1,6 @@
 import { asMarkdown, readSpec, type OfficeKind, type Spec } from '../office/spec';
 
-/** A reply split into ordinary text and the files a model wrote between pdf, slides or sheets tags. Orbit for Android reads the same tags. */
+/** A reply split into ordinary text and the files a model wrote between pdf, slides or sheets tags. Pagoda for Android reads the same tags. */
 export type ReplyPart =
   | { kind: 'text'; text: string }
   /** complete is false until the closing tag arrives, also in a reply that was cut off. */

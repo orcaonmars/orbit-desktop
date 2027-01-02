@@ -1,5 +1,5 @@
 // Runs first on a visual's page. The page is in a sandbox with an opaque origin and a policy without any address, so this is
-// only how the visual talks to Orbit: its height, its first mistake, and a message the owner may choose to send.
+// only how the visual talks to Pagoda: its height, its first mistake, and a message the owner may choose to send.
 import { visualHeight, visualSizes } from '../visual';
 
 const host = window.parent;

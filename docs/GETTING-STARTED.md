@@ -10,7 +10,7 @@
 A Fleet lead splits one goal between several workers. This practice run uses a model on your own PC, so it costs nothing and needs no key. You need [Git](https://git-scm.com/downloads/win).
 
 1. In LM Studio or [Ollama](OLLAMA.md), load a model that supports tools and set its context to at least 32,000 tokens. Larger coding models follow the plan more reliably than very small ones.
-2. Make a small project. With Orbit's source code and Node.js, `node scripts/make-practice-project.mjs` makes it in `orbit-practice`. Otherwise, in PowerShell, open the folder where it should go and run:
+2. Make a small project. With Pagoda's source code and Node.js, `node scripts/make-practice-project.mjs` makes it in `orbit-practice`. Otherwise, in PowerShell, open the folder where it should go and run:
 
    ```powershell
    mkdir orbit-practice\lists, orbit-practice\guides
@@ -23,7 +23,7 @@ A Fleet lead splits one goal between several workers. This practice run uses a m
    ```
 
    If Git asks who you are, run the two commands it shows, then the last line again.
-3. In Orbit, open **Task fleet → Lead**. Choose the `orbit-practice` folder, pick **LM Studio** or **Ollama**, and enter the model's name as that program lists it.
+3. In Pagoda, open **Task fleet → Lead**. Choose the `orbit-practice` folder, pick **LM Studio** or **Ollama**, and enter the model's name as that program lists it.
 4. Paste this goal and choose **Draft a plan**:
 
    > Add three useful items to the packing list, and one line about putting the fire out to the campfire guide.

@@ -15,7 +15,7 @@ body{margin:0;padding:16px;box-sizing:border-box;color:var(--text);font:14px/1.5
 
 type Script = 'frame' | VisualLibrary;
 const loading = new Map<Script, Promise<string>>();
-/** Orbit's own copy of a library, read when the first visual asks for it. */
+/** Pagoda's own copy of a library, read when the first visual asks for it. */
 function visualScript(name: Script, dist: string): Promise<string> {
   const known = loading.get(name);
   if (known) return known;

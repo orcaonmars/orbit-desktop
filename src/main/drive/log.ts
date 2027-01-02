@@ -62,7 +62,7 @@ export class DriveLog implements DriveRecord {
   }
 }
 
-/** The last few sessions of tasks, until Orbit closes. */
+/** The last few sessions of tasks, until Pagoda closes. */
 export class DriveRecords {
   private readonly kept = new Map<string, DriveRecord>();
   constructor(private readonly most = 5) {}

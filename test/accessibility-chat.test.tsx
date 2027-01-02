@@ -18,7 +18,7 @@ describe('chat transcript structure', () => {
 
   it('names each message after who sent it', () => {
     expect(app.match(/className="user-row" role="article" aria-label=\{uiText\(en\.you\)\}/g)?.length).toBe(2);
-    expect(app).toContain('aria-label={[message.model ?? thread?.model ?? connection?.model ?? \'Orbit\', message.provider].filter(Boolean).join(\', \')}');
+    expect(app).toContain('aria-label={[message.model ?? thread?.model ?? connection?.model ?? \'Pagoda\', message.provider].filter(Boolean).join(\', \')}');
     expect(app).toMatch(/className="assistant-row" role="article" aria-busy="true"\s+aria-label=\{thread\?\.model \?\? connection\?\.model \?\? uiText\(en\.orbit\)\}/);
   });
 

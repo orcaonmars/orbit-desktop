@@ -11,7 +11,7 @@ const verbs: Record<string, Operation> = {
 };
 
 export function reviewCommand(source: string): CommandReview {
-  const blocked = { risk: 'Blocked. Orbit runs only its confined workspace inspection commands.' };
+  const blocked = { risk: 'Blocked. Pagoda runs only its confined workspace inspection commands.' };
   if (!source.trim() || source.length > 800 || /[\r\n\u0000]/.test(source)) return blocked;
   let remaining = source.trim();
   const tokens: string[] = [];

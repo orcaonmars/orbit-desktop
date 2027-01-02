@@ -27,7 +27,7 @@ export async function openHub() {
   for (const folder of [root, server, join(directory, 'data')]) await mkdir(folder, { recursive: true });
   await set({});
   await writeFile(join(directory, 'calls.jsonl'), '');
-  // A program on the PATH the way npm puts one there, so Orbit finds it like the real one.
+  // A program on the PATH the way npm puts one there, so Pagoda finds it like the real one.
   const bin = join(directory, 'bin'), script = join(bin, 'node_modules', 'gh', 'cli.js');
   await mkdir(dirname(script), { recursive: true });
   await writeFile(script, `process.argv.splice(2, 0, ${JSON.stringify(directory)}); void import(${JSON.stringify(pathToFileURL(resolve('test/fixtures/github-cli.mjs')).href)});\n`);

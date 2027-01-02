@@ -37,16 +37,16 @@ it('reads just a regular selected file, refuses links, non-files, oversized or u
   await writeFile(file, source);
   expect((await readPickedHistory(file, [])).chats).toHaveLength(1);
   await symlink(folder, join(root, 'alias'), 'junction');
-  await expect(readPickedHistory(join(root, 'alias', 'conversations-01.json'), [])).rejects.toThrow('Orbit couldn’t read');
+  await expect(readPickedHistory(join(root, 'alias', 'conversations-01.json'), [])).rejects.toThrow('Pagoda couldn’t read');
   for (const name of ['profile.json', 'conversations.zip', 'conversations.json']) {
-    await expect(readPickedHistory(join(root, name), [])).rejects.toThrow(/^Choose the zip|^Orbit couldn’t read that file/);
+    await expect(readPickedHistory(join(root, name), [])).rejects.toThrow(/^Choose the zip|^Pagoda couldn’t read that file/);
   }
   await expect(readPickedHistory('conversations.json', [])).rejects.toThrow('Choose the zip');
   await truncate(file, historyImportBytes + 1);
   await expect(readPickedHistory(file, [])).rejects.toThrow('128 MB');
   await writeFile(file, source);
   await link(file, join(root, 'conversations.json'));
-  await expect(readPickedHistory(file, [])).rejects.toThrow('Orbit couldn’t read');
+  await expect(readPickedHistory(file, [])).rejects.toThrow('Pagoda couldn’t read');
 }));
 
 /** Stored entries only, which is all a reader needs to be tested against. */

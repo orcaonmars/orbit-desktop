@@ -8,9 +8,9 @@ export type ShellReview = { blocked: string; risks?: never } | { blocked?: never
 
 type Rule = { test: RegExp; reason: string };
 
-// Never run, whatever the owner chooses: Orbit does not elevate.
+// Never run, whatever the owner chooses: Pagoda does not elevate.
 const blockedRules: Rule[] = [
-  { test: /\brunas\b|-verb\s+['"]?runas|\bsudo\b|\bgsudo\b|\bdoas\b|\bpkexec\b/i, reason: 'Blocked. Orbit never runs commands as administrator.' },
+  { test: /\brunas\b|-verb\s+['"]?runas|\bsudo\b|\bgsudo\b|\bdoas\b|\bpkexec\b/i, reason: 'Blocked. Pagoda never runs commands as administrator.' },
 ];
 
 const secretRisk = 'Touches a file that may hold secrets';
@@ -133,7 +133,7 @@ export function reviewTaskCommand(source: string, directory: string): ShellRevie
   return review;
 }
 
-/** The same for a command that runs in Orbit's sandbox, where `.git` is locked. */
+/** The same for a command that runs in Pagoda's sandbox, where `.git` is locked. */
 export function reviewSandboxCommand(source: string, directory: string): ShellReview {
   const review = reviewTaskCommand(source, directory);
   return !review.blocked && changesGit(source) ? { blocked: gitLocked } : review;
@@ -189,7 +189,7 @@ export function commandEnvironment(source: NodeJS.ProcessEnv = process.env) {
 }
 
 const headOf = (limit: number) => Math.floor(limit * 0.375);
-const leftOut = (count: number) => '\n[' + count.toLocaleString('en-US') + ' characters left out by Orbit]\n';
+const leftOut = (count: number) => '\n[' + count.toLocaleString('en-US') + ' characters left out by Pagoda]\n';
 
 /** The start and the end, where builds and tests report what failed. `omitted` is what was already left out of the middle. */
 export function outputForModel(output: string, limit = 16_000, omitted = 0) {

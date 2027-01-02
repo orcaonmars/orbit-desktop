@@ -93,7 +93,7 @@ it('asks before changing a setting in a settings window', () => {
 it('applies the always-refused programs, then the never list, then the only list', () => {
   const none = { only: [], never: [] };
   expect(appAllowed({ app: 'Google Chrome', exe: 'chrome.exe' }, none)).toBe(true);
-  for (const exe of ['powershell.exe', 'WindowsTerminal.exe', 'KeePassXC.exe', 'consent.exe', 'Orbit.exe', 'mstsc.exe'])
+  for (const exe of ['powershell.exe', 'WindowsTerminal.exe', 'KeePassXC.exe', 'consent.exe', 'Pagoda.exe', 'mstsc.exe'])
     expect(appAllowed({ app: 'Something', exe }, none)).toBe(false);
   expect(appAllowed({ app: 'Outlook', exe: 'olk.exe' }, { only: [], never: ['outlook'] })).toBe(false);
   expect(appAllowed({ app: 'Notepad', exe: 'Notepad.exe' }, { only: ['notepad.exe'], never: [] })).toBe(true);

@@ -14,7 +14,7 @@ const covers = (bounds: Electron.Rectangle, point: Electron.Point) =>
   point.y >= bounds.y - 12 && point.y < bounds.y + bounds.height + 12;
 
 /**
- * A small always-on-top Orbit window that shows what Drive is doing. It never takes focus, is left out of
+ * A small always-on-top Pagoda window that shows what Drive is doing. It never takes focus, is left out of
  * screen captures, and lets clicks through except over its buttons, so Drive reads and acts on the
  * app behind it as if it were not there. Any real mouse movement pauses Drive anyway.
  */
@@ -58,7 +58,7 @@ export class DriveCompanion {
     return window;
   }
 
-  /** "Orbit is using your PC", with Pause and Stop, while a session can send input. */
+  /** "Pagoda is using your PC", with Pause and Stop, while a session can send input. */
   private updatePill(view: DriveView, points: Electron.Point[]) {
     if (view.preview || view.controlId === undefined || view.state === 'finished' || view.state === 'stopped') {
       this.pill?.destroy();
@@ -67,7 +67,7 @@ export class DriveCompanion {
     }
     const area = screen.getPrimaryDisplay().workArea;
     const bounds = { x: Math.round(area.x + (area.width - pill.width) / 2), y: area.y + pill.top, width: pill.width, height: pill.height };
-    // Out of the way of the control Orbit is about to use.
+    // Out of the way of the control Pagoda is about to use.
     if (points.some(point => covers(bounds, point))) bounds.y = area.y + area.height - pill.height - pill.top;
     if (!this.pill || this.pill.isDestroyed()) {
       const window = this.pill = this.overlay(pill);

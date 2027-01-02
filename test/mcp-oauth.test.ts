@@ -43,11 +43,13 @@ async function startOAuthServer(options: { lifetime?: number; noS256?: boolean }
         return json(201, { client_id: 'client-' + input.redirect_uris[0].length, redirect_uris: input.redirect_uris });
       }
       if (url.pathname === '/authorize') {
-        // Play the part of the browser: approve at once and send the code back to Orbit.
+        // Play the part of the browser: approve at once and send the code back to Pagoda.
+        const redirect = url.searchParams.get('redirect_uri')!, back = new URL('http://127.0.0.1/callback');
+        back.port = new URL(redirect).port;
+        if (back.href !== redirect) return json(400, { error: 'invalid_redirect_uri' });
         const code = 'code-' + (++issued);
-        codes.set(code, { challenge: url.searchParams.get('code_challenge')!, redirect: url.searchParams.get('redirect_uri')!, client: url.searchParams.get('client_id')! });
+        codes.set(code, { challenge: url.searchParams.get('code_challenge')!, redirect, client: url.searchParams.get('client_id')! });
         res.writeHead(204).end();
-        const back = new URL(url.searchParams.get('redirect_uri')!);
         back.searchParams.set('code', code);
         back.searchParams.set('state', url.searchParams.get('state')!);
         void fetch(back).then(answer => answer.text());

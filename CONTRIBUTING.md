@@ -1,4 +1,4 @@
-# Contributing to Orbit Desktop
+# Contributing to Pagoda Desktop
 
 Pick a [good first issue](https://github.com/orcaonmars/orbit-desktop/labels/good%20first%20issue)
 or [describe a problem](https://github.com/orcaonmars/orbit-desktop/issues/new/choose).
@@ -40,7 +40,7 @@ Link the issue, describe the before and after, and list the checks you ran.
 Use demo data for UI comparisons. Say which Windows or device checks still need
 a person. Wait for CI and investigate failures rather than rerunning until green.
 
-Contributions are accepted under [AGPL-3.0](LICENSE), the same license as Orbit.
+Contributions are accepted under [AGPL-3.0](LICENSE), the same license as Pagoda.
 
 A new blank issue can start with `Bug:`, `Feature:` or `Question:` to pick a label.
 The forms already label their reports. Unmarked titles are left for a maintainer.

@@ -18,7 +18,7 @@ export function outputPreview(output: string, typed = false): Preview {
   return { head: lines.slice(0, head), hidden: lines.length - head - tail, tail: lines.slice(-tail) };
 }
 
-/** What the command itself wrote, without the line Orbit puts first for the model. */
+/** What the command itself wrote, without the line Pagoda puts first for the model. */
 export function commandOutput(text: string) {
   const output = text.replace(/^Orbit tool result \(run_command\):\n/, '').replace(/^Command (?:completed|stopped|timed-out|failed)\.(?: Exit code -?\d+\.)?(?:\r?\n|$)/, '')
     .replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');

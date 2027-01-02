@@ -17,7 +17,7 @@ import { defaultContinuity, presets, type Connection, type ContinuitySettings, t
 
 vi.mock('electron', () => ({
   crashReporter: { start() {} },
-  // Orbit's own error handler closes the app. Here Vitest reports the error instead of the worker dying without it.
+  // Pagoda's own error handler closes the app. Here Vitest reports the error instead of the worker dying without it.
   app: { exit() {}, getPath: () => join(import.meta.dirname, 'no-such-profile'), isPackaged: true, commandLine: { appendSwitch() {}, removeSwitch() {}, getSwitchValue: () => '' },
     enableSandbox() {}, requestSingleInstanceLock: () => true, on() {}, whenReady: () => new Promise(() => {}) },
   protocol: { registerSchemesAsPrivileged() {} },
@@ -88,7 +88,7 @@ function begin(connection: Connection, continuity?: ContinuitySettings, more: Pa
   return { thread, data, controller, result };
 }
 
-// The transport, below any retry Orbit makes itself.
+// The transport, below any retry Pagoda makes itself.
 it('never replays a request whose reused connection drops before any answer', async () => {
   handlers = [answer('First.'), response => response.destroy()];
   expect((await send(hosted)).content).toBe('First.');
@@ -171,7 +171,7 @@ it.each([
   ['a hosted service', hosted, undefined, false],
   ['a hosted service, with resending turned on', hosted, { autoContinue: true, stallSeconds: 90, resendHosted: true as const }, true],
   ['a model on this PC', local, undefined, true],
-])('after Orbit closes during a reply from %s, reopening sends again only when allowed', async (_name, connection, continuity, again) => {
+])('after Pagoda closes during a reply from %s, reopening sends again only when allowed', async (_name, connection, continuity, again) => {
   handlers = [silentAfter('Half')];
   const { thread, data, controller, result } = begin(connection, continuity);
   await vi.waitFor(() => expect(thread.messages.at(-1)?.text).toBe('Half'));
@@ -283,7 +283,7 @@ it('asks for a failed summary once in a task, also after an approval continues i
   expect(summaries()).toBe(2);
 });
 
-// An address Orbit refuses, from an edited or damaged file. Settings never saves one.
+// An address Pagoda refuses, from an edited or damaged file. Settings never saves one.
 it.each(['not a url', 'http://192.168.1.5/v1', 'https://example.test/v1?key=1'])('ends with an error and no cost when the saved address is %s', async url => {
   const refused: Connection = { ...local, url };
   expect(onThisPc(refused)).toBe(false);
@@ -312,7 +312,7 @@ it.each([['chat', true, hosted, true], ['chat', false, hosted, true], ['plan', t
     expect(chat.messages.at(-1)?.usage?.costUnknown).toBe(unknown || undefined);
   });
 
-it('starts no interrupted reply once Orbit has begun to close', async () => {
+it('starts no interrupted reply once Pagoda has begun to close', async () => {
   const chats = ['one', 'two', 'three'].map((id): Thread => ({ id, title: id, updated: 0, mode: 'chat', messages: [] }));
   let closing = false;
   const resumed: string[] = [];

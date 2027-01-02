@@ -45,7 +45,7 @@ function client(replies: Reply[], init: Reply = call => json({ jsonrpc: '2.0', i
   return { made, calls };
 }
 const tools = (id: unknown) => ({ jsonrpc: '2.0', id, result: { tools: [{ name: 'echo', description: 'Echo' }] } });
-const unreadable = 'Edge sent a response Orbit could not read. Check that its URL in mcp.json points to an MCP server that uses Streamable HTTP.';
+const unreadable = 'Edge sent a response Pagoda could not read. Check that its URL in mcp.json points to an MCP server that uses Streamable HTTP.';
 
 /** The failure names the server and what to check, and never shows a raw status code. */
 async function failsWith(failure: Promise<unknown>, message: string) {
@@ -143,7 +143,7 @@ describe('MCP over HTTP: JSON bodies and errors', () => {
   it('reports a JSON body that is not valid JSON', async () => {
     const { made } = client([new Response('{"jsonrpc":', { status: 200, headers: { 'content-type': 'application/json' } })]);
     await made.start();
-    await expect(made.listTools()).rejects.toThrow('Edge sent a response Orbit could not read.');
+    await expect(made.listTools()).rejects.toThrow('Edge sent a response Pagoda could not read.');
   });
 
   it('reports a JSON answer for another id, or an empty body', async () => {
@@ -197,7 +197,7 @@ describe('MCP over HTTP: JSON bodies and errors', () => {
     const { made } = client([() => { throw new TypeError('fetch failed'); }]);
     await made.start();
     const failure = made.listTools();
-    await failsWith(failure, "Orbit couldn’t reach Edge. Check your connection and its URL in mcp.json.");
+    await failsWith(failure, "Pagoda couldn’t reach Edge. Check your connection and its URL in mcp.json.");
     await expect(failure).rejects.not.toThrow(/fetch failed/);
   });
 });
@@ -222,7 +222,7 @@ describe('MCP over HTTP: session ids', () => {
   it('refuses a session id with spaces or control characters, or one that is too long', async () => {
     for (const bad of ['has space', 'x'.repeat(257), 'tab\there']) {
       const { made } = client([], call => json({ jsonrpc: '2.0', id: call.body?.id, result: initResult }, { 'mcp-session-id': bad }));
-      await expect(made.start(), bad).rejects.toThrow('Edge sent a session id Orbit could not use.');
+      await expect(made.start(), bad).rejects.toThrow('Edge sent a session id Pagoda could not use.');
       expect(made.sessionId).toBeUndefined();
     }
   });

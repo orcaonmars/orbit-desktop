@@ -1,6 +1,6 @@
-# Orbit phone link protocol, version 1
+# Pagoda phone link protocol, version 1
 
-The Orbit Android app can drive Orbit Desktop as a coding agent: start a task in a shared folder, watch the plan, steps, diffs and command output as they stream, approve or reject each step, and stop the task. This document is the contract between the two apps. The reference implementation is `src/main/bridge/` (server) and `src/main/bridge/client.ts` (a test client that the Android app mirrors).
+The Pagoda Android app can drive Pagoda Desktop as a coding agent: start a task in a shared folder, watch the plan, steps, diffs and command output as they stream, approve or reject each step, and stop the task. This document is the contract between the two apps. The reference implementation is `src/main/bridge/` (server) and `src/main/bridge/client.ts` (a test client that the Android app mirrors).
 
 ## Summary
 
@@ -57,7 +57,7 @@ Later connections send `{ "v": 1, "device": "Pixel 8" }` with no `pair` field. N
 After the handshake the phone must send `hello` first. Every request carries a positive integer `id` that the reply echoes in `re`.
 
 ```json
-{ "id": 1, "type": "hello", "protocol": 1, "app": "Orbit Android 1.1" }
+{ "id": 1, "type": "hello", "protocol": 1, "app": "Pagoda Android 1.1" }
 { "type": "reply", "re": 1, "ok": true, "result": { "protocol": 1, "desk": { "name": "PC", "version": "0.2.3" },
   "device": { "id": "…", "name": "Pixel 8" }, "folders": [{ "id": "…", "name": "orbit-site" }] } }
 { "type": "reply", "re": 7, "ok": false, "error": { "code": "denied", "message": "This folder is not shared with your phone." } }
@@ -219,7 +219,7 @@ A review has `work`, `kind` (`push` or `merge`), `number`, `title`, `repo`, `bra
 `touched` (files that decide what the checks do) and `conflicts` (files whose conflicts it solves). A merge adds `method` (`squash`, `merge` or `rebase`),
 `checks` (`passed` or `none`) and `deletes: true` when the repository deletes the branch afterwards.
 
-`review` names exactly what the reply shows. It is missing, and `onPc: true` is there instead, when a file can't be shown in full, when Orbit hid
+`review` names exactly what the reply shows. It is missing, and `onPc: true` is there instead, when a file can't be shown in full, when Pagoda hid
 something in it, or when a file may hold keys. Show everything before you offer a yes, and leave an unknown `kind`, `method` or `checks` to the PC. Titles,
 branches and files are other people's text: show them as plain text. The PC builds the review again before it acts and returns `denied`
 when anything differs, when someone answered on the PC first, or when the owner turned this off. After a lost connection, read `fleet.pulls.get` again and never repeat the yes by yourself.
@@ -238,14 +238,14 @@ when anything differs, when someone answered on the PC first, or when the owner 
 To use the phone away from home without opening a port on the router:
 
 1. Install Tailscale on the PC and the phone and sign in to the same tailnet (Tailscale's personal plan is free).
-2. In Orbit on the PC open **Phone** and tick **Also accept phones on my Tailscale network**.
+2. In Pagoda on the PC open **Phone** and tick **Also accept phones on my Tailscale network**.
 3. Show a new pairing code; it now includes the PC's tailnet address. Phones that are already paired connect to that address with no new pairing.
 
 Never forward port 18813 on a router. The PC refuses public addresses even if it is.
 
 ## Windows firewall
 
-The first time phone access is turned on, Windows asks whether Orbit may accept connections. Allow it on **Private networks** only.
+The first time phone access is turned on, Windows asks whether Pagoda may accept connections. Allow it on **Private networks** only.
 
 ## Syncing chosen chats
 
@@ -311,7 +311,7 @@ PC reads this list from the two programs each time. Models that Ollama runs on i
 
 `messages` is the whole conversation, oldest first, as `{ role: "user" | "assistant", text }`, and ends with a `user` message. Limits:
 1,000 messages, 1,000,000 characters in one, 3,000,000 bytes together, 100,000 characters in `system`. Extra fields are refused. There are no
-files, pictures or tools here: the model sees only these words, and Orbit keeps no copy on the PC.
+files, pictures or tools here: the model sees only these words, and Pagoda keeps no copy on the PC.
 
 After the reply, the words arrive as events without `task` or `seq`:
 
@@ -440,7 +440,7 @@ Without `step` the phone can't show the whole request, so offer only Decline and
 ```
 
 A `step` with `risks` needs a second confirmation, sent as `confirmRisk`. The first valid answer wins across the PC
-and all phones. A missing, stale or already used id returns `denied`. Orbit refuses blocked commands before anyone is
+and all phones. A missing, stale or already used id returns `denied`. Pagoda refuses blocked commands before anyone is
 asked, and checks again on approval. The text is what the agent says it will do, so present it as that. Older phones ignore `approval`.
 
 ### Steering the Fleet lead
@@ -471,7 +471,7 @@ hidden or shortened. Otherwise `reviewOnPc: true` says to review it on the PC. S
 that was on screen. A changed plan returns `denied`, and an earlier or unshared run returns `not-found`.
 Declining with a note asks for a new plan; without one it ends the run.
 
-`continue` returns `denied` when Orbit closed before a paid request of the lead or a worker was finished, because sending
+`continue` returns `denied` when Pagoda closed before a paid request of the lead or a worker was finished, because sending
 it again may be billed a second time. It also returns `denied` when a paid worker was between replies, because another
 worker for its task costs more. Show the message: the owner continues that run on the PC. The
 `interrupted` decision in `log` names both in its `detail`, which can be shortened.

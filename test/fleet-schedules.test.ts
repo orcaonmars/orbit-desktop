@@ -128,7 +128,7 @@ describe('the fleet service runs schedules', () => {
     await again.start();
     try {
       const saved = again.snapshot().schedules?.[0];
-      expect(saved?.runs.at(-1)).toMatchObject({ at: at(16, 9), result: 'skipped', note: 'Orbit was closed at the scheduled time.' });
+      expect(saved?.runs.at(-1)).toMatchObject({ at: at(16, 9), result: 'skipped', note: 'Pagoda was closed at the scheduled time.' });
       expect(saved?.nextRun).toBe(at(18, 9));
       await again.controlSchedule(id, 'run');
       expect(again.snapshot().tasks).toHaveLength(2);
@@ -232,7 +232,7 @@ describe('the fleet service runs schedules', () => {
     } finally { await reopened.dispose(); }
   });
 
-  it('starts a run missed in the last day when Orbit opens', async () => {
+  it('starts a run missed in the last day when Pagoda opens', async () => {
     const fleet = service();
     await fleet.start();
     try { await fleet.createSchedule({ goal: 'Catch up', provider: 'any', model: 'm', repeat: 'hourly', time: '00:30' }); }

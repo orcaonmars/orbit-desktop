@@ -50,7 +50,7 @@ function assertBackupErrorHandoff(source,historySource,chatExportSource,libraryI
     'const keyedFailure = historyImportFailure(channelName, error) ?? chatExportFailure(channelName, error) ?? libraryImportFailure(channelName, error) ?? libraryFileImportFailure(channelName, error) ?? setupFailure(channelName, error);',
     'if (keyedFailure) return keyedFailure;',
     "if (error instanceof Error && !('code' in error)) return { ok: false, error: error.message };",
-    "return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Orbit could not complete this operation. Try again.' };"
+    "return { ok: false, error: reachErrorMessage(error) ?? fileErrorMessage(error) ?? 'Pagoda could not complete this operation. Try again.' };"
   ],changed);
   assertKeyedScope('history-import-problem',historySource,'historyImportFailure',[
     "if ((channel !== 'chooseHistory' && channel !== 'confirmHistory') || !(error instanceof HistoryImportProblem)) return;",
@@ -217,7 +217,7 @@ async function snip(client,page){
 async function quickAskFailure(client,page,requestError,typeNext=true){
   const first = 'Where is the sundial?';
   const next = 'Tell me about the telescope.';
-  const composer = page.getByRole('textbox',{name:'Ask Orbit',exact:true});
+  const composer = page.getByRole('textbox',{name:'Ask Pagoda',exact:true});
   const alert = page.getByRole('alert');
   await visible(page.getByText('Museum fixture',{exact:true}));
   await composer.fill(first);
@@ -237,7 +237,7 @@ async function quickAskFailure(client,page,requestError,typeNext=true){
   assert.equal(await page.locator('.user-bubble').innerText(),first);
   assert.deepEqual((await stats(client)).quickQuestions,[first],'The unsent draft must never be dispatched');
   if (requestError) {
-    assert.equal(await alert.innerText(),'Orbit could not save the reply.');
+    assert.equal(await alert.innerText(),'Pagoda could not save the reply.');
     if (!typeNext) {
       // With nothing new typed, the failed question goes back into the composer to edit or resend.
       assert.equal(await composer.inputValue(),first,'A failed request must restore its question to an empty composer');
@@ -297,7 +297,7 @@ async function createFails(client,page){
   await client.evaluate(({app})=>app.flowProbe.releaseCreate());
   await box.fill('Which room has the sundial?');
   await box.press('Enter');
-  await visible(page.getByText('Orbit could not save the chat.'));
+  await visible(page.getByText('Pagoda could not save the chat.'));
   assert.equal(await box.inputValue(),'Which room has the sundial?');
   // A failed first try never blocks the next one.
   await box.press('Enter');
@@ -409,15 +409,15 @@ async function queueReturned(client,page){
   assert.equal(await sent(client),2,'Sent by hand once, so never again on its own');
 }
 async function queueSaveFailure(client,page){
-  // The queued follow-up is sent on its own. It goes back to the queue when Orbit gives up on it.
+  // The queued follow-up is sent on its own. It goes back to the queue when Pagoda gives up on it.
   await visible(page.locator('.queue-strip li').getByText('Not sent'));
-  await visible(page.getByText('Orbit could not save the reply.'));
+  await visible(page.getByText('Pagoda could not save the reply.'));
   await page.waitForTimeout(1500);
   assert.equal(await sent(client),1,'A follow-up that was already sent must never be sent again on its own');
 }
 async function queuePair(client,page){
   // Keep the first hold in flight until the window has painted the error.
-  await visible(page.getByText('Orbit could not save the reply.'));
+  await visible(page.getByText('Pagoda could not save the reply.'));
   await client.evaluate(({app})=>app.flowProbe.releaseCreate());
   const rows=page.locator('.queue-strip li');
   await visible(rows.first().getByText('Not sent'));
@@ -502,12 +502,12 @@ async function queueWrite(client,page){
   for(let i=0;i<100 && !(await stats(client)).draft?.text.startsWith('When does');i++) await page.waitForTimeout(20);
   assert.deepEqual((await stats(client)).draft,{slot:'thread:tour',text:'When does the tour start?\nAnd the price?'});
   assert.equal(await box.inputValue(),'Open on Sunday.');
-  assert.equal(await page.getByText('Orbit could not save the message.').count(),0);
+  assert.equal(await page.getByText('Pagoda could not save the message.').count(),0);
   await tour.click();
   await page.waitForFunction(()=>document.querySelector('#message-box').value==='When does the tour start?\nAnd the price?');
   // A second refusal with the original chat open should still explain the problem there.
   await box.press('Enter');
-  await visible(page.getByText('Orbit could not save the message.'));
+  await visible(page.getByText('Pagoda could not save the message.'));
   assert.equal(await box.inputValue(),'When does the tour start?\nAnd the price?');
   await button(page,'Stop').click();
 }

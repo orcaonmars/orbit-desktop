@@ -8,7 +8,7 @@ import './browser-preview.css';
 
 type Preview = { receipt: string; image: string; host: string; model: string; expiresAt: number };
 
-/** Never render a live page inside Orbit. The receipt names precisely the pixels displayed below. */
+/** Never render a live page inside Pagoda. The receipt names precisely the pixels displayed below. */
 export default function BrowserPreviewCard({ thread, step, feedback, setFeedback, decide, draft, escape }: {
   thread: string; step: ToolStep; feedback?: string; setFeedback: (value?: string) => void;
   decide: (yes: boolean, receipt?: string) => void; draft?: boolean; escape?: boolean;

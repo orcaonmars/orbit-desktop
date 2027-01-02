@@ -138,7 +138,7 @@ export class DriveSession {
       }, this.apps);
     } catch {
       return signal.aborted ? 'Stopped. No input sent.'
-        : 'I couldn’t describe the window. Check the app behind Orbit and choose a model that can read images.';
+        : 'I couldn’t describe the window. Check the app behind Pagoda and choose a model that can read images.';
     } finally {
       this.active = undefined;
     }
@@ -331,7 +331,7 @@ export class DriveSession {
         opening = undefined;
       }
       if (this.consent) {
-        // Learn only which app is behind Orbit, and ask before any of its controls are read.
+        // Learn only which app is behind Pagoda, and ask before any of its controls are read.
         const probe = this.open(true, signal, () => controller.abort(), 'any', true, this.apps);
         let found: { app: string; exe: string };
         try { found = await untilStop(probe.identify(), signal); }
@@ -472,7 +472,7 @@ export class DriveSession {
             if (!instant && residual?.prefix.some(step => sameReceipt(step, action, reading)))
               return stoppedWithReceipt(nativeText('Drive stopped rather than repeat an already completed command.'));
             if (action.op === 'type' && !(residual?.goal ?? goal).includes(action.text)) throw new Error();
-            // Orbit's own rules decide what a step needs. Neither the request, the screen nor a model can lower it, and
+            // Pagoda's own rules decide what a step needs. Neither the request, the screen nor a model can lower it, and
             // after a pause every remaining step waits for F8.
             const step = mode === 'semantic' && action.op !== 'done' ? reviewSemantic(reading, action)
               : (request.fullAuto ? reviewFullAuto : review)(reading, action, askEach());
@@ -565,9 +565,9 @@ export class DriveSession {
       if (!signal.aborted && error instanceof RefusedStep)
         return stoppedWithReceipt(nativeText('Drive stopped. The model chose a step Drive can’t take here. Try a shorter request or another model.'));
       if (!signal.aborted && error instanceof LostWindow)
-        return stoppedWithReceipt(nativeText('Drive stopped. The window changed, closed or can’t be read. Put it behind Orbit and start again.'));
+        return stoppedWithReceipt(nativeText('Drive stopped. The window changed, closed or can’t be read. Put it behind Pagoda and start again.'));
       return stoppedWithReceipt(signal.aborted ? 'Paused or stopped. Start again to continue.'
-        : 'Drive stopped. Check the window behind Orbit and the model.');
+        : 'Drive stopped. Check the window behind Pagoda and the model.');
     } finally {
       if (source === 'settings') this.timing = timer.summary(done.length);
       this.handleControl = undefined;

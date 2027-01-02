@@ -75,7 +75,7 @@ export async function hookFile(scope: Workspace) {
 /** Starting the sandbox compiles a small launcher first. Its time does not count against the hook's own timeout. */
 export const sandboxStartAllowance = 15_000;
 
-/** On Windows a hook runs like an approved command: it can write only in the task folder and Orbit's sandbox temp. */
+/** On Windows a hook runs like an approved command: it can write only in the task folder and Pagoda's sandbox temp. */
 function launch(hook: Hook, sandbox?: CommandSandbox) {
   if (!sandbox) return { file: hook.command, args: hook.args, env: commandEnvironment(), allowance: 0 };
   const root = process.env.SystemRoot ?? 'C:\\Windows';
@@ -140,7 +140,7 @@ export async function runHooks(scope: Workspace, trusted: string | undefined | (
   if (digest !== approved) throw new Error('Project hooks changed. Review them in Task controls before continuing.');
   const selected = hooks.filter(item => item.event === event);
   // Trusting a hook once is not a fresh yes for each time it runs.
-  for (const hook of selected) refuseDangers(programDangers(hook.command, hook.args, scope.directory), 'Orbit stopped a project hook.');
+  for (const hook of selected) refuseDangers(programDangers(hook.command, hook.args, scope.directory), 'Pagoda stopped a project hook.');
   const scoped = selected.length && sandbox ? await sandbox() : undefined;
   let first = true;
   for (const hook of selected) {

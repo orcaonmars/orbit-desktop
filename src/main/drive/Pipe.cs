@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 // The helper's side of the pipe in docs/DRIVE.md. Only a session uses it. Every record is checked in full before anything acts on it,
-// and one that isn't written exactly as Orbit writes it ends the helper.
+// and one that isn't written exactly as Pagoda writes it ends the helper.
 internal static partial class Drive {
     internal sealed class Request {
         internal string Type, Text = "", Minimum = "";
@@ -93,7 +93,7 @@ internal static partial class Drive {
         Require(Next(input) != null);
     }
 
-    /// A string as JSON.stringify writes it, so that Orbit can compare the whole header.
+    /// A string as JSON.stringify writes it, so that Pagoda can compare the whole header.
     internal static string Quote(string text) {
         var result = new StringBuilder("\"");
         foreach (char c in text) {

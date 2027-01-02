@@ -76,11 +76,11 @@ export function pageActions(vision: boolean): ExtraTool {
   };
 }
 
-/** Controls the app behind Orbit with Drive. Offered in Act on Windows when the owner turned on Drive for tasks. */
+/** Controls the app behind Pagoda with Drive. Offered in Act on Windows when the owner turned on Drive for tasks. */
 export const driveTool: ExtraTool = {
   name: 'drive_app',
-  description: 'Control the Windows app directly behind Orbit with Drive, for one short goal such as "Open the Downloads folder" or '
-    + '"Click the Insert tab". Orbit minimizes, reads the app\'s buttons, links, tabs and fields by name (never their contents), '
+  description: 'Control the Windows app directly behind Pagoda with Drive, for one short goal such as "Open the Downloads folder" or '
+    + '"Click the Insert tab". Pagoda minimizes, reads the app\'s buttons, links, tabs and fields by name (never their contents), '
     + 'and runs for up to 30 minutes including pauses. It stops after 50 steps from the same view. Typing only uses words from the goal. By default, preview one step without '
     + 'touching the app. Only set preview to false for an explicit action request. The owner approves requests, clicks and keystrokes. '
     + 'Plain letters, numbers and basic punctuation only; never passwords, codes or private details.',
@@ -185,7 +185,7 @@ export function validateTool(name: unknown, argumentsValue: unknown, allowed: re
     return { name, params: { goal: args.goal.trim(), preview: args.preview === false ? 'no' : 'yes' } };
   }
   if (typeof name === 'string' && isMcpToolName(name) && allowed.includes(name)) {
-    // The server checks its own arguments. Orbit only requires a JSON object and keeps it for approval.
+    // The server checks its own arguments. Pagoda only requires a JSON object and keeps it for approval.
     if (!argumentsValue || typeof argumentsValue !== 'object' || Array.isArray(argumentsValue)) throw new Error('Tool arguments must be a JSON object.');
     const serialized = JSON.stringify(argumentsValue);
     if (serialized.length > 100_000) throw new Error('The tool arguments are too large.');

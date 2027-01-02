@@ -46,7 +46,7 @@ export interface AgentReview {
   blocked(): string | undefined;
 }
 
-/** The choices the agent offers. Orbit only ever takes the one for this request, never one that covers later requests. */
+/** The choices the agent offers. Pagoda only ever takes the one for this request, never one that covers later requests. */
 export function choices(options: unknown): { allow?: string; reject?: string } {
   const list = (Array.isArray(options) ? options.slice(0, 20) : []).filter(isObject).filter(item => typeof item.optionId === 'string');
   const pick = (kind: string) => list.find(item => item.kind === kind)?.optionId as string | undefined;
@@ -78,7 +78,7 @@ function local(command: string, directory: string) {
   return short !== command && /(?:^|[\\/\s'"=])\.\.(?:[\\/\s'"]|$)/.test(command) ? refuse('The command leads out of the copy.') : short;
 }
 
-/** The rules for the commands of Orbit's own workers, and the list of blocked commands in every shell's reading. */
+/** The rules for the commands of Pagoda's own workers, and the list of blocked commands in every shell's reading. */
 function checkCommand(command: string, directory: string) {
   const source = local(command, directory);
   // The shared rules know Windows paths. Elsewhere a full path that is left now leads out of the copy.
@@ -92,7 +92,7 @@ function dangerText(title: string, input: unknown, runs: boolean, directory: str
   return stopText(dangers) ?? (dangers.length ? 'Fleet workers can’t do this.' : undefined);
 }
 
-/** A path as the agent spells it, checked by the rules for Orbit's own file tools. */
+/** A path as the agent spells it, checked by the rules for Pagoda's own file tools. */
 export async function pathIn(directory: string, value: unknown): Promise<string> {
   if (typeof value !== 'string') return refuse('A path can’t be read.');
   const path = relativeWorkspacePath(directory, value).replaceAll('\\', '/');
@@ -120,7 +120,7 @@ export async function reviewRequest(task: FleetTask, call: Json, options: unknow
   const title = typeof call.title === 'string' ? oneLine(call.title) : '';
   if (!allow) return refuse('It offers no way to allow only this request.');
   const kind = call.kind === undefined || call.kind === null ? 'other' : call.kind;
-  if (typeof kind !== 'string' || !kinds.includes(kind)) return refuse(kind === 'switch_mode' ? 'Orbit doesn’t let an agent change how it asks.' : 'Orbit doesn’t know this kind of request.');
+  if (typeof kind !== 'string' || !kinds.includes(kind)) return refuse(kind === 'switch_mode' ? 'Pagoda doesn’t let an agent change how it asks.' : 'Pagoda doesn’t know this kind of request.');
   if (!title) return refuse('It doesn’t say what it is for.');
   // An unshortened title is checked, because the part that isn't shown could matter.
   const said = String(call.title), input = call.rawInput;
