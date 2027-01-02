@@ -27,8 +27,8 @@ it('checks a search rule before any file is read, and stops at 100 lines', async
   for (const pattern of ['', 'x'.repeat(181), '(']) expect(() => searchRule(pattern)).toThrow();
   const text = Array.from({ length: 150 }, (_, index) => 'hit ' + index).join('\n');
   const found = await matchingLines(searchRule('hit'), [{ path: 'a.txt', text }, { path: 'b.txt', text }]);
-  expect(found.split('\n')).toHaveLength(100);
-  expect(found).not.toContain('b.txt');
+  expect(found).toHaveLength(100);
+  expect(found.join()).not.toContain('b.txt');
 });
 it('reads a file of exactly the limit, and ranges of up to 2,000 lines', async () => {
   const { root, scope } = await make();

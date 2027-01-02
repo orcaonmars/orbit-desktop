@@ -1,7 +1,4 @@
 import { expect, it, vi } from 'vitest';
-import { HttpStatusError } from '../src/main/provider';
-import { RefusedStep } from '../src/main/drive/planner';
-import { LostWindow } from '../src/main/drive/screen';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DrivePanel, DrivePill } from '../src/ui/drive-companion';
@@ -35,7 +32,7 @@ it('turns a request that names one visible control into a step without asking a 
 
 it('leaves anything unclear to the planner', () => {
   for (const goal of ['click Downloads', 'click button', 'click Search', 'click Forward', 'open Downloads and then Home',
-    'type budget', 'press Return', 'scroll sideways'])
+    'type budget', 'type "a\\nb"', 'press Enter', 'press Return', 'scroll sideways'])
     expect(fastAction(goal, explorer, []), goal).toBeUndefined();
 });
 
@@ -260,13 +257,11 @@ it('does not act when the corner cannot display the proposal', async () => {
   expect(port.execute).not.toHaveBeenCalled();
 });
 
-it('shows words the model wrote in full and types them only after F8', async () => {
-  const { run, next, port, views } = pauseFixture();
-  next.mockResolvedValueOnce({ op: 'type', id: 5, text: 'Other words' }).mockResolvedValueOnce({ op: 'done' });
-  expect(await run()).toContain('Finished');
-  expect(views.find(view => view.state === 'confirm')?.text).toBe('Other words');
-  expect(views.filter(view => view.state !== 'confirm').some(view => 'text' in view)).toBe(false);
-  expect(port.execute).toHaveBeenCalledExactlyOnceWith({ op: 'type', id: 5, text: 'Other words' }, true);
+it('does not accept typing absent from the request, even from a replacement planner', async () => {
+  const { run, next, port } = pauseFixture();
+  next.mockResolvedValueOnce({ op: 'type', id: 5, text: 'Other' });
+  expect(await run()).toContain('Drive stopped');
+  expect(port.execute).not.toHaveBeenCalled();
 });
 
 it('turning off task access cancels a pending task review, not an unrelated direct request', async () => {
@@ -316,16 +311,4 @@ it('keeps the original deadline while waiting to resume', async () => {
     expect(port.resume).not.toHaveBeenCalled();
     expect(port.execute).not.toHaveBeenCalled();
   } finally { vi.useRealTimers(); }
-});
-
-it('says why it stopped, without what the service or the window said', async () => {
-  for (const [error, reason] of [[new HttpStatusError('private reply', 429), 'answered with error 429'], [new RefusedStep('private step'), 'chose a step Drive can’t take'],
-    [new LostWindow('private window'), 'The window changed'], [new Error('private detail'), 'Check the window behind Orbit']] as const) {
-    const { run, next, port } = pauseFixture();
-    next.mockRejectedValueOnce(error);
-    const said = await run();
-    expect(said).toContain(reason);
-    expect(said).not.toContain('private');
-    expect(port.execute).not.toHaveBeenCalled();
-  }
 });

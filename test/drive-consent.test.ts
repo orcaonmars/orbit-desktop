@@ -9,7 +9,7 @@ import type { DriveRequest } from '../src/drive-types';
 
 const excel = { app: 'Excel', exe: 'EXCEL.EXE' };
 const now = 1_800_000_000_000;
-const scope = { to: 'fixture · this PC', picture: false, acts: true, full: false };
+const scope = { to: 'fixture · this PC', picture: false, acts: true, automatic: true, full: false, listen: false };
 const local = { kind: 'ollama' as const, id: 'test', name: 'Test', model: 'fixture', url: '' };
 const request: DriveRequest = { mode: 'drive', goal: 'Click plus', vision: false };
 
@@ -56,6 +56,78 @@ it('asks again when a later run does more than the owner agreed to', () => {
   expect(may({ vision: true }, { mode: 'semantic' }, '')).toBe(true);
   expect(may({ mode: 'semantic' }, {})).toBe(false);
   for (const bad of [undefined, null, {}, { ...scope, to: 5 }, { ...scope, full: 'yes' }]) expect(liveGrants([{ ...excel, until: now + 1, scope: bad }], now)).toEqual([]);
+});
+
+it('does not broaden a physical-key grant or turn on the microphone without asking', () => {
+  const permit = (first: Partial<DriveRequest>, next: Partial<DriveRequest>) => granted(
+    withGrant([], excel, scopeOf({ ...request, ...first }, scope.to), now), excel,
+    scopeOf({ ...request, ...next }, scope.to), now);
+  expect(permit({ mode: 'ask' }, { mode: 'drive' })).toBe(false);
+  expect(permit({ mode: 'drive' }, { mode: 'ask' })).toBe(true);
+  for (const mode of ['semantic', 'ask', 'drive'] as const) {
+    expect(permit({ mode }, { mode, listen: true })).toBe(false);
+    expect(permit({ mode, listen: true }, { mode })).toBe(true);
+  }
+  expect(permit({ mode: 'dry' }, { mode: 'semantic' })).toBe(false);
+  const legacy = { to: scope.to, picture: false, acts: true, full: false };
+  expect(liveGrants([{ ...excel, until: now + 1, scope: legacy }], now)).toEqual([]);
+});
+
+it('asks again for distinct model routes on the same displayed origin', () => {
+  const display = 'fixture · https://models.example';
+  const prior = scopeOf(request, display, 'https://models.example/team-a');
+  const later = scopeOf(request, display, 'https://models.example/team-b');
+  const list = withGrant([], excel, prior, now);
+  expect(granted(list, excel, prior, now)).toBe(true);
+  expect(granted(list, excel, later, now)).toBe(false);
+  expect(JSON.stringify(list)).not.toContain('/team-a');
+});
+
+it('requires renewed consent for Full auto when its policy expands, without discarding narrower grants', () => {
+  const recipient = 'fixture · https://models.example';
+  const endpoint = 'https://models.example/team-a';
+  const ordinary = { ...request, vision: true, listen: true };
+  const basic = scopeOf(ordinary, recipient, endpoint);
+  const expanded = scopeOf({ ...ordinary, fullAuto: true }, recipient, endpoint);
+  // A raw grant saved before Full auto expanded from Notepad and Calculator.
+  const legacy = { ...excel, until: now + 60_000, scope: { ...basic, full: true } };
+  expect(granted([legacy], excel, expanded, now)).toBe(false);
+  expect(granted([legacy], excel, basic, now)).toBe(true);
+  expect(granted([legacy], excel, scopeOf({ ...ordinary, mode: 'ask' }, recipient, endpoint), now)).toBe(true);
+  expect(granted([legacy], excel, scopeOf(ordinary, recipient, 'https://models.example/team-b'), now)).toBe(false);
+  expect(liveGrants([legacy], now)).toEqual([{ ...legacy, scope: basic }]);
+  expect(granted(liveGrants([legacy], now), excel, expanded, now)).toBe(false);
+  expect(JSON.stringify(liveGrants([legacy], now))).not.toContain('/team-a');
+  expect(granted([legacy], excel, basic, legacy.until)).toBe(false);
+  const { data } = decodeHistory(JSON.stringify({ driveGrants: [{ ...legacy, until: Date.now() + 60_000 }] }));
+  expect(data.driveGrants?.[0].scope).toEqual(basic);
+});
+
+it('keeps only the explicit current Full policy on renewal and respects all the original scope limits', () => {
+  const recipient = 'fixture · https://models.example';
+  const endpoint = 'https://models.example/team-a';
+  const full = scopeOf({ ...request, fullAuto: true }, recipient, endpoint);
+  expect(full).toMatchObject({ full: true, fullPolicy: 2 });
+  for (const policy of [undefined, 1, 3, '2', null, true]) {
+    const stale = { ...excel, until: now + 60_000, scope: { ...full, fullPolicy: policy } };
+    expect(granted([stale], excel, full, now), String(policy)).toBe(false);
+    expect(liveGrants([stale], now)[0].scope).toEqual(scopeOf(request, recipient, endpoint));
+  }
+  const old = { ...excel, until: now + 60_000, scope: { ...scopeOf(request, recipient, endpoint), full: true } };
+  const renewed = withGrant([old], excel, full, now);
+  expect(renewed).toEqual([{ ...excel, until: now + grantMs, scope: full }]);
+  expect(granted(renewed, excel, full, now)).toBe(true);
+  expect(granted(renewed, excel, full, now + grantMs - 1)).toBe(true);
+  expect(granted(renewed, excel, full, now + grantMs)).toBe(false);
+  expect(granted(renewed, excel, full, now - 1)).toBe(false);
+  expect(granted(renewed, excel, scopeOf({ ...request, fullAuto: true, listen: true }, recipient, endpoint), now)).toBe(false);
+  expect(granted(renewed, excel, scopeOf({ ...request, fullAuto: true, vision: true }, recipient, endpoint), now)).toBe(false);
+  expect(granted(renewed, excel, scopeOf({ ...request, fullAuto: true }, 'other model', endpoint), now)).toBe(false);
+  expect(granted(renewed, excel, scopeOf({ ...request, fullAuto: true }, recipient, endpoint + '-other'), now)).toBe(false);
+  expect(granted(renewed, { ...excel, exe: 'other.exe' }, full, now)).toBe(false);
+  expect(JSON.stringify(renewed)).not.toContain('/team-a');
+  const { data } = decodeHistory(JSON.stringify({ driveGrants: [{ ...excel, until: Date.now() + 60_000, scope: full }] }));
+  expect(data.driveGrants?.[0].scope).toEqual(full);
 });
 
 it('reads saved grants with the rest of the settings', () => {

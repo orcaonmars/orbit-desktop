@@ -76,13 +76,13 @@ function placedTab(reading: Reading, text: string) {
   return tab?.hidden ? undefined : tab;
 }
 
-function find(goal: string, reading: Reading, phrases = true): Action | undefined {
+function find(goal: string, reading: Reading, phrases = true, liveAliases = true): Action | undefined {
   const plain = goal.trim().replace(/[.!]+$/, '');
   const text = phrases && Object.hasOwn(fixedPhrases, plain.toLowerCase()) ? fixedPhrases[plain.toLowerCase()] : plain;
   let action: Action | undefined;
   const scroll = /^scroll (up|down)(?: (\d))?$/i.exec(text);
   const back = /^(?:go )?back$/i.test(text);
-  const typed = /^type (?:"([^"]{1,1000})"|“([^”]{1,1000})”)$/i.exec(text);
+  const typed = /^type "([a-zA-Z0-9 .,:;%?!'()-]{1,1000})"$/i.exec(text);
   const click = /^(?:click|press|open|select|choose|switch to)(?: on)?(?: the)? (.+?)(?: (button|link|tab|menu|item|folder|checkbox|option))?$/i.exec(text);
   if (scroll) {
     const target = scrollTarget(reading);
@@ -93,7 +93,7 @@ function find(goal: string, reading: Reading, phrases = true): Action | undefine
     if (target) action = { op: 'click', id: target.id };
   } else if (typed) {
     const fields = visible(reading).filter(control => isEditor(control) && control.focused);
-    if (fields.length === 1) action = { op: 'type', id: fields[0].id, text: typed[1] ?? typed[2] };
+    if (fields.length === 1) action = { op: 'type', id: fields[0].id, text: typed[1] };
   } else if (click) {
     const target = named(reading, click[1], click[2]?.toLowerCase()) ?? (click[2] ? named(reading, click[1] + ' ' + click[2]) : undefined);
     if (target) action = { op: 'click', id: target.id };
@@ -108,7 +108,7 @@ function find(goal: string, reading: Reading, phrases = true): Action | undefine
     const chord = chordOf(/^(?:press|use)(?: the)?(?: shortcut)? (.+)$/i.exec(plain)?.[1]);
     if (chord) action = { op: 'keys', chord };
   }
-  if (!action && phrases) {
+  if (!action && phrases && liveAliases) {
     const key = /^(?:press|hit)(?: the)? ([a-z]+)(?: key)?$/i.exec(plain)?.[1].toLowerCase();
     const pressed = driveKeys.find(name => name.toLowerCase() === key);
     const fields = pressed ? visible(reading).filter(control => isEditor(control) && control.focused) : [];
@@ -122,16 +122,49 @@ function find(goal: string, reading: Reading, phrases = true): Action | undefine
 /** Whether these words are an instant command in some window, so that "and" between two of them can only join two steps. */
 function isCommand(text: string) {
   const plain = text.toLowerCase().replace(/[.!]+$/, '');
-  return /^(?:click|press|hit|select|choose|switch to) .+$|^scroll (?:up|down)(?: \d| a little)?$|^type (?:"[^"]+"|“[^”]+”)$|^(?:go )?back$|^(?:(?:go|switch) to |open |select )?(?:the )?(?:tab \d{1,2}|[a-z]+ tab)$/.test(plain)
+  // A named control may appear only on a later reading. Key, typing, scrolling and positional-tab forms have a finite grammar.
+  const key = /^(?:press|hit)(?: the)? ([a-z]+)(?: key)?$/.exec(plain)?.[1];
+  return /^(?:click|press|open|select|choose|switch to) .+$|^scroll (?:up|down)(?: [1-5])?$|^type "[a-z0-9 .,:;%?!'()-]{1,1000}"$|^(?:go )?back$|^(?:(?:go|switch) to |open |select )?(?:the )?(?:tab [1-9]\d?|(?:first|second|third|fourth|fifth|last) tab)$/.test(plain)
+    || driveKeys.some(value => value.toLowerCase() === key)
     || [fixedPhrases, views, shortcuts, tabShortcuts, browserShortcuts].some(list => Object.hasOwn(list, plain));
 }
 
 /** "Click Home, then scroll down" as its parts, or undefined unless every part is a command of its own. Quoted text is never cut. */
 function partsOf(goal: string) {
   const quotes: string[] = [];
-  const marked = goal.trim().replace(/"[^"]*"|“[^”]*”/g, quote => '"' + (quotes.push(quote) - 1) + '"');
+  const marked = goal.trim().replace(/"[^"]*"/g, quote => '"' + (quotes.push(quote) - 1) + '"');
   const parts = marked.split(/,? and then |,? then |,? and |, /i).map(part => part.trim().replace(/"(\d+)"/g, (_, index) => quotes[+index]));
   return parts.length > 1 && parts.every(isCommand) ? parts : undefined;
+}
+
+/** A control ID can be reused on a fresh reading. Use its visible semantic identity instead. */
+function sameTarget(step: Completed, action: Action, reading: Reading) {
+  if (!('id' in action) || !('id' in step)) return false;
+  const target = reading.controls.find(item => !item.hidden && item.id === action.id);
+  return !!target && step.control !== undefined && step.control.toLowerCase() === target.label.toLowerCase() && step.kind === target.kind;
+}
+
+export function sameReceipt(step: Completed, action: Action, reading: Reading): boolean {
+  if (step.op !== action.op) return false;
+  if ('id' in action && !sameTarget(step, action, reading)) return false;
+  switch (action.op) {
+    case 'type': return step.op === 'type' && step.text === action.text;
+    case 'press': return step.op === 'press' && step.key === action.key;
+    case 'scroll': return step.op === 'scroll' && step.ticks === action.ticks;
+    case 'keys': return step.op === 'keys' && step.chord === action.chord;
+    case 'view': return step.op === 'view' && step.name === action.name;
+    case 'wait': return step.op === 'wait' && step.ms === action.ms;
+    default: return true;
+  }
+}
+
+/** After a direct prefix, the model can help only with the commands still outstanding. */
+export function remainingChain(goal: string, completed: readonly Completed[]) {
+  const parts = partsOf(goal);
+  if (!parts || completed[0]?.instant !== 'part') return undefined;
+  const firstOther = completed.findIndex(step => step.instant !== 'part');
+  const count = firstOther < 0 ? completed.length : firstOther;
+  return count < parts.length ? { goal: parts.slice(count).join(', then '), prefix: completed.slice(0, count) } : undefined;
 }
 
 /** An instant step and whether the request is done after it. */
@@ -145,24 +178,24 @@ export function fastStep(goal: string, reading: Reading, completed: readonly Com
   const done: FastStep = { action: { op: 'done' }, part: 'whole', last: true };
   if (completed.some(step => step.instant === 'whole')) return done;
   const parts = partsOf(goal);
-  if (!completed.some(step => step.instant)) {
-    const action = find(goal, reading);
-    if (action) {
-      const used = 'id' in action ? reading.controls.find(item => item.id === action.id)?.label : undefined;
-      // The model chose this very control before, when its name alone wasn't clear enough.
-      if (completed.some(step => step.op === action.op && used !== undefined && step.control === used)) return done;
-      return { action, part: 'whole', last: true };
-    }
+  if (parts) {
+    if (!completed.every(step => step.instant === 'part')) return undefined;
+    if (completed.length >= parts.length) return done;
+    const action = find(parts[completed.length], reading);
+    return action && { action, part: 'part', last: completed.length + 1 === parts.length };
   }
-  if (!parts || !completed.every(step => step.instant)) return undefined;
-  if (completed.length >= parts.length) return done;
-  const action = find(parts[completed.length], reading);
-  return action && { action, part: 'part', last: completed.length + 1 === parts.length };
+  if (completed.some(step => step.instant)) return undefined;
+  const action = find(goal, reading);
+  if (!action) return undefined;
+  if (completed.some(step => sameReceipt(step, action, reading))) return done;
+  // A partial write isn't proof that a whole literal was typed, and repeating it could duplicate text.
+  if (action.op === 'type' && completed.some(step => step.op === 'type' && sameTarget(step, action, reading))) return undefined;
+  return { action, part: 'whole', last: true };
 }
 
 /** One step only, for Guide, Pointer-free and the examples. */
 export function fastAction(goal: string, reading: Reading, completed: readonly Action[], phrases = true): Action | undefined {
-  const action = find(goal, reading, phrases);
+  const action = find(goal, reading, phrases, false);
   if (!action) return undefined;
   return completed.length ? { op: 'done' } : action;
 }

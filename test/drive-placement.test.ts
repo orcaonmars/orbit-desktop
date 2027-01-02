@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { DriveView } from '../src/drive-types';
-import { DriveCompanion, textHeight } from '../src/main/drive/companion';
+import { DriveCompanion } from '../src/main/drive/companion';
 import { DriveSession } from '../src/main/drive/session';
 
 const fake = vi.hoisted(() => ({
@@ -112,25 +112,5 @@ it('requires a receipt for the visible proposal only and cancels a pending recei
   const closed = companion.presented(3, controller.signal);
   controller.abort();
   await expect(closed).rejects.toThrow();
-  companion.close();
-});
-
-it('grows for the words the model wrote, stays on the screen and shrinks again', async () => {
-  const companion = new DriveCompanion('app://test', () => ({ theme: 'dark' }));
-  const view: DriveView = { state: 'confirm', preview: false, app: 'Mail', steps: [], next: 'Type', message: '' };
-  fake.dip.mockImplementation(point => point);
-  companion.update(view);
-  await Promise.resolve();
-  const bounds = () => fake.place.mock.calls.at(-1)![0];
-  const before = bounds();
-  companion.update({ ...view, text: 'Dear Sam, '.repeat(50) });
-  expect(bounds().height).toBeGreaterThan(before.height + 200);
-  expect(bounds().y).toBeGreaterThanOrEqual(16);
-  expect(bounds().y + bounds().height).toBeLessThanOrEqual(884);
-  // Wide letters and single lines need more room than their number says.
-  expect(textHeight('字'.repeat(100))).toBeGreaterThan(textHeight('a'.repeat(100)));
-  expect(textHeight('a\nb\nc')).toBeGreaterThan(textHeight('abc'));
-  companion.update(view);
-  expect(bounds().height).toBe(before.height);
   companion.close();
 });

@@ -13,7 +13,7 @@ it('saves only typed drafts, never a previous action or screen record', () => {
   const sample = { name: 'Check the view', goal: 'Zoom in' };
   expect(driveDrafts([sample])).toEqual([sample]);
   for (const raw of [[{ ...sample, mode: 'drive' }], [sample, { ...sample, name: sample.name.toUpperCase() }],
-    [Array(200).join('long')], [{ ...sample, goal: 'Open regedit' }], Array(2)])
+    [Array(200).join('long')], [{ ...sample, goal: 'Use an access key' }], Array(2)])
     expect(savedDrafts(raw)).toEqual([]);
 });
 

@@ -18,7 +18,7 @@ internal static partial class Drive {
     static readonly Regex ReadFields = new Regex(@"^,""picture"":""(none|overview|window)"",""edge"":(0|[1-9]\d{0,3}),""kilopixels"":(0|[1-9]\d{0,3})\z");
     static readonly Regex AgainFields = new Regex(@"^,""frame"":" + Number + @"\z");
     static readonly Regex PointFields = new Regex(@"^,""frame"":" + Number + @",""marks"":""([a-z0-9: ]{1,60})""\z");
-    static readonly Regex StepFields = new Regex(@"^,""frame"":" + Number + @",""step"":" + Number + @",""line"":""((?:[^""\\]|\\[""\\]){1,2060})"",""minimum"":""(run|count|key)""\z");
+    static readonly Regex StepFields = new Regex(@"^,""frame"":" + Number + @",""step"":" + Number + @",""line"":""((?:[^""\\]|\\""){1,1110})"",""minimum"":""(run|count|key)""\z");
     static int Whole(string text) {
         int value;
         Require(Int32.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value));
@@ -52,8 +52,7 @@ internal static partial class Drive {
             case "step":
                 Require((fields = StepFields.Match(rest)).Success);
                 request.Step = Whole(fields.Groups[2].Value);
-                request.Text = fields.Groups[3].Value;
-                request.Text = Regex.Replace(request.Text, @"\\(.)", "$1");
+                request.Text = fields.Groups[3].Value.Replace("\\\"", "\"");
                 request.Minimum = fields.Groups[4].Value;
                 break;
             default: throw new InvalidOperationException();
@@ -62,19 +61,16 @@ internal static partial class Drive {
         return request;
     }
     // Room for the longest text to type and the fields around it.
-    const int MaxRecord = 8192;
-    /// One line of strict UTF-8 without its line feed, or null at the end of the pipe.
+    const int MaxRecord = 1400;
+    /// One line of plain ASCII without its line feed, or null at the end of the pipe.
     internal static string ReadRecord(Stream input) {
-        var line = new List<byte>();
+        var line = new StringBuilder();
         for (;;) {
             int next = input.ReadByte();
-            if (next == 10) {
-                try { return new UTF8Encoding(false, true).GetString(line.ToArray()); }
-                catch (ArgumentException) { throw new InvalidOperationException(); }
-            }
-            if (next < 0) { Require(line.Count == 0); return null; }
-            Require(next >= 32 && next != 127 && line.Count < MaxRecord);
-            line.Add((byte)next);
+            if (next == 10) return line.ToString();
+            if (next < 0) { Require(line.Length == 0); return null; }
+            Require(next >= 32 && next < 127 && line.Length < MaxRecord);
+            line.Append((char)next);
         }
     }
 
@@ -124,21 +120,36 @@ internal static partial class Drive {
         Send("result", ",\"frame\":" + frameId + ",\"step\":" + stepId + ",\"status\":\"" + (applied ? "applied" : "stale")
             + "\",\"reviewMs\":" + reviewMs + ",\"actionMs\":" + actionMs);
     }
+    // Bind widened permission to this frame's original observation. A later Inspect cannot upgrade a picture.
+    static bool ordinaryFrame;
+    internal static bool OrdinaryProof(List<Target> items, Rectangle area, Rectangle[] displays, bool controlsOnly) {
+        var scanned = items as ScannedTargets;
+        if (!controlsOnly || scanned == null || !scanned.Complete || scanned.Count == 0 || displays == null) return false;
+        foreach (var item in scanned) {
+            var box = new Rectangle(item.x, item.y, item.width, item.height);
+            // Inside() may clip a wire box. No widened permission for a clipped target or a gap between monitors.
+            if (box.Width <= 0 || box.Height <= 0 || !area.Contains(box)
+                || !Array.Exists(displays, delegate(Rectangle display) { return display.Contains(box); })) return false;
+        }
+        return true;
+    }
     static void SendFrame(List<Target> items, Rectangle area, Size size, byte[] png, bool auto) {
-        Send("frame", FrameFields(frameId + 1, items, area, size, png == null ? 0 : png.Length, auto), png);
+        ordinaryFrame = fullMode && OrdinaryProof(items, area, layout, png == null);
+        Send("frame", FrameFields(frameId + 1, items, area, size, png == null ? 0 : png.Length, auto, ordinaryFrame), png);
         frameId++;
     }
-    internal static string FrameFields(int id, List<Target> items, Rectangle area, Size size, int bytes, bool auto) {
+    internal static string FrameFields(int id, List<Target> items, Rectangle area, Size size, int bytes, bool auto, bool complete = false) {
+        Require(!complete || bytes == 0);
         var text = new StringBuilder(",\"frame\":" + id + ",\"width\":" + size.Width + ",\"height\":" + size.Height
             + ",\"encoding\":\"" + (bytes == 0 ? "none" : "png") + "\",\"bytes\":" + bytes
-            + ",\"place\":{\"x\":" + area.X + ",\"y\":" + area.Y + ",\"w\":" + area.Width + ",\"h\":" + area.Height + "},\"auto\":" + Flag(auto) + ",\"controls\":[");
+            + ",\"place\":{\"x\":" + area.X + ",\"y\":" + area.Y + ",\"w\":" + area.Width + ",\"h\":" + area.Height + "},\"auto\":" + Flag(auto) + (complete ? ",\"complete\":true" : "") + ",\"controls\":[");
         for (int i = 0; i < items.Count; i++) {
             var t = items[i];
             var box = Inside(new Rectangle(t.x, t.y, t.width, t.height), area, size);
-            text.Append(i == 0 ? "{" : ",{").Append("\"id\":" + (i + 1) + ",\"kind\":" + Quote(t.kind) + ",\"label\":" + Quote(t.label)
+            text.Append(i == 0 ? "{" : ",{").Append("\"id\":" + (i + 1) + ",\"kind\":" + Quote(t.kind) + ",\"label\":" + Quote(ObservationCaption(t))
                 + ",\"x\":" + box.X + ",\"y\":" + box.Y + ",\"w\":" + box.Width + ",\"h\":" + box.Height + ",\"focused\":" + Flag(t.focused)
                 // The name is cut at 100 characters, so what the whole of it means is decided here.
-                + ",\"guarded\":" + Flag(t.guarded || OnFloor(t)) + ",\"hidden\":" + Flag(t.withheld) + "}");
+                + ",\"guarded\":" + Flag(t.guarded || OnFloor(t)) + ",\"hidden\":" + Flag(t.withheld || t.instruction) + "}");
         }
         return text.Append(']').ToString();
     }

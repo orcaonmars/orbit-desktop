@@ -35,12 +35,12 @@ describe('model list requests', () => {
 
   it('filters, deduplicates and caps model ids', async () => {
     const ids = [' ', '', 5, null, 'x'.repeat(257), 'keep', 'keep', 'y'.repeat(256),
-      ...Array.from({ length: 300 }, (_, index) => 'm' + index)];
+      ...Array.from({ length: 2300 }, (_, index) => 'm' + index)];
     vi.stubGlobal('fetch', vi.fn(async () => json({ data: [...ids.map(id => ({ id })), null, {}] })));
     const names = await listModels({ id: 'm', kind: 'openai', name: 'OpenAI', url: '', model: '' });
-    expect(names).toHaveLength(200);
+    expect(names).toHaveLength(2000);
     expect(names.slice(0, 3)).toEqual(['keep', 'y'.repeat(256), 'm0']);
-    expect(new Set(names).size).toBe(200);
+    expect(new Set(names).size).toBe(2000);
   });
 
   it('rejects a reply without a data array', async () => {

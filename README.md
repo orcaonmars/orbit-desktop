@@ -20,7 +20,7 @@ Orbit Desktop is an open-source app for Windows and Linux. Give it one goal: a l
 
 ## Download
 
-Get the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest) for a 64-bit PC. On Windows, run **Orbit-Setup**, or extract **Orbit-Portable** and open `Orbit.exe`. On Debian or Ubuntu, install the `.deb` package. The [install guide](INSTALL-WINDOWS.md) helps if Windows shows a warning.
+Get the [latest release](https://github.com/orcaonmars/orbit-desktop/releases/latest) for a 64-bit PC. On Windows, run **Orbit-Setup**, or extract **Orbit-Portable** and open `Orbit.exe`. On Debian or Ubuntu, install the `.deb` package; [tasks can't run commands there yet](docs/NATIVE-PACKAGES.md#commands). The [install guide](INSTALL-WINDOWS.md) helps if Windows shows a warning.
 
 To see that this repository built your file, run `gh attestation verify <file> -R orcaonmars/orbit-desktop` with the [GitHub CLI](https://cli.github.com). [Other checks](SECURITY.md#verify-a-download) · [Code signing policy](docs/CODE-SIGNING-POLICY.md)
 
@@ -32,6 +32,7 @@ To see that this repository built your file, run `gh attestation verify <file> -
 - **Works with agents you already have**, such as [Gemini CLI, OpenCode or Copilot CLI](docs/USER-GUIDE.md#use-an-agent-you-already-have).
 - **Reads hundreds of screenshots at once.** Click **photo 37** in the answer to [open that photo](docs/brand/photo-fares.gif). This needs a [supported model](docs/PHOTO-BATCHES.md#capability-check).
 - **Uses the models you choose.** Bring a key from [many providers](docs/PROVIDERS.md), sign in with ChatGPT, or run [LM Studio or Ollama](docs/OLLAMA.md) without a key.
+- **Works in Windows apps, if you turn it on.** [Drive](docs/DRIVE.md) clicks and types for you. It waits for F8 before steps such as sending or deleting, and Esc cancels a step.
 
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/fleet-run.png"><img width="100%" src="docs/media/fleet-run.gif" alt="A Fleet lead run from the goal to the finished work: the plan, two workers side by side, the checks, and Review changes"></picture>
 
@@ -58,4 +59,4 @@ Read the [documentation](docs/README.md), the [FAQ](docs/FAQ.md) or [troubleshoo
 
 ## License
 
-[Apache License 2.0](LICENSE). Made by [Orcaonmars](https://github.com/orcaonmars).
+[AGPL-3.0](LICENSE). Made by [Orcaonmars](https://github.com/orcaonmars).

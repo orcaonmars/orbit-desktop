@@ -1,3 +1,4 @@
+import { win32 } from 'node:path';
 import type { DriveApps } from '../../drive-types';
 import { nativeText } from '../native-text';
 import { appAllowed, appToOpen, neverDriven } from './apps';
@@ -75,20 +76,31 @@ export function placesToOpen(goal: string, policy: DriveApps): Opening[] {
   return [...list.filter(item => item.what !== 'app' || item.listed), ...list.filter(item => item.what === 'app' && !item.listed).slice(0, 4)];
 }
 
-/** Whether the window in front is the place that was opened. `before` is what was in front until then, `twice` whether it was seen there again. */
-export function arrived(opening: Opening, found: { app: string; exe: string }, before: string | undefined, twice: boolean) {
+/** A native Start-menu match or Windows' default browser must agree with the foreground executable. */
+export function arrived(opening: Opening, found: { app: string; exe: string }, verifiedExe?: string) {
   const program = stem(found.exe);
   if (opening.what === 'folder') return program === 'explorer';
-  if (opening.what === 'link') return browsers.includes(program);
-  const wanted = stem(opening.name), shown = stem(found.app);
-  return wanted === shown || wanted === program || (shown.length > 2 && wanted.length > 2 && (wanted.includes(shown) || shown.includes(wanted)))
-    // Word may call itself by another name. Something new that stays in front is it.
-    || (twice && program !== before);
+  return !!verifiedExe && stem(verifiedExe) === program && (opening.what === 'app' || browsers.includes(program));
 }
 
-/** Opens a folder or a page the way Windows does. Both come from the fixed list and the address check above. */
-export async function openPlace(opening: Opening & { what: 'folder' | 'link' }) {
-  if (opening.what === 'link') return (await import('../open-external')).openWebPage(opening.address);
+/** Resolve the actual handler on this PC, not a title supplied by the page. Never pass a private URL to this lookup. */
+export async function defaultBrowser(address: string) {
+  const { app } = await import('electron');
+  const { name, path } = await app.getApplicationInfoForProtocol(new URL(address).protocol + '//example.invalid/');
+  const exe = win32.basename(path);
+  return browsers.includes(stem(exe)) ? { app: name, exe } : undefined;
+}
+
+/** Opens a fixed folder or checked web address only if the run is still active at the OS handoff. */
+export async function openPlace(opening: Opening & { what: 'folder' | 'link'; signal?: AbortSignal }) {
+  opening.signal?.throwIfAborted();
+  if (opening.what === 'link') {
+    const { openWebPage } = await import('../open-external');
+    opening.signal?.throwIfAborted();
+    return openWebPage(opening.address);
+  }
   const { app, shell } = await import('electron');
-  if (await shell.openPath(app.getPath(opening.folder))) throw new Error();
+  const path = app.getPath(opening.folder);
+  opening.signal?.throwIfAborted();
+  if (await shell.openPath(path)) throw new Error();
 }

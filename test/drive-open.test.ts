@@ -53,21 +53,24 @@ it('hands a page to the checked web opener and a folder to Windows, and says whe
 
 it('goes on only in the place that was opened', () => {
   const app = { what: 'app', name: 'Word', rest: 'x' } as const, word = { app: 'Microsoft Word', exe: 'WINWORD.EXE' }, mail = { app: 'Outlook', exe: 'olk.exe' };
-  expect(arrived(app, word, 'chrome', false)).toBe(true);
-  expect(arrived(app, mail, 'chrome', false)).toBe(false);
-  expect(arrived(app, mail, 'olk', true)).toBe(false);
-  expect(arrived({ ...app, name: 'New Mail' }, mail, 'chrome', true)).toBe(true);
+  // Native proof is the executable of the exact resolved Start entry, not a fuzzy match on 'Word'.
+  expect(arrived(app, word, 'winword.exe')).toBe(true);
+  expect(arrived(app, mail, 'winword.exe')).toBe(false);
+  expect(arrived(app, mail, undefined)).toBe(false);
+  expect(arrived({ ...app, name: 'New Mail' }, mail, 'olk.exe')).toBe(true);
   const link = { what: 'link', name: 'example.com', address: 'https://example.com/', rest: 'x' } as const;
-  expect(arrived(link, { app: 'Chrome', exe: 'chrome.exe' }, undefined, false)).toBe(true);
-  expect(arrived(link, mail, undefined, true)).toBe(false);
-  expect(arrived({ what: 'folder', folder: 'music', name: 'Music', rest: 'x' }, { app: 'File Explorer', exe: 'explorer.exe' }, undefined, false)).toBe(true);
+  expect(arrived(link, { app: 'Chrome', exe: 'chrome.exe' }, 'chrome.exe')).toBe(true);
+  expect(arrived(link, mail, 'chrome.exe')).toBe(false);
+  expect(arrived({ what: 'folder', folder: 'music', name: 'Music', rest: 'x' }, { app: 'File Explorer', exe: 'explorer.exe' })).toBe(true);
 });
 
 const notepad: Reading = { app: 'Notepad', exe: 'Notepad.exe', controls: [{ id: 1, kind: 'document', label: 'Text editor', focused: true, x: 0, y: 0, width: 10, height: 10 }] };
 function setup(fronts: { app: string; exe: string }[], known = ['Notepad']) {
   const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), execute: vi.fn(), listening: vi.fn(), again: vi.fn(),
     identify: vi.fn(async () => fronts.length > 1 ? fronts.shift()! : fronts[0]), read: vi.fn().mockResolvedValue(notepad) };
-  const open = vi.fn(async () => {}), places = { find: vi.fn(async (name: string) => known.includes(name)), open: vi.fn(async () => {}) };
+  const open = vi.fn(async () => {}), places = { find: vi.fn(async (name: string) => known.includes(name)), open: vi.fn(async () => {}),
+    proof: vi.fn(async (name: string) => known.includes(name) ? name + '.exe' : undefined),
+    browser: vi.fn(async () => ({ app: 'Chrome', exe: 'chrome.exe' })) };
   const next = vi.fn(async (...options: unknown[]) => ((options[4] as Action[]).length ? { op: 'done' } : { op: 'type', id: 1, text: 'Hello' }) as Action);
   const consent = vi.fn(async () => true);
   const session = new DriveSession(() => port as never, next as never, undefined, undefined, undefined, undefined, undefined, open, consent, async () => true, places as never);
@@ -105,9 +108,10 @@ it('keeps an address from the model and refuses it where nothing opens', async (
   port.read.mockResolvedValue({ ...notepad, app: 'Chrome', exe: 'chrome.exe' });
   expect(await run('open https://example.com/private-page then type "Hello"')).toContain('Open example.com');
   expect(places.open).toHaveBeenCalledWith(expect.objectContaining({ address: 'https://example.com/private-page' }));
+  expect(port.execute).toHaveBeenCalledOnce();
   expect(JSON.stringify(next.mock.calls.map(call => call[2]))).not.toContain('example');
   await expect(run('open example.com', 'ask')).rejects.toThrow('Choose Drive or Dry-run');
-  await expect(run('open example.com, then open regedit')).rejects.toThrow();
+  await expect(run('open example.com, then type "sign in with my password"')).rejects.toThrow();
   expect(places.open).toHaveBeenCalledOnce();
 });
 
@@ -124,8 +128,78 @@ it('only says what it would open in a dry run, and opens nothing for a task', as
   const { run, open, places, session } = setup([notepad]);
   expect(await run('open Notepad', 'dry')).toBe('Dry-run · Open Notepad · No input sent.');
   expect(await run('open my music', 'dry')).toBe('Dry-run · Open Music · No input sent.');
-  await session.runForTask({ mode: 'drive', goal: 'open https://example.com', vision: false }, local, vi.fn(), vi.fn());
+  await expect(session.runForTask({ mode: 'drive', goal: 'open https://example.com', vision: false }, local, vi.fn(), vi.fn())).rejects.toThrow();
   await session.runForTask({ mode: 'dry', goal: 'open Notepad', vision: false }, local, vi.fn(), vi.fn());
   expect(open).not.toHaveBeenCalled();
   expect(places.open).not.toHaveBeenCalled();
+});
+
+it('does not treat a different persistent executable or a partial app name as the requested program', () => {
+  const goal = { what: 'app', name: 'Notepad', rest: 'type "Hello"' } as const;
+  expect(arrived(goal, { app: 'Mail', exe: 'mail.exe' }, undefined)).toBe(false);
+  expect(arrived(goal, { app: 'Notepad Helper', exe: 'helper.exe' }, 'Notepad.exe')).toBe(false);
+});
+
+it('does not switch to a different program between the arrival check and the consent probe', async () => {
+  const { run, next, port, consent } = setup([chat, notepad, chat]);
+  await run('open Notepad and type "Hello"');
+  expect(consent).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+  expect(port.read).not.toHaveBeenCalled();
+  expect(port.execute).not.toHaveBeenCalled();
+});
+
+it('does not open a place when Stop wins before its delayed lookup returns', async () => {
+  const { session, open, places, port } = setup([chat]);
+  let release!: (found: boolean) => void;
+  places.find.mockImplementation(() => new Promise(resolve => { release = resolve; }));
+  const pending = session.run({ mode: 'drive', goal: 'open Notepad', vision: false }, local, vi.fn(), vi.fn());
+  await vi.waitFor(() => expect(places.find).toHaveBeenCalled());
+  session.stop();
+  release(true);
+  await pending;
+  expect(open).not.toHaveBeenCalled();
+  expect(port.read).not.toHaveBeenCalled();
+});
+
+it('requires a fresh confirmation of the destination before continuing inside a browser', async () => {
+  const { run, consent, next, port } = setup([{ app: 'Chrome', exe: 'chrome.exe' }]);
+  consent.mockResolvedValueOnce(false);
+  await run('open https://example.com/private-page then type "Hello"');
+  expect(consent).toHaveBeenCalledExactlyOnceWith({ app: 'Chrome', exe: 'chrome.exe' }, expect.objectContaining({ goal: 'type "Hello"' }),
+    local, expect.any(AbortSignal), 'https://example.com/private-page');
+  expect(port.read).not.toHaveBeenCalled();
+  expect(port.execute).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+});
+
+it('does not hand an address to a default browser outside the allowed app list', async () => {
+  const { session, run, places, port } = setup([chat]);
+  Object.assign(session, { apps: () => ({ only: ['Notepad'], never: [] }) });
+  await run('open example.com');
+  expect(places.browser).toHaveBeenCalledOnce();
+  expect(places.open).not.toHaveBeenCalled();
+  expect(port.read).not.toHaveBeenCalled();
+});
+
+it('does not open a link or folder after cancellation, including across the import boundary', async () => {
+  electron.shell.openExternal.mockClear();
+  electron.shell.openPath.mockClear();
+  const stop = new AbortController();
+  const link = openPlace({ what: 'link', address: 'https://example.com/', name: 'example.com', rest: '', signal: stop.signal });
+  stop.abort();
+  await expect(link).rejects.toThrow();
+  await expect(openPlace({ what: 'folder', folder: 'music', name: 'Music', rest: '', signal: stop.signal })).rejects.toThrow();
+  expect(electron.shell.openExternal).not.toHaveBeenCalled();
+  expect(electron.shell.openPath).not.toHaveBeenCalled();
+});
+
+it('rechecks the exact Start entry after consent before reading the foreground', async () => {
+  const { run, places, consent, port, next } = setup([notepad]);
+  places.proof.mockResolvedValueOnce('Notepad.exe').mockResolvedValueOnce(undefined);
+  expect(await run('open Notepad and type "Hello"')).toContain('could not be confirmed');
+  expect(consent).toHaveBeenCalledOnce();
+  expect(port.read).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+  expect(port.execute).not.toHaveBeenCalled();
 });

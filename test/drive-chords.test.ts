@@ -48,9 +48,13 @@ it('understands how people and models write a combination', () => {
   expect(fastAction('press Delete', reading, [])).toEqual({ op: 'click', id: 2 });
 });
 
-it('lets a request name keys, and presses only the ones Drive has', () => {
-  for (const goal of ['Press F5 to refresh', 'Use the shortcut Ctrl+B', 'Run the shortcut Ctrl+B', 'Press F13', 'Use x2']) expect(checkRequest(goal)).toBe(goal);
+it('lets a request name a function key without allowing other mixed letters and digits', () => {
+  expect(checkRequest('Press F5 to refresh')).toBe('Press F5 to refresh');
+  expect(checkRequest('Use the shortcut Ctrl+B')).toBe('Use the shortcut Ctrl+B');
   expect(fastAction('Use the shortcut Ctrl+B', reading, [])).toEqual({ op: 'keys', chord: 'Ctrl+B' });
-  expect(fastAction('Press F13', reading, [])).toBeUndefined();
-  expect(checkGoal('Press F5')).toBe('Press F5');
+  expect(() => checkRequest('Run the shortcut Ctrl+B')).toThrow();
+  for (const bad of ['Press F13', 'Type F5a', 'Code AF5', 'Use x2', 'Run F5']) expect(() => checkRequest(bad), bad).toThrow();
+  expect(() => checkGoal('Press F5')).toThrow();
+  expect(() => checkRequest('Type "F5"')).toThrow();
+  expect(() => checkRequest('Type "shortcut"')).toThrow();
 });

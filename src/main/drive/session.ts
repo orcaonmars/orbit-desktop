@@ -5,16 +5,16 @@ import { confirmDone, leftMark, StallCheck, stepFingerprint } from './completion
 import type { DriveApps, DriveOverlayPoints, DriveRequest, DriveTiming, DriveView } from '../../drive-types';
 import { isLocalProvider, type Connection } from '../../shared';
 import { appAllowed } from './apps';
-import { arrived, linkToOpen, openPlace, placesToOpen, type Opening } from './open';
+import { arrived, defaultBrowser, linkToOpen, openPlace, placesToOpen, type Opening } from './open';
 import { pictureSize } from './computer-use';
 import { answerWindow, type WindowPermission } from './question';
-import { LostWindow, DeafSession, findStartApp, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
+import { LostWindow, DeafSession, findStartApp, foregroundStartApp, openScreen, openStartApp, RefusedWindow, type Control, type Reading } from './screen';
 import { reviewFullAuto } from './full-auto';
 import { review, reviewSemantic } from './gate';
 import { decisionFloor, stricterLevel } from './decision-review';
 import { guideTargets, planGuide } from './guide';
-import { fastAction, fastStep } from './fast';
-import { asked as askedFor, checkRequest, describe, driveLimits, plan, planSteps, type Action, type Completed, type KeyReader, RefusedStep, type Step } from './planner';
+import { fastAction, fastStep, remainingChain, sameReceipt } from './fast';
+import { checkRequest, describe, driveLimits, plan, planSteps, RefusedStep, type Action, type Completed, type KeyReader, type Step } from './planner';
 import { consequence } from './consequence';
 import { DriveLog, type DriveRecord } from './log';
 import { DriveTimer } from './timing';
@@ -33,10 +33,12 @@ function validate(raw: unknown, owner = false): DriveRequest & { link?: Opening 
         && (speakGuide === undefined || (mode === 'guide' && typeof speakGuide === 'boolean'))
         && (listen === undefined || (mode !== 'dry' && mode !== 'guide' && typeof listen === 'boolean'))
         && (useNotes === undefined || (mode !== 'semantic' && typeof useNotes === 'boolean'))) {
-      const link = owner && typeof goal === 'string' ? linkToOpen(goal) : undefined;
+      const limit = owner ? driveLimits.goal : 240;
+      if (typeof goal !== 'string' || goal.length > limit) throw new Error('Choose a Drive mode and a short request.');
+      const link = owner ? linkToOpen(goal) : undefined;
       if (link && mode !== 'drive' && mode !== 'dry') throw wrongMode();
-      if (link?.rest) checkRequest(link.rest);
-      return { ...(link && { link }), mode, goal: link ? link.rest : checkRequest(goal), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
+      if (link?.rest) checkRequest(link.rest, limit);
+      return { ...(link && { link }), mode, goal: link ? link.rest : checkRequest(goal, limit), vision, speakGuide, useNotes, listen, ...(fullAuto && { fullAuto }) };
     }
   }
   throw new Error('Choose a Drive mode and a short request.');
@@ -79,7 +81,7 @@ async function* stepsOf(planned: Planned) {
 export type DriveWatcher = (view: DriveView, avoid?: DriveOverlayPoints) => void;
 
 /** Asks the owner before an app is read. Answers whether Drive may go on in it. */
-export type DriveConsent = (app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal) => Promise<boolean>;
+export type DriveConsent = (app: { app: string; exe: string }, request: DriveRequest, connection: Connection | undefined, signal: AbortSignal, verifyPlace?: string) => Promise<boolean>;
 
 export class DriveSession {
   private enabled = false;
@@ -111,7 +113,7 @@ export class DriveSession {
     private readonly appNotes: (exe: string) => readonly string[] = () => [],
     private readonly openApp = openStartApp,
     private readonly consent?: DriveConsent, private readonly doneCheck = confirmDone,
-    private readonly places = { find: findStartApp, open: openPlace }) {}
+    private readonly places = { find: findStartApp, open: openPlace, proof: foregroundStartApp, browser: defaultBrowser }) {}
 
   get available() { return this.enabled && !this.active; }
   get busy() { return Boolean(this.active); }
@@ -177,18 +179,17 @@ export class DriveSession {
   }
 
   /** Waits until what was opened is in front, so that the rest of the request can't land in another window. */
-  private async arrive(opening: Opening, before: string | undefined, signal: AbortSignal) {
+  private async arrive(opening: Opening, browserExe: string | undefined, signal: AbortSignal) {
     // A browser that was already there shows the old page for a moment.
     await sleep(opening.what === 'link' ? 2500 : 800, signal);
-    let last: string | undefined;
     for (let tries = 0; tries < 12; tries++) {
       const found = await this.front(signal);
-      const program = found?.exe.toLowerCase().replace(/\.exe$/, '');
-      if (found && arrived(opening, found, before, program === last)) return true;
-      last = program;
+      signal.throwIfAborted();
+      const expected = found && opening.what === 'app' ? await untilStop(this.places.proof(opening.name, signal), signal) : browserExe;
+      if (found && arrived(opening, found, expected) && appAllowed(found, this.apps())) return found;
       await sleep(700, signal);
     }
-    return false;
+    return undefined;
   }
 
   private async start(request: DriveRequest & { link?: Opening }, connection: Connection | undefined, readKey: KeyReader, begin: () => void,
@@ -242,11 +243,11 @@ export class DriveSession {
     let instructed = false;
     let question = '';
     const center = (target: Control) => ({ x: target.x + Math.floor(target.width / 2), y: target.y + Math.floor(target.height / 2) });
-    const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[], text?: string) => {
+    const show = (state: DriveView['state'], next = '', message = '', target?: Control | Control[], marks?: string[]) => {
       const remaining = Math.max(0, Math.ceil((ends - Date.now()) / 60_000));
       const stepNumber = done.length + 1;
       const avoid = Array.isArray(target) ? target.map(center) : target ? center(target) : undefined;
-      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', ...(request.fullAuto && { fullAuto: true }), next, marks, ...(text !== undefined && { text }), steps: done.slice(-4), message,
+      try { this.watch({ state, app, proposalId, controlId: interactive ? controlId : undefined, preview: mode === 'dry' || mode === 'guide', guide: mode === 'guide', ...(request.fullAuto && { fullAuto: true }), next, marks, steps: done.slice(-4), message,
         ...(live && { budget: { step: stepNumber, minutes: remaining, label: nativeText('Step {0}, {1} min left', String(stepNumber), String(remaining)) } }),
         ...(instructed && { instructed }), ...(state === 'confirm' && { question }),
         ...(state === 'countdown' && { seconds: driveLimits.countdown }) }, avoid); } catch { /* display only */ }
@@ -301,18 +302,32 @@ export class DriveSession {
       signal.throwIfAborted();
       // Only the owner's own words in Settings open an app. A task's goal is written by a model.
       const wanted = source === 'settings' && (mode === 'drive' || mode === 'dry') ? link ?? await this.opening(goal, signal) : undefined;
+      signal.throwIfAborted();
+      let verifyPlace: string | undefined;
       if (wanted) {
-        if (mode === 'dry') return end('finished', 'Dry-run · Open ' + wanted.name + ' · No input sent.');
         opening = wanted;
-        const before = wanted.rest && wanted.what === 'app' ? (await this.front(signal))?.exe.toLowerCase().replace(/\.exe$/, '') : undefined;
-        await untilStop(wanted.what === 'app' ? this.openApp(wanted.name, signal) : this.places.open(wanted), signal);
+        const browser = wanted.what === 'link' ? await untilStop(this.places.browser(wanted.address), signal) : undefined;
+        signal.throwIfAborted();
+        const policy = this.apps();
+        if (wanted.what === 'link' ? !browser || !appAllowed(browser, policy) : !appAllowed(
+          wanted.what === 'folder' ? { app: 'File Explorer', exe: 'explorer.exe' } : { app: wanted.name, exe: wanted.name }, policy))
+          throw new RefusedWindow(browser?.app || wanted.name);
+        if (mode === 'dry') return end('finished', 'Dry-run · Open ' + wanted.name + ' · No input sent.');
+        await untilStop(wanted.what === 'app' ? this.openApp(wanted.name, signal) : this.places.open({ ...wanted, signal }), signal);
         signal.throwIfAborted();
         done.push(nativeText('Open {0}', wanted.name));
         if (!wanted.rest) return end('finished', 'Opened ' + wanted.name + '.');
         goal = asked.goal = wanted.rest;
         show('reading');
-        if (!await this.arrive(wanted, before, signal))
-          return end('stopped', nativeText('Opened {0}, but it didn’t come to the front. The rest of your request didn’t run.', wanted.name));
+        const found = await this.arrive(wanted, browser?.exe, signal);
+        signal.throwIfAborted();
+        if (!found) return end('stopped', nativeText('Opened {0}, but it didn’t come to the front. The rest of your request didn’t run.', wanted.name));
+        ({ app, exe } = found);
+        // A browser or Explorer process is not proof of a particular page or folder.
+        if (wanted.what !== 'app') {
+          verifyPlace = wanted.what === 'link' ? wanted.address : wanted.name;
+          if (!this.consent) return end('stopped', nativeText('The foreground destination could not be confirmed. No further input was sent.'));
+        }
         opening = undefined;
       }
       if (this.consent) {
@@ -322,13 +337,21 @@ export class DriveSession {
         try { found = await untilStop(probe.identify(), signal); }
         finally { probe.close(); }
         signal.throwIfAborted();
+        if (exe && (app !== found.app || exe !== found.exe)) return end('stopped', nativeText('The foreground destination could not be confirmed. No further input was sent.'));
         asking = found.app;
-        if (!await untilStop(this.consent(found, asked, connection, signal), signal))
+        const allow = verifyPlace ? this.consent(found, asked, connection, signal, verifyPlace) : this.consent(found, asked, connection, signal);
+        if (!await untilStop(allow, signal))
           return end('stopped', 'Drive wasn’t allowed to use ' + found.app + '. Nothing was read.');
         signal.throwIfAborted();
         asking = '';
         // The answer is for this program. Any other window ends the session before a model sees it.
         ({ app, exe } = found);
+      }
+      if (wanted?.what === 'app' && wanted.rest) {
+        const exact = await untilStop(this.places.proof(wanted.name, signal), signal);
+        signal.throwIfAborted();
+        if (!exact || exact.toLowerCase() !== exe.toLowerCase())
+          return end('stopped', nativeText('The foreground destination could not be confirmed. No further input was sent.'));
       }
       port = this.open(true, signal, reason => reason === 'pause' ? pause(true) : controller.abort(), 'any', mode === 'guide' ? speakGuide ? 'guide-voice' : 'guide' : mode === 'semantic' ? mode : request.fullAuto ? 'full' : mode === 'dry', this.apps, ...(listen ? [true] : []));
       if (listen && !await untilStop(port.listening(), signal)) throw new DeafSession();
@@ -366,6 +389,7 @@ export class DriveSession {
             throw error;
           } finally { resuming = false; }
           signal.throwIfAborted();
+          if (waiting) continue;
         }
         const stepSignal = AbortSignal.any([signal, phase.signal]);
         const batch = new AbortController();
@@ -429,9 +453,7 @@ export class DriveSession {
             const { ask, ...rest } = planned;
             const action = rest as Action;
             // F8 for this step: in Ask each step, after a pause, and when the model's service wants a person to confirm it.
-            // So does text that the model wrote itself.
-            const written = action.op === 'type' && !askedFor(goal, action.text) ? action.text : undefined;
-            const askEach = () => interrupted || mode === 'ask' || ask === true || written !== undefined;
+            const askEach = () => interrupted || mode === 'ask' || ask === true;
             if (!first) {
               // Later lines were planned from the first reading. They stand only while the window still has the same controls.
               if (action.op === 'done') break; // A batched completion needs a fresh reading.
@@ -444,6 +466,12 @@ export class DriveSession {
             }
             if (mode === 'semantic' && action.op !== 'click' && action.op !== 'done')
               return end('stopped', 'Pointer-free can only use a named navigation button or tab. No input sent.');
+            const residual = remainingChain(goal, completed);
+            const direct = fastStep(goal, reading, completed);
+            const instant = direct && describe(direct.action) === describe(action);
+            if (!instant && residual?.prefix.some(step => sameReceipt(step, action, reading)))
+              return stoppedWithReceipt(nativeText('Drive stopped rather than repeat an already completed command.'));
+            if (action.op === 'type' && !(residual?.goal ?? goal).includes(action.text)) throw new Error();
             // Orbit's own rules decide what a step needs. Neither the request, the screen nor a model can lower it, and
             // after a pause every remaining step waits for F8.
             const step = mode === 'semantic' && action.op !== 'done' ? reviewSemantic(reading, action)
@@ -475,13 +503,12 @@ export class DriveSession {
               if (!first && vision && !reading.change) break;
               return stoppedWithReceipt(nativeText('Drive stopped. Repeated attempts ran without visible progress.'));
             }
-            const direct = fastStep(goal, reading, completed);
-            const instant = direct && describe(direct.action) === describe(action);
             question = consequence(action, reading);
             const model = process.env.ORBIT_DRIVE_REVIEW_MODEL;
             const reviewed = model ? stricterLevel(step.level, await untilStop(decisionFloor(reading, action, step.level, stepSignal, model), stepSignal)) : step.level;
+            const floor = request.fullAuto && reviewed === 'count' ? 'key' : reviewed;
             check();
-            show(reviewed === 'key' ? 'confirm' : reviewed === 'count' ? 'countdown' : 'running', label, '', pointer, undefined, written);
+            show(floor === 'key' ? 'confirm' : floor === 'count' ? 'countdown' : 'running', label, '', pointer);
             check();
             if (proposalId === undefined) throw new Error();
             const shownId = proposalId;
@@ -490,7 +517,7 @@ export class DriveSession {
             let receipt: Awaited<ReturnType<typeof port.execute>>;
             try {
               const askNow = askEach() || mode === 'semantic';
-              receipt = await untilStop(model ? port.execute(action, askNow, reviewed) : port.execute(action, askNow), stepSignal);
+              receipt = await untilStop(model ? port.execute(action, askNow, floor) : port.execute(action, askNow), stepSignal);
             }
             catch (error) {
               // A pause, a rejection or Stop is the owner's choice, not a failure.
@@ -514,6 +541,7 @@ export class DriveSession {
             done.push(label);
             if (mode === 'semantic') return end('finished', 'Used one control without moving the pointer' + steps());
             await timer.measure('settle', () => sleep(250, stepSignal));
+            if (instant) break; // Each deterministic part must use a new reading, not the rest of a batched plan.
           }
         } catch (error) {
           if (!waiting || signal.aborted) throw error;
@@ -531,9 +559,13 @@ export class DriveSession {
       if (pointing) return end('stopped', 'Guide dismissed. No input sent.');
       if (error instanceof DeafSession) return end('stopped', 'Drive didn’t start, because Windows couldn’t listen for “stop”. Check the microphone and the speech language, or turn that choice off.');
       if (error instanceof RefusedWindow) return stoppedWithReceipt('Drive is not allowed in ' + error.message + '. Change the app lists in Settings > Screen and voice control.');
-      if (!signal.aborted && error instanceof HttpStatusError) return stoppedWithReceipt(nativeText('Drive stopped. The model’s service answered with error {0}. Check the provider in Settings.', String(error.status)));
-      if (!signal.aborted && error instanceof RefusedStep) return stoppedWithReceipt(nativeText('Drive stopped. The model chose a step Drive can’t take here. Try a shorter request or another model.'));
-      if (!signal.aborted && error instanceof LostWindow) return stoppedWithReceipt(nativeText('Drive stopped. The window changed, closed or can’t be read. Put it behind Orbit and start again.'));
+      // Only a bounded HTTP status is displayable. Messages and response data stay private.
+      if (!signal.aborted && error instanceof HttpStatusError && Number.isInteger(error.status) && error.status >= 300 && error.status <= 599)
+        return stoppedWithReceipt(nativeText('Drive stopped. The model’s service answered with error {0}. Check the provider in Settings.', String(error.status)));
+      if (!signal.aborted && error instanceof RefusedStep)
+        return stoppedWithReceipt(nativeText('Drive stopped. The model chose a step Drive can’t take here. Try a shorter request or another model.'));
+      if (!signal.aborted && error instanceof LostWindow)
+        return stoppedWithReceipt(nativeText('Drive stopped. The window changed, closed or can’t be read. Put it behind Orbit and start again.'));
       return stoppedWithReceipt(signal.aborted ? 'Paused or stopped. Start again to continue.'
         : 'Drive stopped. Check the window behind Orbit and the model.');
     } finally {

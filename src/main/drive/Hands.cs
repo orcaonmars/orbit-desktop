@@ -164,20 +164,19 @@ internal static partial class Drive {
         Answer.Reset();
         Show(T("Screen on"));
     }
-    // Reading a long text takes longer than reading one button.
-    static void Consent(int level, string text, int letters = 0) {
+    static void Consent(int level, string text) {
         Require(level >= Run && level <= Key);
-        if (level == Key) Review(text, 20000 + 60 * Math.Min(letters, 1000));
+        if (level == Key) Review(text);
         else if (level == Count) Countdown(text);
     }
-    static void Review(string text, int wait = 20000) {
+    static void Review(string text) {
         Answer.Reset();
         approved = false;
         Ready();
         Show(T("Screen on") + "   /   " + T("Press F8 to approve once") + "\n" + app + " - " + text);
         Require(GetAsyncKeyState(119) >= 0 && !paused);
         reviewing = true;
-        Require(Answer.Wait(wait) && approved && !paused);
+        Require(Answer.Wait(20000) && approved && !paused);
         approved = false;
         Answer.Reset();
         Show(T("Screen on"));
@@ -294,7 +293,7 @@ internal static partial class Drive {
         return arg.Length <= 122 ? arg : arg.Substring(0, 71) + " ... " + arg.Substring(arg.Length - 31) + " (" + (arg.Length - 2) + ")";
     }
     static void Execute(string line) {
-        Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 2060);
+        Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 1110);
         var view = ViewLine(line);
         if (view.Success) { ExecuteView(AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
         var chord = ChordLine(line);
@@ -328,15 +327,15 @@ internal static partial class Drive {
             var item = items[id - 1];
             bool editor = Editor(item) && item.focused;
             Require((op == "click" && arg == "") || (op == "scroll" && Regex.IsMatch(arg, @"^-?[1-5]\z")) || (editor && (
-                (op == "type" && Typed(arg) != null)
+                (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,:;%?!'()-]{1,1000}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
             long began = Clock.ElapsedMilliseconds;
-            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items.Spoken) : ReviewTarget(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + ShortText(arg), op == "type" ? arg.Length : 0);
+            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, !pictured && items.VerifiedProgram && VerifiedLocalProgram(), items.Complete, ordinaryFrame) : BasicTargetMinimum(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + ShortText(arg));
             reviewMs = Clock.ElapsedMilliseconds - began;
             actionAt = Clock.ElapsedMilliseconds;
             if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
             if (op == "type") {
-                TypeText(item, Typed(arg));
+                TypeText(item, arg.Substring(1, arg.Length - 2));
             } else if (op == "press") KeyPair(item, Navigation[arg], 0, 1);
             else if (op == "click" && ActNatively(item)) { }
             else if (!Pointer(item, op == "scroll" ? Int32.Parse(arg) : 0)) { Changed(); return; }
@@ -347,14 +346,16 @@ internal static partial class Drive {
         SendResult(true, reviewMs, Clock.ElapsedMilliseconds - actionAt);
     }
     static void ExecuteView(int asked, string name) {
-        PressKeys(asked, ViewKeys(name, exe), name.Replace('-', ' '));
+        PressKeys(asked, ViewKeys(name, exe), name.Replace('-', ' '), true);
     }
-    static void PressKeys(int asked, ushort[] keys, string name) {
-        if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
+    static void PressKeys(int asked, ushort[] keys, string name, bool view = false) {
+        var items = Inspect();
+        if (Fingerprint(items) != snapshot) { Changed(); return; }
+        if (fullMode && view) asked = FullViewMinimum(asked, items, items.Complete, ordinaryFrame);
         long began = Clock.ElapsedMilliseconds;
         Consent(asked, name);
         long action = Clock.ElapsedMilliseconds;
-        if (asked != Run && Fingerprint(Inspect()) != snapshot) { Changed(); return; }
+        if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
         PressView(keys);
         snapshot = shape = null;
         Require(!paused);

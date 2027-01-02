@@ -8,29 +8,23 @@ it('embeds the complete original risk vocabulary in the existing native resource
 });
 
 import typing from './fixtures/drive-typing-policy.json';
-import { checkGoal, checkRequest, describe, parseAction } from '../src/main/drive/planner';
+import { checkGoal, parseAction } from '../src/main/drive/planner';
 
 it('uses the same synthetic typing decisions as the native consent boundary', () => {
   for (const { text, allow } of typing) {
-    const parse = () => parseAction('type 1 ' + JSON.stringify(text));
-    if (allow) {
-      expect(parse(), text).toEqual({ op: 'type', id: 1, text });
-      expect(parseAction(describe(parse()))).toEqual(parse());
-    } else expect(parse, text).toThrow();
+    const parse = () => parseAction('type 1 "' + text + '"');
+    if (allow) expect(parse()).toEqual({ op: 'type', id: 1, text });
+    else expect(parse).toThrow();
   }
-  // Half of an emoji. The fixture's reader in C# would replace it.
-  for (const half of ['\ud83d', 'a\udf89', '\udf89\ud83d']) expect(() => parseAction('type 1 "' + half + '"')).toThrow();
 });
 
-it('says what a request can’t have, and allows ordinary words in any language', () => {
-  for (const goal of ['Type "I run every day"', 'Click Save at 5pm', 'Run the report', 'Open a/b', 'Type "don’t"', '打开设置', 'Download invoice #4021 & rename it', 'Reset my password',
-    'Type "ask the administrator"', 'Press F5', 'Use the shortcut Ctrl+B', 'Download the PDF and paste it into Word']) expect(checkGoal(goal)).toBe(goal);
+it('says which word or character a request can’t have, and allows ordinary words between the quotes', () => {
+  for (const goal of ['Type "I run every day"', 'Type "See you in 2026: bring tea"', 'Click Save at 5pm']) expect(checkGoal(goal)).toBe(goal);
   for (const [goal, reason] of [
-    ['Open it as administrator', 'the word “administrator” in a request'], ['Type "as administrator', 'the word “administrator”'],
-    ['Type "open powershell"', 'can’t type “powershell”'], ['Open regedit', 'can’t type “regedit”'], ['Click\u202e OK', 'invisible characters'], ['Click\nOK', 'invisible characters'],
+    ['Run the report', 'the word “Run” in a request'], ['Type "I run" and run it', 'the word “run” in a request'], ['Type "I run every day', 'the word “run”'],
+    ['Type "open powershell"', 'can’t type “powershell”'], ['Type "my password"', 'can’t use “password”'], ['Type "call 555 0100"', 'long numbers or codes'],
+    ['Type "a1"', 'joined together'], ['Open a/b', 'the character “/”'], ['Type "don’t"', 'the character “’”'],
   ]) expect(() => checkGoal(goal), goal).toThrow(reason);
-  // Settings has a box with several lines.
-  expect(checkRequest('Click Title\nType "one\ntwo"')).toContain('\n');
   // A number or a long code is never repeated.
-  for (const goal of ['Use 4111 1111 1111 1111', 'Use ' + 'abcd'.repeat(6)]) expect(() => checkGoal(goal)).toThrow(/^Drive can’t use what looks like a key or a card number\. Leave it out\.$/);
+  for (const goal of ['Use 4111 1111 1111 1111', 'Use ' + 'abcd'.repeat(6)]) expect(() => checkGoal(goal)).toThrow(/^Drive can’t use long numbers or codes\. Leave them out\.$/);
 });

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { asked, checkGoal, describe, driveLimits, parseAction, plan, planSteps, shortStep } from '../src/main/drive/planner';
+import { checkGoal, describe, driveLimits, parseAction, plan, planSteps, shortStep } from '../src/main/drive/planner';
 import type { Reading } from '../src/main/drive/screen';
 import { providerBinding } from '../src/main/provider';
 import type { Connection } from '../src/shared';
@@ -19,10 +19,10 @@ it('round trips a single canonical instruction, including split Windows line end
 it('never recovers a prefix, a chord, a shell command or a second instruction', () => {
   for (const bad of ['', 'done\n\n', 'click 1\nclick 2', 'click 01', 'click 1 ', ' click 1',
     'click 1 2', 'click 0', 'click 151', 'press 1 Escape', 'press 1 enter', 'press 1 Control+V', 'press 1 Win+R', 'scroll 1 0',
-    'scroll 1 6', 'wait 1', 'wait 3001', 'type 1 "hello\\r"', 'type 1 "cmd"', 'type 1 "a"b"', 'type 1 "\\u0041"', 'type 1 "open\\"',
+    'scroll 1 6', 'wait 1', 'wait 3001', 'type 1 "hello\\n"', 'type 1 "cmd"', 'type 1 "password"',
     'type 1 "hello";', 'type 1 "ok\u202e"', 'done\u0000', 'shell', 'Click 1', 'done followed by text'])
     expect(() => parseAction(bad)).toThrow();
-  for (const bad of ['Open cmd', 'run it as administrator', 'use AKIAABCDEFGHIJKLMNOP', 'a'.repeat(250), 'ab '.repeat(90), 'hello\nworld'])
+  for (const bad of ['Enter a pin', 'use a private key', 'run a script', 'paste', 'a'.repeat(250), 'hello\nworld'])
     expect(() => checkGoal(bad)).toThrow();
 });
 
@@ -50,21 +50,14 @@ it('types a long text from the request, and shows it by its start, end and lengt
   const steps = [];
   for await (const step of planSteps(local, vi.fn(), request, focused, [], AbortSignal.timeout(1000))) steps.push(step);
   expect(steps).toEqual([action]);
-  // Words of its own have to fit in the card that the owner reads.
   await expect(plan(local, vi.fn(), 'Write something nice', focused, [], AbortSignal.timeout(1000))).rejects.toThrow();
-  vi.restoreAllMocks();
-  provider({ content: 'type 2 "Dear Sam, see you soon."' });
-  expect(await plan(local, vi.fn(), 'Write something nice', focused, [], AbortSignal.timeout(1000))).toEqual({ op: 'type', id: 2, text: 'Dear Sam, see you soon.' });
 });
 
-it('accepts goals and text in any language', () => {
+it('accepts short multilingual goals without changing the executable action grammar', () => {
   for (const goal of ['Ouvrir Présentation', '設定を開く', 'إظهار الأزرار', '42']) expect(checkGoal(goal)).toBe(goal);
-  for (const goal of ['a\u202eb', 'Click\n設定', 'ＰｏｗｅｒＳｈｅｌｌ', '\u0301'])
+  for (const goal of ['a\u202eb', 'Click\n設定', 'ＰＡＳＳＷＯＲＤ', '文字1234', '\u0301'])
     expect(() => checkGoal(goal)).toThrow();
-  expect(parseAction('type 3 "Bonjour é"')).toEqual({ op: 'type', id: 3, text: 'Bonjour é' });
-  // Whole words of the request count as asked for. Pieces of words don’t.
-  expect(['budget plan', 'Budget  plan', 'plan', 'lan', 'bud', ''].map(text => asked('Type budget\nplan, please', text))).toEqual([true, false, true, false, false, false]);
-  expect(asked('输入你好吗', '你好')).toBe(true);
+  expect(() => parseAction('type 3 "Bonjour é"')).toThrow();
 });
 
 it('plans through a local provider without touching saved keys', async () => {
@@ -87,7 +80,7 @@ it('looks up a bound saved key only at use time and honours cancellation during 
 });
 
 it('rejects missing targets, invented text, extra lines and provider tool calls', async () => {
-  for (const delta of [{ content: 'click 2' }, { content: 'type 1 "' + 'words '.repeat(90) + '"' }, { content: 'click 1\ndone' },
+  for (const delta of [{ content: 'click 2' }, { content: 'type 1 "unrelated"' }, { content: 'click 1\ndone' },
     { content: 'done', tool_calls: [{ index: 0, id: 'bad' }] }]) {
     const send = provider(delta);
     await expect(plan(local, vi.fn(), 'Add two and three', screen, [], AbortSignal.timeout(1000))).rejects.toThrow();

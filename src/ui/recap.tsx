@@ -4,14 +4,14 @@ import type { Thread } from '../shared';
 import { mergeChanges } from '../work-changes';
 import type { Back } from './away';
 import { groupOf } from './fleet-board';
-import { dateLocale, message as uiText } from './locale';
+import { listLocale, message as uiText } from './locale';
 import * as en from './locales/en';
 import { plainText } from './plain-text';
 
 export const recapLimit = 400;
 const cut = (text: string, limit: number) => text.length > limit ? text.slice(0, limit - 1).trimEnd() + '…' : text;
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
-const list = (parts: string[]) => new Intl.ListFormat(dateLocale(), { type: 'unit', style: 'short' }).format(parts);
+const list = (parts: string[]) => new Intl.ListFormat(listLocale(), { type: 'unit', style: 'short' }).format(parts);
 const away = (ms: number) => {
   const minutes = Math.floor(ms / 60_000), hours = Math.floor(minutes / 60);
   return hours ? uiText(en.recap_hours, hours, minutes % 60) : uiText(en.recap_minutes, minutes);

@@ -14,6 +14,7 @@ describe('native menus and dialogs', () => {
     setNativeLanguage('zh-CN');
     expect(nativeText('Restart to update')).toBe('重启以更新');
     expect(nativeText('Orbit Drive · {0}', nativeText('Idle'))).toBe('Orbit Drive · 空闲');
+    expect(nativeText('Drive stopped at the {0}-minute limit.', '30')).toBe('已达到 30 分钟的时限，Drive 已停止。');
     expect(nativeText('Drive stopped. Repeated attempts ran without visible progress.')).toBe('Drive 已停止。多次尝试后，窗口仍没有可见进展。');
     expect(nativeText('This sends a masked screenshot and short control labels to {0}. No typing or clicking. Only the question and answer are saved in this chat.', 'Claude'))
       .toContain('Claude');

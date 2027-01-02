@@ -5,7 +5,7 @@ import { companionText, type DriveView } from '../src/drive-types';
 import { DrivePanel } from '../src/ui/drive-companion';
 import { driveLimits, planSteps, recount, type Action, type Completed } from '../src/main/drive/planner';
 import { DriveSession } from '../src/main/drive/session';
-import { confirmDone, leftMark } from '../src/main/drive/completion';
+import { confirmDone, leftMark, StallCheck, stepFingerprint } from '../src/main/drive/completion';
 import { DriveLog, savedActions } from '../src/main/drive/log';
 import type { Reading } from '../src/main/drive/screen';
 
@@ -61,7 +61,7 @@ it('gives each step as soon as its line is complete and never a partial one', as
 it('takes at most six steps and drops everything from the first line that is not valid', async () => {
   expect(await all('click 1\n'.repeat(9))).toHaveLength(driveLimits.lines);
   vi.restoreAllMocks();
-  for (const bad of ['click 9', 'click 01', '', 'press 1 Win+R', 'type 1 "' + 'words '.repeat(90) + '"', 'Then click 3']) {
+  for (const bad of ['click 9', 'click 01', '', 'press 1 Win+R', 'type 1 "unrelated"', 'Then click 3']) {
     expect(await all('click 1\n' + bad + '\nclick 3')).toEqual([click(1)]);
     vi.restoreAllMocks();
   }
@@ -382,13 +382,13 @@ it('counts consent and pauses inside the same 30-minute ceiling, including an un
       view => views.push(view), undefined, undefined, undefined, undefined, () => new Promise(resolve => { allow = resolve; }));
     session.enable(true);
     const pending = session.run({ mode: 'drive', goal: 'Click plus', vision: false }, local, vi.fn(), vi.fn());
-    await vi.advanceTimersByTimeAsync(15 * 60_000);
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(port.read).not.toHaveBeenCalled();
     allow(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(next).toHaveBeenCalledOnce();
     move('pause');
-    await vi.advanceTimersByTimeAsync(15 * 60_000 - 1);
+    await vi.advanceTimersByTimeAsync(25 * 60_000 - 1);
     expect(views.at(-1)?.state).toBe('paused');
     await vi.advanceTimersByTimeAsync(1);
     expect(await pending).toContain('30-minute limit');
@@ -703,4 +703,40 @@ describe('reading the app back after a step', () => {
     expect(recount({ op: 'type', id: 3, text: 'hello', control: 'Search', kind: 'text field' })).toEqual({ did: 'type', control: 'Search', kind: 'text field', text: 'hello' });
     expect(recount({ op: 'keys', chord: 'Ctrl+B', changed: true })).toEqual({ did: 'keys Ctrl+B', after: 'window changed' });
   });
+});
+
+it('keeps a task-originated request at 240 characters before opening a helper', async () => {
+  const open = vi.fn(() => { throw new Error('Unexpected helper'); });
+  const begin = vi.fn();
+  const session = new DriveSession(open);
+  const goal = 'Plan this ordinary lunch. '.repeat(10).trim();
+  expect(goal.length).toBeGreaterThan(240);
+  await expect(session.runForTask({ mode: 'dry', goal, vision: false }, local, vi.fn(), begin)).rejects.toThrow();
+  expect(open).not.toHaveBeenCalled();
+  expect(begin).not.toHaveBeenCalled();
+});
+
+it('retains the accepted-step count per view when pausing and resuming the same session', () => {
+  const stall = new StallCheck(), step = stepFingerprint(click(1), reading);
+  for (let count = 0; count < 50; count++) {
+    stall.clear(); // A physical pause between steps.
+    expect(stall.repeats(step)).toBe(false);
+    stall.accepted(step);
+  }
+  stall.clear();
+  expect(stall.repeats(step)).toBe(true);
+  expect(stall.repeats(stepFingerprint(click(1), { ...reading, controls: [button(1, 'Another page')] }))).toBe(false);
+});
+
+it('keeps read-back names in untrusted user data, outside the planner instructions', async () => {
+  const sent = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+    'data: {"choices":[{"delta":{"content":"click 1"}}]}\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } }));
+  const history: Completed[] = [{ op: 'click', id: 1, control: 'Earlier window caption', kind: 'button', changed: false }];
+  const answer = await planSteps(local, vi.fn(), 'Add one and one', reading, history, new AbortController().signal).next();
+  expect(answer.value).toEqual(click(1));
+  const messages: { role: string; content: string }[] = JSON.parse(String(sent.mock.calls[0][1]?.body)).messages;
+  expect(messages.find(message => message.role === 'system')?.content).not.toContain('Earlier window caption');
+  const user = messages.find(message => message.role === 'user')?.content;
+  expect(user).toContain('Earlier window caption');
+  expect(user).toContain('nothing changed');
 });

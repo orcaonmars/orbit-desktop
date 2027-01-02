@@ -21,9 +21,8 @@ export interface DriveApps {
   never: string[];
 }
 
-/** An app the owner let Drive use for two hours. */
-/** What the owner read before "Allow for 2 hours": who gets the control names, and whether pictures, input and Full auto were part of it. */
-export interface DriveScope { to: string; picture: boolean; acts: boolean; full: boolean }
+/** What the owner read before "Allow for 2 hours": who gets the control names, and whether pictures, input without F8, Full auto and listening were part of it. */
+export interface DriveScope { to: string; picture: boolean; acts: boolean; automatic: boolean; full: boolean; fullPolicy?: 2; listen: boolean }
 export interface DriveGrant { app: string; exe: string; until: number; scope: DriveScope }
 
 export type DriveSetup = {
@@ -88,8 +87,6 @@ export interface DriveView {
   preview: boolean;
   /** The step the model is writing, as it streams in, or the step about to run. */
   next: string;
-  /** Words the model wrote, in full. Allowing the step types exactly these. */
-  text?: string;
   /** What allowing the step leads to. */
   question?: string;
   /** A name in the window spoke to the model, and Orbit left it out. */
@@ -98,7 +95,7 @@ export interface DriveView {
   marks?: string[];
   steps: string[];
   message: string;
-  /** What is left of a live session: this step, the most steps, and whole minutes. */
+  /** What is left of a live session: the current step and the remaining whole minutes. */
   budget?: { step: number; minutes: number; label?: string };
   /** How long the countdown runs before the step does. */
   seconds?: number;

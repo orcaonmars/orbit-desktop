@@ -1,0 +1,744 @@
+[
+  {
+    "kind": "button",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "button",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "button",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "link",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "link",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "link",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "menu item",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "menu item",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "menu item",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tree item",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tree item",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tree item",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "list item",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "list item",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "list item",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "checkbox",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "checkbox",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "checkbox",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "radio button",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "radio button",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "radio button",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "combo box",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "combo box",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "combo box",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "document",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "document",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "document",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "text field",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "text field",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "text field",
+    "label": "font file",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "text field",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "press 1 Tab",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "Cobalt meadow",
+    "expected": "run",
+    "line": "press 1 Left",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "press 1 Tab",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "紫色草地",
+    "expected": "run",
+    "line": "press 1 Left",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "Cobalt meadow",
+    "expected": "key",
+    "line": "press 1 Tab",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "Cobalt meadow",
+    "expected": "run",
+    "line": "press 1 Left",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "紫色草地",
+    "expected": "key",
+    "line": "press 1 Tab",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "紫色草地",
+    "expected": "run",
+    "line": "press 1 Left",
+    "focused": true
+  },
+  {
+    "kind": "checkbox",
+    "label": "Cobalt meadow",
+    "expected": "run",
+    "line": "scroll 1 -2",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "Weather in Burnaby",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "Sheet1",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "设置",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "Schedule",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "Home",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "Page 12",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tree item",
+    "label": "Downloads",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tree item",
+    "label": "Pictures",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tree item",
+    "label": "System",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "button",
+    "label": "Save",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "button",
+    "label": "Save as…",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "button",
+    "label": "New folder",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "menu item",
+    "label": "Open file...",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "button",
+    "label": "Undo",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "button",
+    "label": "新建",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "link",
+    "label": "Settings",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "list item",
+    "label": "Report.docx",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "list item",
+    "label": "Weekly report",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "checkbox",
+    "label": "Night light",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "checkbox",
+    "label": "Condensed layout",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "radio button",
+    "label": "Dark",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "combo box",
+    "label": "Font Size",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "text field",
+    "label": "Search",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "text field",
+    "label": "Address and search bar",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "text field",
+    "label": "Message",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "text field",
+    "label": "Search",
+    "expected": "count",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "Message",
+    "expected": "count",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "Title",
+    "expected": "count",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "Text editor",
+    "expected": "count",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "document",
+    "expected": "key",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "button",
+    "label": "Night light",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "button",
+    "label": "Print",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "link",
+    "label": "Report.docx",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "link",
+    "label": "Weather in Burnaby",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "Weather in Vancouver",
+    "expected": "run",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "list item",
+    "label": "Meeting minutes.docx",
+    "expected": "count",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "text field",
+    "label": "",
+    "expected": "key",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "",
+    "expected": "key",
+    "line": "press 1 Tab",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "",
+    "expected": "run",
+    "line": "press 1 Left",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "text field",
+    "expected": "key",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "text field",
+    "expected": "key",
+    "line": "press 1 Tab",
+    "focused": true
+  },
+  {
+    "kind": "text field",
+    "label": "text field",
+    "expected": "run",
+    "line": "press 1 Left",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "",
+    "expected": "key",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "",
+    "expected": "key",
+    "line": "press 1 Tab",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "",
+    "expected": "run",
+    "line": "press 1 Left",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "document",
+    "expected": "key",
+    "line": "type 1 \"hello\"",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "document",
+    "expected": "key",
+    "line": "press 1 Tab",
+    "focused": true
+  },
+  {
+    "kind": "document",
+    "label": "document",
+    "expected": "run",
+    "line": "press 1 Left",
+    "focused": true
+  },
+  {
+    "kind": "checkbox",
+    "label": "Save",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "checkbox",
+    "label": "Back",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "radio button",
+    "label": "Save",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "radio button",
+    "label": "Back",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "combo box",
+    "label": "Save",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "combo box",
+    "label": "Back",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tree item",
+    "label": "Save",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tree item",
+    "label": "Back",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "list item",
+    "label": "Save",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "list item",
+    "label": "Back",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "Save",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  },
+  {
+    "kind": "tab",
+    "label": "Back",
+    "expected": "key",
+    "line": "click 1",
+    "focused": false
+  }
+]

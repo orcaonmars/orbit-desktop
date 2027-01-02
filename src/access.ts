@@ -32,7 +32,7 @@ export function stepPermission(options: Options | undefined, tool: string, reads
   return full && permission === 'ask' && (workTools.includes(tool) || tool === 'run_command') ? 'allow' : permission;
 }
 
-const guarded = /(?:^|[^\w-])\.(?:orbit|git(?:hub|attributes|modules)?|vscode|idea|husky|claude|codex|clinerules)(?![\w-])|\b(?:AGENTS|ORBIT|CLAUDE)\.md\b/i;
+const guarded = /(?:^|[^\w-])\.(?:orbit|git(?:hub|attributes|modules)?|vscode|idea|husky|claude|codex|agents|gemini|cursor(?:rules)?|windsurf(?:rules)?|clinerules|devcontainer|mcp\.json)(?![\w-])|\b(?:AGENTS|ORBIT|CLAUDE|GEMINI)(?:\.local|\.override)?\.md\b/i;
 const gitReads = /^\s+(?:status|diff|log|show|blame|ls-files|rev-parse|describe|shortlog|grep)(?![\w-])/i;
 
 /** Whether Full access may run this command unseen. Risky ones, Git changes and files that steer Orbit or other tools still ask. */

@@ -7,6 +7,13 @@ The smoke check installs the package and waits for a normal window, without disa
 the Chromium sandbox. Both packages use Orbit's icon, drawn by `scripts/icon.mjs` like the
 Windows one. Passing on these runners says nothing about other distributions.
 
+## Commands
+
+Tasks can run commands only on Windows, the one system with Orbit's command sandbox. The same goes for
+setup commands and **Test the combined result**. On Linux and macOS, models aren't
+offered commands. They can read, search and change files, and name the commands for you to run in your own
+terminal. A Fleet task [on a server](USER-GUIDE.md#work-on-a-server) can still run commands there.
+
 ## Saved keys on Linux
 
 Orbit saves provider keys, server sign-ins and the phone pairing key on Linux only when

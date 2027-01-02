@@ -28,7 +28,7 @@ each other, so a local test server works. A command that looks like it needs the
 needs it, has **Network on** on its card, and it gets the network for that one run when you allow it. Such a command
 is never offered for the whole project. **Full access** keeps the network on, and so do Fleet and trusted hooks.
 
-The project's `.git` and `.orbit` are locked for commands at every permission level: they can be read, but not
+The project's `.git`, `.orbit`, `.claude` and `.agents` are locked for commands at every permission level: they can be read, but not
 changed, moved or deleted, and no approval lifts that. The same goes for trusted hooks and for Fleet workers. You commit
 from the Changes panel or in your own terminal. A repository that a command creates is locked from the next command on,
 and one nested deeper in a regular project isn't locked. Fleet refuses nested repositories in worker copies, including
@@ -77,6 +77,29 @@ that spells out a common key file, a path outside the folder or a variable of yo
 program opens: one you approve can read `.env` in the project, and can ask Windows to open what Windows protects
 for your account, Orbit's saved keys included. Check scripts before you approve them, and keep keys out of project folders.
 
+## Public web pages
+
+The task browser and the page reader open only public sites. They refuse this PC, your home network (`10.x`, `172.16` to `172.31`,
+`192.168.x`, link-local) and local names, whether typed or reached through a link, a redirect or a site name that leads there.
+
+Clash, sing-box and similar VPNs can answer every lookup with a stand-in address from `198.18.0.0/15`, so Orbit can't see where a
+site is. Typing such an address is refused. When a site name leads to one, Orbit does two things:
+
+- It asks a public name service for the real address, over an encrypted connection: Cloudflare (`1.1.1.1`), or AliDNS (`223.5.5.5`) if
+  that fails. If the real address is at home, or there is no answer, the page doesn't open. That service then sees the names of the
+  sites that tasks open. Without such a VPN, Orbit doesn't ask it.
+- It allows only https. If the VPN still leads the name to a device at home, that device has no certificate for the site, and the
+  connection ends before a request is sent. The page reader goes further and connects to the real address it checked.
+
+What is left:
+
+- The VPN decides where the browser connects. A device at home that holds a valid certificate for a site name could be opened if
+  public name services give that name a public address and your VPN a private one. That takes a setup you made yourself, such as
+  your own domain on a home server.
+- Without such a VPN, a site can still change its address between Orbit's check and the connection. Over plain http it
+  could then lead to a device at home. Https pages are protected by the certificate.
+- Stand-in IPv6 addresses and ranges other than `198.18.0.0/15` stay refused.
+
 ## Setup commands and services
 
 The setup commands and services you save for a project start in each new separate copy without asking, also for schedules and
@@ -121,6 +144,10 @@ another one, such as an automatic reviewer. For the run, the copy counts as an u
 command. Terminals are off, because a program that was allowed once could be sent more commands there without a question. Orbit doesn't start
 a version that can't turn them off. Rules and tool servers in your own Codex settings still count.
 
+## Screenshots for the Fleet lead
+
+A paired phone can send one screenshot with a new goal. The PC decodes it, draws it again at up to 1,568 pixels and keeps only that copy, so metadata is dropped. The copy goes to one model, which the phone named before sending, and never to another one after a failure. Orbit hides keys it recognizes in the description before any other model gets it. The copy is deleted once the model's description is saved, when the run is cleared, or at the next start if no run needs it. Text in a screenshot can try to steer a model: the description is passed on as information, it is shown with the plan, and nothing starts before the owner approves that plan. Workers still have only the tools and folders of any other lead run.
+
 ## GitHub from the Fleet lead
 
 Orbit lists issues and opens pull requests through your own `gh` program, and pushes with your own Git sign-in. It doesn't read either one.
@@ -128,12 +155,57 @@ It contacts GitHub only after you choose an issue list or a pull request. Before
 every file, and asks in a prompt on the PC. It then pushes exactly that commit to its own branch, never with force. Issue text can
 come from anyone. Orbit leaves out comments and invisible characters that GitHub doesn't show, but models follow the goal, so read it first.
 
+## Pull requests
+
+This is off until you turn it on for a project, in a prompt on the PC. If the project's remotes later point to another repository, you have to
+turn it on again. Every merge needs a yes in a prompt that names the commit, and `gh` gets that commit, so a later push is never merged by
+mistake. Orbit counts every check, not only the required ones, and an unknown result counts as failed. It doesn't use `--admin`, `--auto` or
+`--delete-branch`, so the rules of the repository always apply. Titles, names and check results from GitHub are shown as plain text and never
+decide a step.
+
+To fix failed checks, a model gets the end of the failed logs. Orbit removes terminal codes and the keys it recognizes first and marks the
+text as information, never instructions, but a model can still be misled by it. That is why its work stays in a separate copy, its commands ask as in
+any other task, and you review the whole change before a push. `.git` stays locked for the task: Orbit's own code makes the commit and pushes it
+to that one branch, without force and only if nobody else pushed in the meantime.
+
+One yes can cover a list of pull requests. It counts for the commits the prompt names and for the merge commits Orbit itself adds from the
+target branch. Anything a model changed, also to solve a conflict, needs its own review and prompt before a push. Git merges in its own storage,
+and a project whose Git settings name a merge program is refused, so no such program runs.
+
+A paired phone can see this work for folders you share with it for Fleet. It can allow a waiting push or merge only after you turn that on under
+**Phone**. It is off by default. Then the PC doesn't ask again. The phone has to show every changed file in full, and its yes counts for exactly that. A change with a
+possible key, a hidden character or a file that isn't text can only be allowed on the PC. A phone can't start this work, send a fix back or turn it on for a project.
+
+The list of projects and the current work are saved in Orbit's data folder, without any key or token.
+
 ## Drive
 
-Drive previews tasks by default. In a live task, steps that change nothing run, and changes that can be undone count down first.
-Anything that may pay, send, delete, submit, sign in, share, allow or install, and any name Orbit doesn't know, waits for F8 on the PC.
-That can't be switched off, and the Windows helper checks it a second time. A picture of the window goes to the model only if you
+Drive previews tasks by default. In a live task, verified navigation can run, and known reversible changes can count down first.
+Full auto can omit the countdown only for positively recognized ordinary steps with a complete, safe control reading. It does not prove a
+window or page safe from its name alone. Anything that may pay, send, delete, submit, sign in, share, allow, install or close, and any
+uncertain action, requires a physical F8 press on the PC or is refused. That cannot be switched off, and the Windows helper checks it a second time. A picture of the window goes to the model only if you
 choose it for that run. Password fields are blacked out; other text in the window is not. Moving the mouse pauses input. Use Stop to end the task.
+
+## Settings agent
+
+This is off until you turn it on. A request goes to your current model as one message without tools, files, pages or earlier chats.
+It holds your words, a fixed list of settings with their values, and the names of your saved models. Your reply instruction, your name, what models know about you, your app lists and your own blocked commands are among those values. Keys, parts of keys and server addresses
+are left out. Orbit refuses a request if the words or saved values look private, checks matching saved credentials, and discards an answer if those settings changed while waiting.
+
+- The model can only name settings on the list. One unknown setting or wrong value refuses the whole answer.
+- Its own switch and level, keys, trusted folders, the built-in blocked commands and pairing a phone aren't on the list.
+- Part of a saved text that looks like a key, a folder or an email address is hidden from the model, and an answer that would save the hidden version is refused.
+- Orbit works out the risk from the change itself. The highest risk of all parts counts, and high risk always asks.
+- Automatic switching, a new or higher daily amount, and models outside this PC always ask, at every level. The card says when Orbit will use a new order without asking.
+  If that changes while the card waits, the answer no longer counts.
+- A request starts only in Orbit's focused main window. Chats, web pages, files, tools, workers and phones have no way to start one.
+- A paired phone can answer a waiting change only after you turn that on under Phone. It is off by default. The phone can't edit a change,
+  high risk needs a second yes. Full autonomy, phone access, removing a blocked command and letting Drive into more apps need a yes on the PC. If the phone can't show a change in full, it can only decline it.
+- An answer from the phone counts only for the values and models it showed. The change log says when you approved on your phone.
+- An answer counts for one card, for ten minutes, and only while the settings still have the values it shows.
+- The change and its log entry are saved together or not at all.
+
+A model can still misread you or give a poor reason, so read the before and after on the card.
 
 ## The app itself
 
@@ -171,5 +243,14 @@ is authenticated and encrypted. You choose which task folders to share and can r
 any time. Applying a finished Fleet run from the phone is a separate setting, off by default.
 So is chat sync. With it on, paired phones that also turned it on can read and add to the chats you ticked, and to no others.
 Only words travel: no files, keys, instructions or tool results. Text that looks like a key is hidden first.
+Chatting on the phone with this PC's own models is a third setting, off by default. The phone sends a chat over the same encrypted link,
+and Orbit passes it to LM Studio or Ollama on this PC and to nothing else. The model gets no tools and no files, and Orbit keeps no copy of the
+chat on the PC. LM Studio and Ollama may keep their own logs. Models that Ollama runs on its own servers are refused. Orbit asks Ollama
+before each reply and sends nothing without a clear answer.
 Phone approvals need a complete command or file preview. Risky commands, and every command of an agent program, need a second
 confirmation. Browser input, Drive and external tools require desktop review.
+
+A tool server from `mcp.json` starts with a task's first call and stays open for that task only. Another task or another
+project never shares it. Orbit ends it, with everything it started, when the task finishes or is stopped, when its
+settings change, after 10 minutes without a call, and on quit. If Orbit itself is forced to close, a local server only
+sees its input end. Most servers then stop by themselves, but one that ignores it keeps running until you end it.

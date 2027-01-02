@@ -41,6 +41,8 @@ export interface Reading {
   change?: FrameChange;
   /** Positive native proof of complete, locally verified Full auto context. Never sent to the model. */
   autoContext?: true;
+  /** A complete native controls-only scan in Full mode, not proof of a particular program or screen. */
+  completeContext?: true;
   frame?: Buffer;
   /** A name in this window spoke to the model. Its control is hidden. */
   instructs?: true;
@@ -48,7 +50,7 @@ export interface Reading {
   view?: PictureView;
 }
 
-/** The window changed, closed or couldn’t be read. */
+/** The window changed, closed or cannot be verified. */
 export class LostWindow extends Error {}
 const invalid = () => new LostWindow('Drive could not verify the foreground window.');
 
@@ -56,7 +58,10 @@ const invalid = () => new LostWindow('Drive could not verify the foreground wind
 export function cleanLabel(raw: string) {
   const text = raw.replace(/\p{Cf}/gu, '').replace(/\p{Cc}/gu, ' ')
     .replace(/\s+/g, ' ').trim();
-  if (!text || privateText.test(text) || /@|https?:|www\.|\\\\/i.test(text)) return undefined;
+  // Classify the unshortened name in its normalized form, never the visible excerpt.
+  const classification = text.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').replace(/\s+/g, ' ');
+  if (raw.length > 100 || !text || text === '[withheld credential]' || text === '[prompt injection withheld]'
+      || privateText.test(classification) || /@|https?:|www\.|\\\\/i.test(classification)) return undefined;
   return text.length > 60 ? text.slice(0, 59).trimEnd() + '…' : text;
 }
 
@@ -89,7 +94,7 @@ export class ScreenReader {
   /** One frame that passed the wire checks, for the program that the helper named just before it. */
   decode(frame: WireFrame, image: Buffer, { app, exe }: { app: string; exe: string }, vision: boolean | PictureSize): Reading {
     const real = typeof vision === 'object';
-    if (frame.encoding !== (vision ? 'png' : 'none') || frame.bytes !== image.length || !frame.controls.length || (frame.auto && real)
+    if (frame.encoding !== (vision ? 'png' : 'none') || frame.bytes !== image.length || !frame.controls.length || (frame.auto && real) || (frame.complete && vision)
         || (vision && Math.max(frame.width, frame.height) > (real ? vision.edge : overviewEdge))
         || (neverDriven as readonly string[]).includes(exe.toLowerCase().replace(/\.exe$/, ''))) throw invalid();
     if (vision) pngEnvelope(image, frame.width, frame.height);
@@ -113,7 +118,7 @@ export class ScreenReader {
         control.label = kind;
         control.hidden = true;
       }
-      if (instructs(label)) {
+      if (label === '[prompt injection withheld]' || instructs(label)) {
         spoken = true;
         control.label = kind;
         control.hidden = true;
@@ -121,7 +126,8 @@ export class ScreenReader {
       if (!control.hidden && (guarded || onFloor(kind, label))) control.guarded = true;
       return control;
     });
-    const found = { app, exe, controls, ...(spoken && { instructs: true as const }), ...(frame.auto && { autoContext: true as const }) };
+    const found = { app, exe, controls, ...(spoken && { instructs: true as const }), ...(frame.auto && { autoContext: true as const }),
+      ...(frame.complete === true && { completeContext: true as const }) };
     if (!vision) return found;
     if (real) {
       const { x, y, w, h } = frame.place;
@@ -149,7 +155,15 @@ export async function findStartApp(name: string, signal: AbortSignal) {
   return await startApp('--find-app', name, signal) === '{"found":true}';
 }
 
-function startApp(what: '--open-app' | '--find-app', name: string, signal: AbortSignal) {
+/** Only the executable basename leaves the helper, after its full path or package app ID matched the Start entry. */
+export async function foregroundStartApp(name: string, signal: AbortSignal): Promise<string | undefined> {
+  try {
+    const match = /^\{"exe":"([\p{L}\p{N} _.()&+-]{1,60}\.exe)"\}$/iu.exec(await startApp('--front-app', name, signal));
+    return match?.[1];
+  } catch { signal.throwIfAborted(); return undefined; }
+}
+
+function startApp(what: '--open-app' | '--find-app' | '--front-app', name: string, signal: AbortSignal) {
   return new Promise<string>((resolve, reject) => {
     execFile(helperPath('OrbitDrive.exe'), [what, name], { windowsHide: true, encoding: 'utf8', maxBuffer: 1024, timeout: 15_000,
       signal, env: helperEnvironment() }, (error, output) => {
@@ -230,6 +244,8 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
       interrupt('pause');
     } else {
       if (!pending) throw invalid();
+      // Consume acknowledgements in wire order, before resolving the asynchronous caller.
+      if (record.type === 'resumed') paused = false;
       clearTimeout(timeout);
       pending.resolve({ record, body });
       pending = undefined;
@@ -278,8 +294,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
     async resume() {
       if (preview || !paused) throw invalid();
       await request<'resumed'>('resume', 5000);
-      if (closed) throw invalid();
-      paused = false;
+      if (closed || paused || signal.aborted) throw invalid();
     },
     /** `true` reads the masked overview. A size reads a picture of the window itself, with private parts blacked out. */
     async read(vision: boolean | PictureSize) {
@@ -291,7 +306,7 @@ export function openScreen(enabled: boolean, signal: AbortSignal, interrupt: (re
         // Large windows such as web pages can take a few seconds to read twice.
         const { record, body } = await request<'frame'>('read', 20_000, typeof vision === 'object'
           ? { picture: 'window', edge: vision.edge, kilopixels: vision.kilopixels } : { picture: vision ? 'overview' : 'none', edge: 0, kilopixels: 0 });
-        if (closed || paused || (record.auto && dry !== 'full')) throw invalid();
+        if (closed || paused || ((record.auto || record.complete) && dry !== 'full')) throw invalid();
         const reading = reader.decode(record, body, identity, vision);
         if (!appAllowed(reading, apps())) throw invalid();
         const change = observations.record(reading);

@@ -1,6 +1,6 @@
 import type { DriveAppNote } from '../../drive-types';
 import { appAllowed } from './apps';
-import { checkGoal, privateText } from './planner';
+import { checkGoal } from './planner';
 
 const validProgram = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,48}[.]exe$/i;
 const refused = () => new Error('Use one short preference and a program filename without folders. Keep private details out of app notes.');
@@ -15,8 +15,7 @@ export function editAppNotes(value: unknown): DriveAppNote[] {
     if (known.has(program) || !appAllowed({ app: program, exe: program }, { only: [], never: [] })) throw refused();
     let note: string;
     try { note = checkGoal(raw.note.trim()); } catch { throw refused(); }
-    // A note is saved and goes to the model each time, so it stays stricter than a request.
-    if (privateText.test(note) || /\b(?:bypass|approve|confirmations?|permissions?|send|delete|pay|purchase|identify as|ignore)\b/i.test(note))
+    if (/\b(?:bypass|approve|confirmations?|permissions?|send|delete|pay|purchase|identify as|ignore)\b/i.test(note))
       throw refused();
     known.add(program);
     return { program, note };

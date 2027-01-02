@@ -10,7 +10,7 @@
 A Fleet lead splits one goal between several workers. This practice run uses a model on your own PC, so it costs nothing and needs no key. You need [Git](https://git-scm.com/downloads/win).
 
 1. In LM Studio or [Ollama](OLLAMA.md), load a model that supports tools and set its context to at least 32,000 tokens. Larger coding models follow the plan more reliably than very small ones.
-2. Make a small project. In PowerShell, open the folder where it should go and run:
+2. Make a small project. With Orbit's source code and Node.js, `node scripts/make-practice-project.mjs` makes it in `orbit-practice`. Otherwise, in PowerShell, open the folder where it should go and run:
 
    ```powershell
    mkdir orbit-practice\lists, orbit-practice\guides

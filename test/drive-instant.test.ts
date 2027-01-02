@@ -77,3 +77,39 @@ it('runs a whole sequence without a model, each part on its own reading', async 
     expect(fetcher).not.toHaveBeenCalled();
   } finally { fetcher.mockRestore(); }
 });
+
+it('does not let a control named like the entire chain replace its individually requested commands', () => {
+  const shadow = { ...browser, controls: [...browser.controls, control(8, 'button', 'News and click Back')] };
+  expect(fastStep('click News and click Back', shadow, [])).toEqual({ action: { op: 'click', id: 2 }, part: 'part', last: false });
+  expect(fastStep('click News and click Back', shadow, [part])).toEqual({ action: { op: 'click', id: 1 }, part: 'part', last: true });
+  expect(fastStep('click Terms and more', shadow, [])?.action).toEqual({ op: 'click', id: 5 });
+  for (const goal of ['click News and hit a new high score', 'click News and go to the purple tab'])
+    expect(fastStep(goal, shadow, [])).toBeUndefined();
+});
+
+it('does not declare an incomplete literal, different key or different scroll amount complete', () => {
+  expect(fastStep('type "Weather"', browser, [{ op: 'type', id: 3, control: 'Search', kind: 'text field', text: 'Wea' }])).toBeUndefined();
+  expect(fastStep('type "Weather"', browser, [{ op: 'type', id: 3, control: 'Search', kind: 'text field', text: 'Weather' }])?.action).toEqual({ op: 'done' });
+  expect(fastStep('press Enter', browser, [{ op: 'press', id: 3, control: 'Search', kind: 'text field', key: 'Down' }])?.action).toEqual({ op: 'press', id: 3, key: 'Enter' });
+  expect(fastStep('scroll down 2', browser, [{ op: 'scroll', id: 3, control: 'Search', kind: 'text field', ticks: -1 }])?.action).toEqual({ op: 'scroll', id: 3, ticks: -2 });
+});
+
+it.each(['News', 'NEWS'])('gives only the missing command to the model and refuses a replay from a fresh reading labeled %s', async label => {
+  let transmitted = '';
+  const fetcher = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+    transmitted = JSON.parse(String(init?.body)).messages.find((msg: { role: string }) => msg.role === 'user').content;
+    return new Response('data: {"choices":[{"delta":{"content":"click 8"}}]}\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
+  });
+  const next = { ...browser, controls: [control(8, 'link', label), control(7, 'button', 'Back')] };
+  const port = { close: vi.fn(), pause: vi.fn(), resume: vi.fn(), point: vi.fn(), identify: vi.fn(), listening: vi.fn(), again: vi.fn(), execute: vi.fn(),
+    read: vi.fn().mockResolvedValueOnce(browser).mockResolvedValue(next) };
+  const session = new DriveSession(() => port); session.enable(true);
+  try {
+    const result = await session.run({ mode: 'drive', goal: 'click News and click Missing', vision: false }, local, vi.fn(), vi.fn());
+    expect(result).toMatch(/repeat an already completed command.*Done before that: News/);
+    expect(transmitted).toContain('"goal":"click Missing"');
+    expect(transmitted).not.toContain('"goal":"click News and');
+    expect(port.execute).toHaveBeenCalledExactlyOnceWith({ op: 'click', id: 2 }, false);
+    expect(fetcher).toHaveBeenCalledOnce();
+  } finally { fetcher.mockRestore(); }
+});

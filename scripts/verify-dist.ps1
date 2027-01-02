@@ -351,7 +351,7 @@ function Test-HostedInstall {
             }
             $config = Get-Content -LiteralPath (Join-Path $folder 'resources\app-update.yml')
             if ($config -notcontains 'provider: github' -or $config -notcontains 'owner: orcaonmars' -or
-                $config -notcontains 'repo: orbit-desktop') { throw 'Invalid update target.' }
+                $config -notcontains 'repo: orbit-desktop' -or $config -notcontains 'verifyUpdateCodeSignature: false') { throw 'Invalid update target.' }
             Test-App $app ('"--user-data-dir=' + $profile + '"') $folder $true -MeasureStartup
             # Reopen the installed app with the same profile. Exercise Chromium's device
             # scale at launch without changing the runner's Windows display settings.

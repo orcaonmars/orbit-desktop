@@ -75,15 +75,16 @@ export function HistoryPicker({ blocked, busy, update, open }: {
   }} onKeyDown={event => {
     if (event.key === 'Escape' && request.current) { event.preventDefault(); event.stopPropagation(); cancel(); }
   }}>
-    <summary>{uiText(en.import_chatgpt_history)}</summary>
+    <summary>{uiText(en.import_chatgpt_or_claude_chats)}</summary>
     <div className="section-label">
       <div><h2>{uiText(en.bring_your_chats_to_this_pc)}</h2>
-        <Note className="">{uiText(en.extract_your_export_then_choose_conversations_json_or_one)}</Note>
+        <Note className="">{uiText(en.choose_the_zip_you_downloaded_from_chatgpt_or_claude)}</Note>
       </div>
     </div>
     <div role="status">
       {notice && <p>{notice}</p>}
       {preview && <p id="history-counts">{number(preview.count, 'new chat')} · {number(preview.messages, 'message')} · {number(preview.duplicates, 'duplicate')} · {uiText(en.skipped, preview.skipped.toLocaleString())}{preview.latest ? ' · ' + uiText(en.review_copy_49, new Date(preview.latest).toLocaleDateString(interfaceLanguage())) : ''}</p>}
+      {!!preview?.older && <p>{uiText(preview.older === 1 ? en.older_chat_doesnt_fit : en.older_chats_dont_fit, preview.older.toLocaleString(interfaceLanguage()))}</p>}
       {!!preview?.skipped && <p>{uiText(en.some_chats_had_no_visible_text_or_no_clear)}</p>}
     </div>
     {error?.error && <ErrorNote error={translatedHistoryIssue(error)}/>}
@@ -93,7 +94,7 @@ export function HistoryPicker({ blocked, busy, update, open }: {
         {preview?.token && <button type="button" className="primary" aria-describedby="history-counts" disabled={saving}
           onClick={() => void save()}>{uiText(en.msg_import, number(preview.count, 'chat'))}</button>}
       </> : <>
-        <button type="button" className="secondary" disabled={blocked} ref={chooseButton} onClick={() => void choose()}>{uiText(en.choose_json_file)}</button>
+        <button type="button" className="secondary" disabled={blocked} ref={chooseButton} onClick={() => void choose()}>{uiText(en.choose_export)}</button>
         {latest && open && <button type="button" className="primary" onClick={() => open(latest)}>{uiText(en.open_latest_chat)}</button>}
       </>}
     </div>
