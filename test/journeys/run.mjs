@@ -78,6 +78,22 @@ const journeys = {
     assert.equal(provider.sent('slow please'), 1);
   },
 
+  'another chat says why it cannot send while a reply runs': async ({ page, provider }) => {
+    await connect(page, provider.url);
+    await send(page, 'slow please');
+    await visible(page.getByText(/word5 /));
+    await page.keyboard.press('Control+n');
+    await visible(page.getByRole('button', { name: /Drop screenshots/ }));
+    await page.locator('#message-box').fill('the next question');
+    await page.keyboard.press('Enter');
+    const why = page.getByText('Another chat is still working. You can send here when it’s done.', { exact: true });
+    await visible(why);
+    assert.equal(await page.locator('#message-box').inputValue(), 'the next question', 'The words stay');
+    await gone(why);
+    await page.locator('#message-box').press('Enter');
+    await visible(page.getByText('Echo: the next question', { exact: true }));
+  },
+
   'a change is written only after Allow': async ({ app, page, provider, folder }) => {
     await writeFile(join(folder, 'notes.txt'), 'old\n');
     await connect(page, provider.url);

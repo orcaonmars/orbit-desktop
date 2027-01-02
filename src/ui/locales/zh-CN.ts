@@ -1542,6 +1542,7 @@ const catalog = {
   "Send now": "立即发送",
   "Waiting messages": "等待发送的消息",
   "Enter queues a message. {0} sends it now.": "按 Enter 将消息排队，按 {0} 立即发送。",
+  "Another chat is still working. You can send here when it’s done.": "另一个对话仍在处理。完成后即可在此发送。",
   "{0} waiting": "{0} 条等待中",
   "Show less": "收起",
   "Not sent": "未发送",
