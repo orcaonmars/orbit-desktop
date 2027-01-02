@@ -304,6 +304,89 @@ async function createFails(client,page){
   await visible(page.getByText('The sundial is in room 7.',{exact:true}));
   assert.equal(await sent(client),1);
 }
+async function temporaryOpening(client,page){
+  const box=page.locator('#message-box'), toggle=button(page,'Temporary chat');
+  const publicText='Ordinary draft', privateText='Only in a temporary chat';
+  const input=page.locator('input[type=file][multiple]'), publicFile='Ordinary.txt';
+  const paste=text=>box.evaluate((el,value)=>{
+    const data=new DataTransfer(); data.setData('text/plain',value);
+    return !el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  },text);
+  const select=name=>input.setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from('Fixture only.')});
+  await select(publicFile);
+  await visible(page.locator('.upload-chip:not(:disabled)').filter({hasText:publicFile}));
+  await box.fill(publicText);
+  await visible(button(page,'Voice typing'));
+  await page.keyboard.press('Control+Shift+Space');
+  await visible(page.locator('.voice-toolbar'));
+  await toggle.click();
+  await box.fill(privateText);
+  // A previously running recognizer is cancelled. Neither its late result nor a new
+  // dictation shortcut may write into the public draft while Private is opening.
+  await client.evaluate(({app})=>app.flowProbe.finishVoice('Synthetic late dictation.'));
+  await page.keyboard.press('Control+Shift+Space');
+  // The clipboard stays untouched. A normal long paste remains native text; a paste too
+  // large for the textarea is rejected intact rather than truncated or saved as a file.
+  assert.equal(await paste('Synthetic private text. '.repeat(60)),false);
+  assert.equal(await paste('x'.repeat(64001)),true);
+  await visible(page.getByText('Wait for the temporary chat to open, then try again.',{exact:true}));
+  await box.evaluate(el=>{
+    const dropped=new DataTransfer(); dropped.items.add(new File(['Fixture only.'],'Dropped.txt',{type:'text/plain'}));
+    el.dispatchEvent(new DragEvent('drop',{dataTransfer:dropped,bubbles:true,cancelable:true}));
+    const pasted=new DataTransfer();
+    const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aT68AAAAASUVORK5CYII='),c=>c.charCodeAt(0));
+    pasted.items.add(new File([png],'Pasted.png',{type:'image/png'}));
+    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:pasted,bubbles:true,cancelable:true}));
+  });
+  await select('Picked.txt');
+  await box.press('Enter'); await toggle.click();
+  assert.equal((await stats(client)).calls.filter(call=>call==='create').length,1,'One pending private opening');
+  assert.equal(await sent(client),0,'Nothing private is sent to the preceding chat');
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  await visible(page.getByText('Could not open the temporary chat.',{exact:true}));
+  // Type once more after the failure: the failed private draft must not become a public write.
+  await box.press('End'); await box.press('!');
+  const after=await box.inputValue();
+  assert.ok(!(await stats(client)).writes.some(([,value])=>value.includes(privateText)), 'Temporary text reached the public draft writer after a failed opening');
+  assert.equal(after,publicText+'!');
+  const voiceState=await stats(client);
+  assert.equal(voiceState.calls.filter(name=>name==='dictationStart').length,1,'No new microphone session while opening');
+  assert.equal(voiceState.voiceStop?.cancel,true);
+  assert.ok(!voiceState.writes.some(([,text])=>text.includes('Synthetic late dictation.')));
+  await visible(page.locator('.upload-chip:not(:disabled)').filter({hasText:publicFile}));
+  assert.deepEqual((await stats(client)).uploadTargets,[['addFile',null]],'Only the legitimate public attachment was saved');
+  await toggle.click();
+  await visible(page.locator('.temporary-banner'));
+  assert.equal(await box.inputValue(),privateText,'Retry recovers the unsaved private text');
+  // Once creation succeeds, attachments go to the real temporary thread.
+  await select('Private.txt');
+  await visible(page.locator('.upload-chip:not(:disabled)').filter({hasText:'Private.txt'}));
+  assert.deepEqual((await stats(client)).uploadTargets,[['addFile',null],['addFile','private']]);
+  await page.keyboard.press('Control+Shift+Space');
+  await visible(page.locator('.voice-toolbar'));
+  await client.evaluate(({app})=>app.flowProbe.finishVoice('Synthetic private dictation.'));
+  await page.waitForFunction(()=>document.querySelector('#message-box')?.value.includes('Synthetic private dictation.'));
+  await box.fill(privateText+' again');
+  await toggle.click();
+  assert.equal(await box.inputValue(),publicText+'!');
+  const {writes,calls}=await stats(client);
+  assert.ok(writes.some(([slot,value])=>slot==='new-chat' && value===publicText+'!'));
+  assert.ok(!writes.some(([,value])=>value.includes(privateText)));
+  assert.ok(!calls.includes('send'));
+
+  // A native settings request is a navigation too. The late private result is cleaned up
+  // without taking focus back or copying the abandoned draft anywhere.
+  await client.evaluate(({app})=>app.flowProbe.delayCreate());
+  await toggle.click(); await box.fill('Abandoned private draft.');
+  await client.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.send('orbit:driveSettings'));
+  const settings=page.getByRole('heading',{name:'Settings',exact:true}); await visible(settings);
+  await client.evaluate(({app})=>app.flowProbe.releaseCreate());
+  for (let tries=0;tries<100 && !(await stats(client)).closedPrivate.includes('late-private');tries++) await page.waitForTimeout(20);
+  const final=await stats(client);
+  assert.equal(final.closedPrivate.filter(id=>id==='late-private').length,1);
+  assert.ok(await settings.isVisible());
+  assert.ok(!final.writes.some(([,text])=>text.includes('Abandoned private draft.')));
+}
 async function queueReturned(client,page){
   const question='Which room has the sundial?', box=page.locator('#message-box');
   const reopen=async ()=>{ await page.reload(); await button(page,'Museum tour').first().click(); await visible(box); await page.waitForTimeout(1500); };
@@ -634,6 +717,7 @@ for(let pass=1;pass<=3;pass++){
   await run('quick-request-error-empty',(client,page)=>quickAskFailure(client,page,true,false));
   await run('double-send',doubleSend);
   await run('create-fails',createFails);
+  await run('temporary-opening',temporaryOpening);
   await run('queue-save-failure',queueSaveFailure);
   await run('queue-pair',queuePair);
   await run('queue-returned',queueReturned);

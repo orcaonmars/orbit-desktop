@@ -22,6 +22,7 @@ import { savedSettingsAgent } from '../settings-agent';
 import { artifactEdits } from '../artifact-edits';
 import { validTodos } from '../todos';
 import { validGoal } from '../goal';
+import { allowedTools } from './mcp/allowed';
 import { validSummary } from './compaction';
 import { accentNames, defaultAccent, presets, noticeSounds, projectColors, readingFontNames, themeNames, zoomLevels,
   type AppData, type Attachment, type Message, type Thread } from '../shared';
@@ -245,6 +246,7 @@ export function decodeHistory(raw: string): DecodedHistory {
   if (Object.hasOwn(parsed, 'driveAppNotes')) data.driveAppNotes = savedAppNotes(parsed.driveAppNotes);
   if (Object.hasOwn(parsed, 'driveDrafts')) data.driveDrafts = savedDrafts(parsed.driveDrafts);
   if (parsed.externalPolicy) data.externalPolicy = optionsFor({ policy: parsed.externalPolicy }).policy;
+  if (parsed.externalAllowed) data.externalAllowed = allowedTools(parsed.externalAllowed);
   if (Object.hasOwn(parsed, 'editFolders')) data.editFolders = editFolders(parsed.editFolders);
   if (Object.hasOwn(parsed, 'editCounts')) data.editCounts = editCounts(parsed.editCounts);
   data.folderTrust = Object.hasOwn(parsed, 'folderTrust') ? folderTrusts(parsed.folderTrust) : trustedBefore(data.threads);

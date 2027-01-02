@@ -477,6 +477,7 @@ export interface AppData {
   version?: string;
   continuity?: ContinuitySettings;
   externalPolicy?: import('./preferences').Options['policy'];
+  externalAllowed?: import('./main/mcp/allowed').AllowedTools;
   /** Folders where tasks edit files without asking. Full access is never saved. */
   editFolders?: import('./access').EditFolders;
   editCounts?: import('./access').EditCounts;

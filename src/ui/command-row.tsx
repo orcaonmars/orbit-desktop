@@ -7,7 +7,7 @@ import { noteText, type StepNote } from './step-errors';
 import { rich } from './text';
 import { StepStatus } from './utility-panels';
 import { happened, stepTitle } from './work-activity';
-import { elapsedText } from './working-line';
+import { elapsedText } from './elapsed';
 
 export interface Preview { head: string[]; hidden: number; tail: string[] }
 /** The first lines say what ran and the last ones how it went. A command the owner typed shows more of itself. */

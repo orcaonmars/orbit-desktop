@@ -46,6 +46,13 @@ describe('the texts of the app', () => {
     expect(natives.filter(([text]) => /\bok(?:ay)?\b/i.test(text) || /\w!(?:\s|$)/.test(text))).toEqual([]);
   });
 
+  it('are never longer than 160 characters', () => {
+    // These say what a phone or a model gets to see and do, and the owner decides by them. They keep every detail.
+    const whole = ['use_a_model_running_locally_in_lm_studio_orbit', 'phone_approve_results_help', 'phone_approve_settings_help', 'phone_approve_pulls_help'];
+    const long = texts.filter(([name, text]) => !name.startsWith('command_help_') && !whole.includes(name) && text.length > 160);
+    expect(long).toEqual([]);
+  });
+
   it('put the rest behind Details once they pass 120 characters', () => {
     const open = texts.filter(([, text]) => text.length > 120).map(([name]) => name)
       // The help of the / menu opens as a document of its own.

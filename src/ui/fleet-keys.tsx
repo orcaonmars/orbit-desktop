@@ -6,7 +6,7 @@ import { externalKey, permissions, type Permission } from '../preferences';
 import { useEffect, useRef, useState } from 'react';
 import { keyedConnections, presets } from '../shared';
 import { fleetLimits, type FleetKey, type FleetSnapshot } from '../fleet-types';
-import type { McpStatus } from '../main/mcp/registry';
+import type { McpServerStatus, McpStatus } from '../main/mcp/registry';
 import { ErrorNote } from './error-note';
 
 const pollMs = 1500;
@@ -133,6 +133,7 @@ export function McpServers({ policy, change }: { policy?: Record<string, Permiss
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState<string>();
   const [signingIn, setSigningIn] = useState<string>();
+  const [changed, setChanged] = useState<{ server: string; tools: string[] }>();
   const serverRequest = useRef(0);
 
   async function refreshMcp() {
@@ -145,6 +146,14 @@ export function McpServers({ policy, change }: { policy?: Record<string, Permiss
     } catch {
       if (request === serverRequest.current) setServerError(uiText(en.l10n_orbit_could_not_load_your_servers));
     }
+  }
+  /** Tools that changed since they were allowed ask first again, here and in the app process. */
+  function checked(result: Result<McpServerStatus>) {
+    if (!result.ok) { setNotice(result.error); return; }
+    const { name, config, changed } = result.value;
+    if (!changed?.length) return;
+    for (const tool of changed) change(externalKey(name, tool, config), 'ask');
+    setChanged({ server: name, tools: changed });
   }
   async function save(key: string, mode: Permission) {
     setBusy(true);
@@ -174,9 +183,9 @@ export function McpServers({ policy, change }: { policy?: Record<string, Permiss
           <span className={'fleet-pill ' + (server.error ? 'disabled' : server.tools ? 'ready' : '')}>{server.signIn === 'needed' && !server.tools ? uiText(en.sign_in_needed) : server.error ? uiText(en.failed) : server.tools ? `${server.tools.length} tools` : uiText(en.not_checked)}</span>
           <span className="fleet-row-actions">
             <button className="secondary" aria-label={(checking === server.name ? 'Checking ' : 'Check ') + server.name} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {
-              setChecking(server.name);
+              setChecking(server.name); setChanged(undefined);
               void window.orbit.mcpCheck(server.name, server.revision)
-                .then(result => { if (!result.ok) setNotice(result.error); })
+                .then(checked)
                 .catch(() => setNotice(uiText(en.l10n_orbit_lost_contact_with_the_server_check_its_sta)))
                 .finally(() => { setChecking(undefined); void refreshMcp(); });
             }}>{checking === server.name ? uiText(en.checking) : uiText(en.check)}</button>
@@ -186,7 +195,7 @@ export function McpServers({ policy, change }: { policy?: Record<string, Permiss
                 ? <button className="primary" aria-label={uiText(en.l10n_sign_in_to_0, server.name)} disabled={busy || checking !== undefined || signingIn !== undefined} onClick={() => {
                   setSigningIn(server.name);
                   void window.orbit.mcpSignIn(server.name, server.revision)
-                    .then(result => { if (!result.ok) setNotice(result.error); })
+                    .then(checked)
                     .catch(() => setNotice(uiText(en.l10n_orbit_lost_contact_with_the_server_check_its_sta)))
                     .finally(() => { setSigningIn(undefined); void refreshMcp(); });
                 }}>{uiText(en.sign_in)}</button>
@@ -201,6 +210,7 @@ export function McpServers({ policy, change }: { policy?: Record<string, Permiss
           {server.signIn === 'needed' && !server.tools && signingIn !== server.name
             ? <p className="fleet-note fleet-mcp-error">{uiText(en.asks_you_to_sign_in_choose_sign_in_then, server.name)}</p>
             : server.error && <ErrorNote error={server.error} name={server.name} className="error fleet-mcp-error"/>}
+          {changed?.server === server.name && <p className="fleet-note" role="status">{uiText(en.mcp_tools_changed, changed.tools.join(', '))}</p>}
           {server.tools?.map(tool => {
             const key = externalKey(server.name, tool, server.config);
             return <label className="fleet-key-usage tool-rule" key={key}>{tool}

@@ -51,6 +51,8 @@ jobs:
         run: npm run test:browser
       - name: Make a PDF and a Word file in Electron
         run: npm run test:documents
+      - name: Walk through whole journeys with a pretend provider
+        run: npm run test:journeys
 
   # A real sshd on the runner, with keys made for the test. Windows runners have none, so the suite uses a stand-in there.
   ssh:

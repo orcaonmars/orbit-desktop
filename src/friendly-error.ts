@@ -88,7 +88,7 @@ export function reachErrorMessage(error: unknown, name = 'the model server'): st
     return `A proxy on your network blocked the connection to ${name}. Check your proxy settings, then try again.`;
   }
   if (certificateFailure(code)) {
-    return `Orbit couldn’t make a secure connection to ${name} because its certificate isn’t trusted. Check the address in ${connectionSettings}, and if your network inspects traffic, its certificate.`;
+    return `Orbit couldn’t make a secure connection to ${name} because its certificate isn’t trusted. Check the address in ${connectionSettings}, or your network’s certificate.`;
   }
   return code ? networkCodes[code]?.(name, title) : undefined;
 }

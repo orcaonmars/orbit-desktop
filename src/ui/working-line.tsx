@@ -1,3 +1,5 @@
+import { elapsedText } from './elapsed';
+export { elapsedText } from './elapsed';
 import { useEffect, useRef, useState } from 'react';
 import { stallRetries } from '../continuity-status';
 import type { RunStep, StreamEvent } from '../shared';
@@ -17,15 +19,6 @@ export interface Run {
   watch?: StreamEvent['watch'];
   /** Work done before a wait for approval. The wait itself is not counted. */
   before?: number;
-}
-
-const two = (value: number) => String(value).padStart(2, '0');
-
-/** 59s, 1m 05s, 1h 02m 03s. The width only changes when a new unit starts. */
-export function elapsedText(ms: number) {
-  const seconds = Math.floor(ms / 1000), minutes = Math.floor(seconds / 60), hours = Math.floor(minutes / 60);
-  return hours ? uiText(en.elapsed_hours, hours, two(minutes % 60), two(seconds % 60))
-    : minutes ? uiText(en.elapsed_minutes, minutes, two(seconds % 60)) : uiText(en.elapsed_seconds, seconds);
 }
 
 /** The same in a sentence, where nothing ticks: 2m 5s. */

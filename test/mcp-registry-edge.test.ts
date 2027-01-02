@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -48,7 +49,8 @@ describe('MCP registry edges', () => {
     expect(fake.log).toEqual([]);
     const checked = await registry.check('files');
     expect(checked.tools).toEqual(['echo']);
-    expect(await registry.discover()).toEqual([{ config: checked.revision, server: 'files', tool: 'echo', description: 'Tool echo', inputSchema: { type: 'object' } }]);
+    expect(await registry.discover()).toEqual([{ config: checked.revision, server: 'files', tool: 'echo', description: 'Tool echo', inputSchema: { type: 'object' },
+      digest: createHash('sha256').update('["Tool echo",{"type":"object"}]').digest('hex') }]);
     expect(fake.clients.every(client => client.closed)).toBe(true);
   });
 

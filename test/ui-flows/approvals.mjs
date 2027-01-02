@@ -10,6 +10,36 @@ export async function approvals(client, page) {
     await visible(card);
   };
   const settle = () => page.waitForTimeout(550);
+  const garden = async () => {
+    await page.locator('.chat-history-title').filter({ hasText: 'Garden plan' }).click();
+    await visible(page.getByRole('link', { name: 'Fern guide', exact: true }));
+  };
+
+  // Revealing the proposal must not depend on the accessible name being English.
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-CN');
+  await page.getByRole('button', { name: '关闭设置', exact: true }).click();
+  await garden();
+  await page.evaluate(() => {
+    const original = Element.prototype.scrollIntoView;
+    window.reviewReveals = [];
+    Element.prototype.scrollIntoView = function (options) {
+      if (this.matches('.approval') && this.closest('.thread')) window.reviewReveals.push(options);
+      return original.call(this, options);
+    };
+    window.restoreReviewScroll = () => { Element.prototype.scrollIntoView = original; };
+  });
+  await open('Run the tests');
+  await visible(card.getByRole('group', { name: '审核决定', exact: true }));
+  await page.waitForFunction(() => window.reviewReveals.some(options =>
+    options?.behavior === 'instant' && ['start', 'nearest'].includes(options.block)));
+  assert.equal(await page.locator('.composer-zone').evaluate(zone => getComputedStyle(zone, '::before').content), 'none');
+  assert.deepEqual(await decided(), []);
+  await page.evaluate(() => window.restoreReviewScroll());
+  await page.getByRole('button', { name: '设置', exact: true }).click();
+  await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en');
+  await page.getByRole('button', { name: 'Close settings', exact: true }).click();
+  await garden();
 
   // The yes has the focus, but an Enter that was on its way doesn't answer.
   await open('Run the tests');
