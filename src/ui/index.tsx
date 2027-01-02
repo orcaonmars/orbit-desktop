@@ -208,8 +208,8 @@ function App() {
   const [phoneHealth, setPhoneHealth] = useState<PhoneHealth>();
   const [modelOpen, setModelOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState('');
-  const [status, showStatus] = useState('');
-  const setStatus = useCallback((text: string) => showStatus(translatedIssue(text)), []);
+  // Kept as Orbit wrote it: ErrorNote translates it, and SettingLink reads which setting it names.
+  const [status, setStatus] = useState('');
   const [detailed, setDetailed] = useState(readDetailed);
   const toggleDetails = () => { saveDetailed(!detailed); setDetailed(!detailed); };
   const [refusal, setRefusal] = useState<{ id: string; message: Message; refused: RewindRefusal }>();
@@ -2313,7 +2313,7 @@ function App() {
                 dismiss={() => void window.orbit.dismissEditOffer(thread.id).then(result => { if (!result.ok) setStatus(result.error); }).catch(() => undefined)}/>}
             {thread && !pending && !approval && (cutOff || (contextPercent(thread.usedTokens, contextLimit) ?? 0) >= contextNearlyFull)
               && <ContextFull loaded={cutOff ? loadedContext : undefined} summarize={() => void summarizeOlder()} apart={thread.temporary ? undefined : () => void summarizeOlder(true)}/>}
-            {status && <><ErrorNote error={status}/><SettingLink error={status} open={() => setView('settings')}/></>}
+            {status && <><ErrorNote error={status} name={connection?.name}/><SettingLink error={status} open={() => setView('settings')}/></>}
             {refusal && refusal.id === thread?.id && !visiblePending && <Suspense fallback={null}><RewindRefused refusal={refusal.refused}
               branch={thread.temporary ? undefined : () => void branchFrom(refusal.message)} dismiss={() => { setRefusal(undefined); focusComposer(); }}/></Suspense>}
             {voice.error && <VoiceNotice error={voice.error}/>}

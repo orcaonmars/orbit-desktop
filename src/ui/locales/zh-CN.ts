@@ -3340,6 +3340,9 @@ export function localizeIssue(original: string, name: string, render: (english: 
 const patterns = Object.entries(issues).filter(([english]) => english.includes('{0}')).map(([english, chinese]) =>
   ({ chinese, literal: new RegExp('^' + english.split('{0}').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.{1,200}?)') + '$') }));
 
+/** What a file message calls a file without a name. */
+const things = new Map([['the file', '该文件'], ['this attachment', '此附件'], ['the workspace folder', '工作文件夹'], ['orbit’s attachments folder', 'Orbit 的附件文件夹']]);
+
 /** A whole message from the main process, which writes them in English. */
 function wholeMessage(original: string, render: (english: string, args: readonly unknown[]) => string): string | undefined {
   if (Object.hasOwn(issues, original)) return issues[original];
@@ -3347,7 +3350,7 @@ function wholeMessage(original: string, render: (english: string, args: readonly
   if (/ .*[.?]$/.test(original) && Object.hasOwn(catalog, original)) return catalog[original as keyof typeof catalog];
   for (const { chinese, literal } of patterns) {
     const match = literal.exec(original);
-    if (match) return render(chinese, match.slice(1));
+    if (match) return render(chinese, match.slice(1).map(part => things.get(part.toLowerCase()) ?? part));
   }
   return undefined;
 }
