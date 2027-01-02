@@ -419,6 +419,43 @@ const sceneHost = {
   replace:(name,fn)=>{ ipcMain.removeHandler('orbit:'+name); register(name, async (...args)=>{ try { return {ok:true,value:await fn(...args)}; } catch(error) { return {ok:false,error:error.message}; } }); },
   send:(name,...values)=>window.webContents.send('orbit:'+name,...values),
 };
+if (flow === 'temporary-opening') {
+  // Synthetic recognizer events exercise the real draft path without using a microphone.
+  sceneHost.replace('dictationProbe',()=>({count:1}));
+  sceneHost.replace('dictationStart',session=>{
+    stats.voiceSession=session;
+    sceneHost.send('dictation',{type:'ready',session});
+  });
+  app.flowProbe.finishVoice=text=>{
+    for (const event of [{type:'final',text},{type:'done'}]) sceneHost.send('dictation',{...event,session:stats.voiceSession});
+  };
+  sceneHost.replace('dictationStop',(session,cancel)=>{
+    stats.voiceStop={session,cancel};
+  });
+  stats.uploadTargets = [];
+  for (const action of ['addFile','addImage']) sceneHost.replace(action,(name,bytes,thread)=>{
+    stats.uploadTargets.push([action,thread??null]);
+    return {id:'fixture-'+stats.uploadTargets.length,kind:'text',name,size:bytes.length,chars:bytes.length};
+  });
+  handle('removeUpload',()=>undefined);
+  state.firstRun = false;
+  stats.writes = []; stats.closedPrivate = [];
+  let gate=createGate;
+  app.flowProbe.delayCreate=()=>{ gate=new Promise(resolve=>{ releaseCreate=resolve; }); };
+  handle('closeTemporary',id=>{
+    assert.equal(id,['private','late-private'][stats.closedPrivate.length]); stats.closedPrivate.push(id);
+    state.threads=state.threads.filter(thread=>thread.id!==id);
+  });
+  let created = 0;
+  sceneHost.replace('chatDraft', (slot,text) => { stats.writes.push([slot,text]); });
+  sceneHost.replace('create', async (mode,options) => {
+    assert.equal(mode,'chat'); assert.equal(options?.temporary,true);
+    await gate;
+    if (++created === 1) throw new Error('Could not open the temporary chat.');
+    const thread={id:created===2?'private':'late-private',title:'Temporary chat',updated:2,mode,temporary:true,messages:[],steps:[]};
+    state.threads=[thread]; return thread;
+  });
+}
 if (requestedFlow === 'queue-write') {
   state.threads.push({ ...state.threads[0], id:'gallery', title:'Gallery notes', messages:[] });
   sceneHost.replace('changeQueue',async ()=>{

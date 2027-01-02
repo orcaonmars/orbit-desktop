@@ -1346,6 +1346,7 @@ const catalog = {
   "Queue a message without a command.": "排队消息不能包含命令。",
   "Wait for the current search, then send your question.": "请等当前搜索完成，再发送问题。",
   "Paste up to {0} MB at a time.": "请分段粘贴，每次最多 {0} MB。",
+  "Wait for the temporary chat to open, then try again.": "请等临时聊天打开后再试。",
   "Wait for the reply to finish, then paste again.": "请等回复结束后再粘贴。",
   "Remove attachments before queuing a text follow-up.": "请移除附件后，再排队发送纯文字消息。",
   "Up to {0} messages can wait. Send or remove one first.": "最多可排队 {0} 条消息。请先发送或移除一条。",

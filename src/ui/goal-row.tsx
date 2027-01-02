@@ -4,7 +4,7 @@ import type { Thread } from '../shared';
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { Icon } from './visuals';
-import { elapsedText } from './working-line';
+import { elapsedText } from './elapsed';
 
 const states = { working: en.fleet_lead_task_running, waiting: en.goal_waiting, paused: en.paused } as const;
 

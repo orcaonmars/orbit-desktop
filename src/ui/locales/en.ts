@@ -1127,6 +1127,7 @@ export const review_copy_4 = "Choose a model to start chatting.";
 export const review_copy_5 = "Queue a message without a command.";
 export const review_copy_6 = "Wait for the current search, then send your question.";
 export const paste_smaller = "Paste up to {0} MB at a time.";
+export const wait_for_temporary_chat = "Wait for the temporary chat to open, then try again.";
 export const paste_later = "Wait for the reply to finish, then paste again.";
 export const review_copy_7 = "Remove attachments before queuing a text follow-up.";
 export const review_copy_8 = "Up to {0} messages can wait. Send or remove one first.";
