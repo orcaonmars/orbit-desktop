@@ -290,9 +290,14 @@ export class DeskBridge {
     server.maxConnections = limits.sessions * 2;
     this.#server = server;
     try {
-      await new Promise<void>((done, fail) => {
+      const listen = (host: string) => new Promise<void>((done, fail) => {
         server.once('error', fail);
-        server.listen({ port: this.#config.port, host: this.options.bind ?? '::', ipv6Only: false }, () => { server.off('error', fail); done(); });
+        server.listen({ port: this.#config.port, host, ipv6Only: false }, () => { server.off('error', fail); done(); });
+      });
+      // '::' takes phones on both kinds of address, but a PC with IPv6 turned off doesn't have it.
+      await listen(this.options.bind ?? '::').catch((error: NodeJS.ErrnoException) => {
+        if (this.options.bind || !['EAFNOSUPPORT', 'EADDRNOTAVAIL'].includes(error.code ?? '')) throw error;
+        return listen('0.0.0.0');
       });
       server.on('error', () => undefined);
       this.log({ event: 'listening' });
