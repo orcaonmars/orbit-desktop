@@ -14,7 +14,7 @@ Packages added for Orbit Desktop 0.2.0. Versions match the installed npm lockfil
 | `hast-util-from-html-isomorphic@2.0.0` | MIT |
 | `hast-util-from-parse5@8.0.4` | MIT |
 | `hast-util-to-text@4.0.5` | MIT |
-| `katex@0.19.1` | MIT |
+| `katex@0.19.4` | MIT |
 | `mdast-util-math@3.0.0` | MIT |
 | `micromark-extension-math@3.1.0` | MIT |
 | `parse5@8.1.1` | MIT |
@@ -33,6 +33,7 @@ Package added for phone access:
 
 KaTeX font files are bundled locally. The [KaTeX fonts repository](https://github.com/KaTeX/katex-fonts/blob/master/LICENSE) lists MIT.
 The unpdf distribution includes PDF.js under Apache-2.0, with its bundled decoder license notices.
+The character maps for Chinese, Japanese and Korean PDFs in `third-party/pdf-character-maps.zip` are the `cmaps` files of `pdfjs-dist` 6.5.438, from Adobe under BSD-3-Clause.
 
 Packages used by the desktop updater (including shared runtime dependencies):
 
@@ -103,7 +104,7 @@ without the packages they need only in Node:
 
 | Package | License |
 | --- | --- |
-| `docx@9.17.0` | MIT |
+| `docx@9.22.0` | MIT |
 | `exceljs@4.4.0` | MIT |
 | `fflate@0.8.4` | MIT |
 | `hast-util-to-html@9.0.7` | MIT |
@@ -116,8 +117,8 @@ Packages an interactive visual can use:
 | Package | License |
 | --- | --- |
 | `@kurkle/color@0.6.6` | MIT |
-| `chart.js@4.6.3` | MIT |
-| `three@0.187.0` | MIT |
+| `chart.js@4.6.4` | MIT |
+| `three@0.188.0` | MIT |
 
 Packages used to draw charts, and to clean every drawing before it is shown. DOMPurify is offered under MPL-2.0 or
 Apache-2.0, and Orbit uses it under Apache-2.0.
@@ -146,60 +147,170 @@ Apache-2.0, and Orbit uses it under Apache-2.0.
 | `dompurify@3.5.2` | Apache-2.0 |
 | `internmap@2.0.3` | ISC |
 | `topojson-client@3.1.0` | ISC |
-| `vega@6.4.4` | BSD-3-Clause |
-| `vega-canvas@2.0.0` | BSD-3-Clause |
-| `vega-crossfilter@5.1.6` | BSD-3-Clause |
-| `vega-dataflow@6.1.6` | BSD-3-Clause |
-| `vega-encode@5.2.4` | BSD-3-Clause |
+| `vega@6.4.6` | BSD-3-Clause |
+| `vega-canvas@2.0.2` | BSD-3-Clause |
+| `vega-crossfilter@5.1.8` | BSD-3-Clause |
+| `vega-dataflow@6.1.8` | BSD-3-Clause |
+| `vega-encode@5.2.6` | BSD-3-Clause |
 | `vega-event-selector@4.0.0` | BSD-3-Clause |
-| `vega-expression@6.2.4` | BSD-3-Clause |
-| `vega-force@5.1.5` | BSD-3-Clause |
-| `vega-format@2.1.5` | BSD-3-Clause |
-| `vega-functions@6.2.4` | BSD-3-Clause |
-| `vega-geo@5.1.5` | BSD-3-Clause |
-| `vega-hierarchy@5.1.5` | BSD-3-Clause |
-| `vega-interpreter@2.3.4` | BSD-3-Clause |
-| `vega-label@2.1.6` | BSD-3-Clause |
+| `vega-expression@6.2.6` | BSD-3-Clause |
+| `vega-force@5.1.7` | BSD-3-Clause |
+| `vega-format@2.1.7` | BSD-3-Clause |
+| `vega-functions@6.2.6` | BSD-3-Clause |
+| `vega-geo@5.1.7` | BSD-3-Clause |
+| `vega-hierarchy@5.1.7` | BSD-3-Clause |
+| `vega-interpreter@2.3.6` | BSD-3-Clause |
+| `vega-label@2.1.8` | BSD-3-Clause |
 | `vega-lite@6.5.0` | BSD-3-Clause |
-| `vega-loader@5.1.5` | BSD-3-Clause |
-| `vega-parser@7.1.5` | BSD-3-Clause |
-| `vega-projection@2.1.5` | BSD-3-Clause |
-| `vega-regression@2.1.6` | BSD-3-Clause |
-| `vega-runtime@7.1.5` | BSD-3-Clause |
-| `vega-scale@8.1.5` | BSD-3-Clause |
-| `vega-scenegraph@5.3.3` | BSD-3-Clause |
-| `vega-selections@6.1.7` | BSD-3-Clause |
-| `vega-statistics@2.0.1` | BSD-3-Clause |
-| `vega-time@3.3.3` | BSD-3-Clause |
-| `vega-transforms@5.2.5` | BSD-3-Clause |
-| `vega-util@2.1.5` | BSD-3-Clause |
-| `vega-view@6.2.3` | BSD-3-Clause |
-| `vega-view-transforms@5.2.4` | BSD-3-Clause |
-| `vega-wordcloud@5.1.5` | BSD-3-Clause |
+| `vega-loader@5.1.7` | BSD-3-Clause |
+| `vega-parser@7.1.7` | BSD-3-Clause |
+| `vega-projection@2.1.7` | BSD-3-Clause |
+| `vega-regression@2.1.8` | BSD-3-Clause |
+| `vega-runtime@7.1.7` | BSD-3-Clause |
+| `vega-scale@8.1.7` | BSD-3-Clause |
+| `vega-scenegraph@5.3.5` | BSD-3-Clause |
+| `vega-selections@6.1.9` | BSD-3-Clause |
+| `vega-statistics@2.0.2` | BSD-3-Clause |
+| `vega-time@3.3.5` | BSD-3-Clause |
+| `vega-transforms@5.2.7` | BSD-3-Clause |
+| `vega-util@2.1.7` | BSD-3-Clause |
+| `vega-view@6.2.5` | BSD-3-Clause |
+| `vega-view-transforms@5.2.6` | BSD-3-Clause |
+| `vega-wordcloud@5.1.7` | BSD-3-Clause |
 
-Test data copied from another project. It isn't part of the app:
+Orbit Desktop was released under Apache-2.0 before it moved to AGPL-3.0. Changes from other people that were merged before then
+came in under Apache-2.0, and that license still applies to them: pull requests #209 by TariQMah, #252 and #423 by Aaryanvyas,
+and #254 by shiwng. The full text is in `licenses/orbit-contributions/LICENSE` in the app and `third-party/licenses/apache-2.0.txt` in the source.
 
-`test/fixtures/drive-gate-names.json` holds button and field names from the gate tests of
-[Freefall](https://github.com/walidboulanouar/freefall), commit `5b2430cd1ff8417cf43e6cdbc0bb0ecd66b7436e`.
+<!-- Written by scripts/licenses.mjs from package-lock.json. Change nothing between these lines. -->
 
-> MIT License
->
-> Copyright (c) 2026 Freefall contributors
->
-> Permission is hereby granted, free of charge, to any person obtaining a copy
-> of this software and associated documentation files (the "Software"), to deal
-> in the Software without restriction, including without limitation the rights
-> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-> copies of the Software, and to permit persons to whom the Software is
-> furnished to do so, subject to the following conditions:
->
-> The above copyright notice and this permission notice shall be included in all
-> copies or substantial portions of the Software.
->
-> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-> SOFTWARE.
+Every other npm package in the app:
+
+| Package | License |
+| --- | --- |
+| `@ungap/structured-clone@1.4.0` | ISC |
+| `ansi-regex@6.6.0` | MIT |
+| `ansi-styles@6.2.3` | MIT |
+| `bail@2.0.2` | MIT |
+| `ccount@2.0.1` | MIT |
+| `character-entities-html4@2.1.0` | MIT |
+| `character-entities-legacy@3.0.0` | MIT |
+| `character-entities@2.0.2` | MIT |
+| `character-reference-invalid@2.0.1` | MIT |
+| `cliui@9.0.1` | ISC |
+| `comma-separated-tokens@2.0.3` | MIT |
+| `commander@2.20.3` | MIT |
+| `commander@7.2.0` | MIT |
+| `csstype@3.2.4` | MIT |
+| `d3-array@3.2.4` | ISC |
+| `decode-named-character-reference@1.3.0` | MIT |
+| `dequal@2.0.3` | MIT |
+| `devlop@1.1.0` | MIT |
+| `diff@9.0.0` | BSD-3-Clause |
+| `emoji-regex@10.6.0` | MIT |
+| `escalade@3.2.0` | MIT |
+| `escape-string-regexp@5.0.0` | MIT |
+| `estree-util-is-identifier-name@3.0.0` | MIT |
+| `extend@3.0.2` | MIT |
+| `get-caller-file@2.0.5` | ISC |
+| `get-east-asian-width@1.7.0` | MIT |
+| `hast-util-parse-selector@4.0.0` | MIT |
+| `hast-util-to-jsx-runtime@2.3.7` | MIT |
+| `hast-util-whitespace@3.0.0` | MIT |
+| `hastscript@9.0.3` | MIT |
+| `html-url-attributes@3.0.1` | MIT |
+| `iconv-lite@0.6.3` | MIT |
+| `ignore@7.0.18` | MIT |
+| `inline-style-parser@0.2.9` | MIT |
+| `is-alphabetical@2.0.1` | MIT |
+| `is-alphanumerical@2.0.1` | MIT |
+| `is-decimal@2.0.1` | MIT |
+| `is-hexadecimal@2.0.1` | MIT |
+| `is-plain-obj@4.1.0` | MIT |
+| `js-tokens@4.0.0` | MIT |
+| `json-stringify-pretty-compact@4.0.0` | MIT |
+| `longest-streak@3.1.0` | MIT |
+| `loose-envify@1.4.0` | MIT |
+| `markdown-table@3.1.0` | MIT |
+| `mdast-util-find-and-replace@3.0.5` | MIT |
+| `mdast-util-from-markdown@2.1.0` | MIT |
+| `mdast-util-gfm-autolink-literal@2.1.2` | MIT |
+| `mdast-util-gfm-footnote@2.1.0` | MIT |
+| `mdast-util-gfm-strikethrough@2.0.1` | MIT |
+| `mdast-util-gfm-table@2.0.1` | MIT |
+| `mdast-util-gfm-task-list-item@2.0.1` | MIT |
+| `mdast-util-gfm@3.1.0` | MIT |
+| `mdast-util-mdx-expression@2.0.1` | MIT |
+| `mdast-util-mdx-jsx@3.2.2` | MIT |
+| `mdast-util-mdxjs-esm@2.0.1` | MIT |
+| `mdast-util-phrasing@4.1.0` | MIT |
+| `mdast-util-to-hast@13.2.2` | MIT |
+| `mdast-util-to-markdown@2.2.4` | MIT |
+| `mdast-util-to-string@4.0.0` | MIT |
+| `micromark-core-commonmark@2.0.4` | MIT |
+| `micromark-extension-gfm-autolink-literal@2.1.0` | MIT |
+| `micromark-extension-gfm-footnote@2.1.0` | MIT |
+| `micromark-extension-gfm-strikethrough@2.1.0` | MIT |
+| `micromark-extension-gfm-table@2.1.2` | MIT |
+| `micromark-extension-gfm-tagfilter@2.0.0` | MIT |
+| `micromark-extension-gfm-task-list-item@2.1.0` | MIT |
+| `micromark-extension-gfm@3.0.0` | MIT |
+| `micromark-factory-destination@2.0.1` | MIT |
+| `micromark-factory-label@2.0.1` | MIT |
+| `micromark-factory-space@2.1.0` | MIT |
+| `micromark-factory-title@2.0.1` | MIT |
+| `micromark-factory-whitespace@2.0.1` | MIT |
+| `micromark-util-character@2.1.1` | MIT |
+| `micromark-util-chunked@2.0.1` | MIT |
+| `micromark-util-classify-character@2.0.1` | MIT |
+| `micromark-util-combine-extensions@2.0.1` | MIT |
+| `micromark-util-decode-numeric-character-reference@2.0.2` | MIT |
+| `micromark-util-decode-string@2.0.1` | MIT |
+| `micromark-util-edit-map@1.0.0` | MIT |
+| `micromark-util-encode@2.0.1` | MIT |
+| `micromark-util-html-tag-name@2.0.1` | MIT |
+| `micromark-util-normalize-identifier@2.0.1` | MIT |
+| `micromark-util-resolve-all@2.0.1` | MIT |
+| `micromark-util-sanitize-uri@2.0.1` | MIT |
+| `micromark-util-subtokenize@2.1.0` | MIT |
+| `micromark-util-symbol@2.0.1` | MIT |
+| `micromark-util-types@2.0.3` | MIT |
+| `micromark@4.0.3` | MIT |
+| `parse-entities@4.0.2` | MIT |
+| `property-information@7.2.0` | MIT |
+| `react-dom@18.3.1` | MIT |
+| `react-markdown@10.1.0` | MIT |
+| `react@18.3.1` | MIT |
+| `refractor@5.0.0` | MIT |
+| `remark-gfm@4.0.1` | MIT |
+| `remark-parse@11.0.0` | MIT |
+| `remark-rehype@11.1.2` | MIT |
+| `remark-stringify@11.0.0` | MIT |
+| `rw@1.3.3` | BSD-3-Clause |
+| `safer-buffer@2.1.2` | MIT |
+| `scheduler@0.23.2` | MIT |
+| `space-separated-tokens@2.0.2` | MIT |
+| `string-width@7.2.0` | MIT |
+| `string-width@8.3.0` | MIT |
+| `stringify-entities@4.0.5` | MIT |
+| `strip-ansi@7.2.0` | MIT |
+| `style-to-object@2.0.2` | MIT |
+| `trim-lines@3.0.1` | MIT |
+| `trough@2.2.0` | MIT |
+| `tslib@2.8.1` | 0BSD |
+| `unified@11.0.5` | MIT |
+| `unist-util-is@6.0.1` | MIT |
+| `unist-util-position@5.0.0` | MIT |
+| `unist-util-stringify-position@4.0.0` | MIT |
+| `unist-util-visit-parents@6.1.0` | MIT |
+| `unist-util-visit@5.2.0` | MIT |
+| `vega-typings@2.3.5` | BSD-3-Clause |
+| `vfile-message@4.0.4` | MIT |
+| `vfile@6.0.3` | MIT |
+| `wrap-ansi@9.0.2` | MIT |
+| `y18n@5.0.8` | ISC |
+| `yargs-parser@22.0.1` | ISC |
+| `yargs@18.2.1` | MIT |
+| `zwitch@2.0.4` | MIT |
+
+<!-- End of the written list. -->

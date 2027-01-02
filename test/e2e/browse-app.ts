@@ -16,10 +16,16 @@ const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const json = (value: unknown) => new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json' } });
 const prices: Record<string, [string, number]> = { eco: ['Economy', 38.5], cmp: ['Compact', 44], suv: ['Standard SUV', 71.25] };
 
+const served = new Set<string>();
+
 async function serve(request: Request) {
   const url = new URL(request.url);
+  served.add(url.host);
   if (url.host !== site) return new Response('Not here', { status: 404 });
   if (url.pathname === '/') return new Response(await readFile(join(folder, 'index.html')), { headers: { 'content-type': 'text/html' } });
+  if (url.pathname === '/reach') return new Response('<!doctype html><title>Reach</title><main id="result">Waiting</main><script>'
+    + 'fetch("https://" + new URLSearchParams(location.search).get("host") + "/", { mode: "no-cors" })'
+    + '.then(() => "reached", () => "blocked").then(text => { document.getElementById("result").textContent = "Result: " + text; })</script>', { headers: { 'content-type': 'text/html' } });
   if (url.pathname === '/chart') {
     const chart = '<!doctype html><body style="background:#75481a"><h1>Quarterly usage</h1>'
       + '<img alt="Chart" src="/graphic.svg" onload="document.title = &quot;Loaded chart&quot;">';
@@ -92,6 +98,23 @@ async function checkReview(png: Buffer) {
   } finally { preview.clear(); owner.destroy(); }
 }
 
+/** A VPN answers every lookup with a stand-in address, so the real one decides, for the page and for what the page asks for. */
+async function behindVpn() {
+  const home = 'printer.sunline.example', asked: string[] = [];
+  browseTestHooks.lookup = async () => [{ address: '198.18.0.9' }];
+  browseTestHooks.real = async host => { asked.push(host); return [host === home ? '192.168.1.20' : '203.0.113.10']; };
+  try {
+    const page = await openPage('vpn-test', 'https://' + site + '/reach?host=' + home);
+    assert.match(page.text, /Result: blocked/, 'A page can not reach a device at home');
+    assert.deepEqual([...new Set(asked)], [site, home]);
+    assert.ok(!served.has(home), 'The request never leaves the browser');
+    await assert.rejects(openPage('vpn-test', 'https://' + home + '/'), /this computer or your local network/);
+    await assert.rejects(openPage('vpn-test', 'http://' + site + '/'), /only https pages/);
+    await assert.rejects(openPage('vpn-test', 'https://198.18.0.9/'), /this computer or your local network/);
+    console.log('Behind a VPN with stand-in addresses: public page opened, device at home blocked.');
+  } finally { closePages('vpn-test'); delete browseTestHooks.real; }
+}
+
 async function run() {
   browseTestHooks.lookup = async host => { assert.equal(host, site); return [{ address: '203.0.113.10' }]; };
   browseTestHooks.prepare = session => session.protocol.handle('https', serve);
@@ -111,6 +134,9 @@ async function run() {
     await Promise.resolve();
     assert.equal(openedPage(owner), undefined);
   }
+  browseTestHooks.lookup = lookup;
+
+  await behindVpn();
   browseTestHooks.lookup = lookup;
 
   const chart = await openPage(owner, 'https://' + site + '/chart');

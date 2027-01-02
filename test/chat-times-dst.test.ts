@@ -3,7 +3,8 @@ import { chatTime } from '../src/ui/chat-times';
 
 // In its own file: once a time zone is set, removing it again does not bring the PC's own zone back everywhere.
 vi.stubEnv('TZ', 'America/Los_Angeles');
-afterAll(() => vi.unstubAllEnvs());
+vi.stubGlobal('navigator', { language: 'en-GB' });
+afterAll(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe('chat times when clocks change', () => {
   it('uses the preceding local date when clocks move forward', () => {

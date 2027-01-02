@@ -1,12 +1,42 @@
 import { recommendedOllamaModel, type OllamaProgress, type OllamaStatus } from '../shared';
 import { responseReader } from './response-reader';
-import { installedCli } from './installed-cli';
+import { spawn } from 'node:child_process';
+import { dirname } from 'node:path';
+import { cliEnvironment, installedCli } from './installed-cli';
 import { probeLocalModels } from './provider';
 
 export async function ollamaStatus(fetcher = fetch, find = installedCli): Promise<OllamaStatus> {
   // A reachable server is conclusive, even if the GUI installer hasn't updated our PATH.
   try { return { state: 'running', models: await probeLocalModels('ollama', fetcher) }; }
   catch { return { state: await find('ollama') ? 'stopped' : 'missing', models: [] }; }
+}
+
+const notStarted = 'Orbit couldn’t start Ollama. Open Ollama yourself, then try again.';
+let starting: Promise<OllamaStatus> | undefined;
+
+/** Runs `ollama serve` from the installed program and waits until it answers. It keeps running after Orbit closes, like Ollama's own app. */
+export function startOllama(fetcher = fetch, find = installedCli, run: typeof spawn = spawn, waitMs = 20_000): Promise<OllamaStatus> {
+  return starting ??= (async () => {
+    const now = await ollamaStatus(fetcher, find);
+    const cli = now.state === 'stopped' ? await find('ollama') : undefined;
+    if (!cli) return now;
+    // The owner's own settings decide where the models are and which graphics card to use.
+    const own = Object.entries(process.env).filter(([name]) => /^(?:OLLAMA|CUDA|HIP|ROCR|HSA)_/i.test(name));
+    const child = run(cli.executable, [...cli.prefix, 'serve'], { cwd: dirname(cli.executable), detached: true, windowsHide: true, stdio: 'ignore',
+      env: { ...cliEnvironment(), ...Object.fromEntries(own) } });
+    let ended = false;
+    child.once('error', () => { ended = true; });
+    child.once('exit', () => { ended = true; });
+    child.unref();
+    for (const until = Date.now() + waitMs; Date.now() < until;) {
+      const last = ended;
+      const status = await ollamaStatus(fetcher, find);
+      if (status.state === 'running') return status;
+      if (last) break;
+      await new Promise(done => setTimeout(done, 300));
+    }
+    throw new Error(notStarted);
+  })().finally(() => { starting = undefined; });
 }
 
 const failed = 'Ollama couldn’t download the model. Check your connection and free disk space, then try again.';

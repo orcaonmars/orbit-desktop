@@ -14,6 +14,12 @@ export async function stageRegion<T>(signal: AbortSignal, pixels: Buffer, work: 
   }
   if (signal.aborted) { await work.remove(file); return; }
   work.stage(file);
-  await work.open();
-  if (!signal.aborted && work.current(file)) work.show(file);
+  try {
+    await work.open();
+    if (!signal.aborted && work.current(file)) work.show(file);
+  } catch (error) {
+    // An unseen screenshot is not a draft the owner chose to keep.
+    if (work.current(file)) await work.clear();
+    throw error;
+  }
 }

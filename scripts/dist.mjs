@@ -51,6 +51,7 @@ try {
   await mkdir(join(app, 'dist', 'ui'), { recursive: true });
   await cp('dist/ui/orbit.ico', join(app, 'dist', 'ui', 'orbit.ico'));
   await copyReleaseNotices(app, version);
+  await cp('LICENSE', join(app, 'LICENSE'));
 
   const windows = process.env.SystemRoot ?? 'C:\\Windows';
   const compiler = join(windows, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');

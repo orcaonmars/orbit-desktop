@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Automation;
@@ -125,25 +127,76 @@ internal static partial class Drive {
             default: throw new InvalidOperationException();
         }
     }
+    static readonly Dictionary<string, ushort> ChordKeys = new Dictionary<string, ushort> {
+        {"Left",37}, {"Right",39}, {"Up",38}, {"Down",40}, {"Home",36}, {"End",35}, {"PageUp",33}, {"PageDown",34},
+        {"Tab",9}, {"Enter",13}, {"Delete",46}, {"Backspace",8}, {"Space",32}, {"Escape",27}
+    };
+    /// The keys of one combination, or null. The same rule as isChord in planner.ts: no Windows key, no other window, no Ctrl with Alt, no pasting, no F8.
+    internal static ushort[] Chord(string name) {
+        var match = Regex.Match(name, @"^(Ctrl\+)?(Alt\+)?(Shift\+)?([A-Z0-9]|F(?:[1-79]|1[0-2])|[A-Z][A-Za-z]+)\z", RegexOptions.CultureInvariant);
+        if (!match.Success) return null;
+        bool ctrl = match.Groups[1].Success, alt = match.Groups[2].Success, shift = match.Groups[3].Success;
+        string key = match.Groups[4].Value;
+        bool letter = key.Length == 1, function = !letter && key[0] == 'F';
+        ushort code = 0;
+        if (letter) code = key[0];
+        else if (function) { if (key[1] > '9') return null; code = (ushort)(111 + Int32.Parse(key.Substring(1))); }
+        else if (!ChordKeys.TryGetValue(key, out code)) return null;
+        if (ctrl && alt || (ctrl || alt) && key == "Escape" || alt && (key == "Tab" || key == "Space") || ctrl && key == "V") return null;
+        if (!function && key != "Delete" && key != "Backspace" && key != "Escape"
+            && !(ctrl || alt || shift && !letter && key != "Space")) return null;
+        var keys = new List<ushort>();
+        if (ctrl) keys.Add(17);
+        if (alt) keys.Add(18);
+        if (shift) keys.Add(16);
+        keys.Add(code);
+        return keys.ToArray();
+    }
+    // Arrows, Home, End, Page Up, Page Down and Delete. Without this mark Windows takes them for the number pad, and Shift gets lost.
+    static uint Extended(ushort key) { return key >= 33 && key <= 40 || key == 46 ? 1u : 0u; }
     static void PressView(ushort[] keys) {
         var events = new Input[keys.Length * 2];
         for (int i = 0; i < keys.Length; i++) {
-            events[i] = new Input { type = 1, key = keys[i], keyTag = Tag };
-            events[events.Length - 1 - i] = new Input { type = 1, key = keys[i], keyFlags = 2, keyTag = Tag };
+            events[i] = new Input { type = 1, key = keys[i], keyFlags = Extended(keys[i]), keyTag = Tag };
+            events[events.Length - 1 - i] = new Input { type = 1, key = keys[i], keyFlags = 2 | Extended(keys[i]), keyTag = Tag };
         }
         Ready();
         // In one piece, so no key can stay down.
         Require(!paused && GetForegroundWindow() == window && SendInput((uint)events.Length, events, 40) == events.Length);
     }
 
-    /// Opens one program from the Start menu's own list, by the exact name or program file on the person's "Only these apps" list.
-    static void OpenApp(string name) {
+    /// Opens one program from the Start menu's own list, by the exact name or program file the person wrote. Without `open` it only says whether there is one.
+    static void OpenApp(string name, string command) {
         Require(Regex.IsMatch(name, @"^[\p{L}\p{N} _.()&+-]{1,60}\z"));
         Desktop();
         string id = StartEntry(name, StartMenu());
+        if (command == "--find-app") { Emit(new { found = id != null }); return; }
         Require(id != null);
+        if (command == "--front-app") {
+            var window = GetForegroundWindow(); int owner;
+            Require(window != IntPtr.Zero);
+            Require(GetWindowThreadProcessId(window, out owner) != 0);
+            int pid = ContentProcess(window, owner);
+            string exe = Identify(pid)[1];
+            using (var process = Process.GetProcessById(pid)) {
+                string identity = process.MainModule.FileName;
+                if (!Path.IsPathRooted(id)) {
+                    var appId = new StringBuilder(512); int length = appId.Capacity;
+                    identity = GetApplicationUserModelId(process.Handle, ref length, appId) == 0 ? appId.ToString() : null;
+                }
+                // The exact Start entry, never the caption or just the most recently focused program.
+                Emit(new { exe = GetForegroundWindow() == window && SameOpenedTarget(id, identity) ? exe : "" });
+            }
+            return;
+        }
+        Require(command == "--open-app");
         using (Process.Start(new ProcessStartInfo("explorer.exe", "\"shell:AppsFolder\\" + id + "\"") { UseShellExecute = false })) { }
         Emit(new { opened = true });
+    }
+    [DllImport("kernel32", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern int GetApplicationUserModelId(IntPtr process, ref int length, StringBuilder id);
+    internal static bool SameOpenedTarget(string expected, string observed) {
+        return !String.IsNullOrEmpty(expected) && String.Equals(expected, observed, StringComparison.OrdinalIgnoreCase);
     }
     static List<KeyValuePair<string, string>> StartMenu() {
         var list = new List<KeyValuePair<string, string>>();

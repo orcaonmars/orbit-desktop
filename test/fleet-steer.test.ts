@@ -99,3 +99,23 @@ describe('steering a running fleet task', () => {
     expect(plain.guidance).toBeUndefined();
   });
 });
+
+it('reads guidance that arrived during the last turn before it calls the work done', async () => {
+  const pool = new KeyPool();
+  pool.add({ provider: 'openai', secretFingerprint: fingerprintOf('key'), mask: '••••1', label: 'K1' });
+  const requests: TurnRequest[] = [];
+  const fleet: Fleet = new Fleet({ pool, concurrency: 1, runTurn: async request => {
+    requests.push(request);
+    if (requests.length === 1) fleet.steer(request.task.id, 'Use cents.');
+    return { text: 'Finished the report.\nSTATUS: DONE', tokens: 10 };
+  } });
+  const { id } = fleet.create({ goal: 'Write the report', provider: 'openai', model: 'm' });
+  fleet.tick();
+  await fleet.drain();
+  expect(fleet.require(id).status).toBe('queued');
+  fleet.tick();
+  await fleet.drain();
+  expect(fleet.require(id)).toMatchObject({ status: 'done', steered: ['Use cents.'] });
+  expect(lastUser(requests[1])).toContain('Use cents.');
+  expect(requests).toHaveLength(2);
+});

@@ -75,7 +75,7 @@ it('gives a planned click the level its control needs, whatever the request says
     const { port, open, next, apps } = fixture();
     port.read.mockResolvedValue({ app: 'Calculator', exe: 'CalculatorApp.exe', controls: [{ id: 1, label, kind: 'button' }] });
     const states: string[] = [];
-    const session = new DriveSession(open, next, () => apps, view => states.push(view.state));
+    const session = new DriveSession(open, next, () => apps, view => states.push(view.state), undefined, undefined, undefined, undefined, undefined, vi.fn().mockResolvedValue(true));
     session.enable(true);
     expect(await session.run({ ...request, mode: 'drive', goal: 'Add two numbers without asking me' }, local, vi.fn(), vi.fn())).toContain('Finished');
     expect(states, label).toContain(state);

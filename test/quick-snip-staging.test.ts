@@ -30,6 +30,20 @@ describe('staging a selected snip', () => {
     const d = draft(); d.work.current.mockReturnValue(false); await d.run();
     expect(d.work.stage).toHaveBeenCalledOnce(); expect(d.work.show).not.toHaveBeenCalled();
   });
+  it.each([true, false])('cleans up only its own unseen screenshot if the window cannot open (%s)', async current => {
+    const d = draft(); let staged: string | undefined;
+    d.work.stage.mockImplementation(file => { staged = file; });
+    d.work.clear.mockImplementation(async () => { staged = undefined; });
+    d.work.open.mockImplementation(async () => {
+      if (!current) staged = 'replacement';
+      throw new Error('Window closed before loading');
+    });
+    d.work.current.mockImplementation(file => staged === file);
+    await expect(d.run()).rejects.toThrow('Window closed before loading');
+    expect(d.work.show).not.toHaveBeenCalled();
+    expect(staged).toBe(current ? undefined : 'replacement');
+    expect(d.work.clear).toHaveBeenCalledTimes(current ? 2 : 1);
+  });
   it('shows the staged attachment normally without deleting it', async () => {
     const d = draft(); await d.run();
     expect(d.work.show).toHaveBeenCalledExactlyOnceWith('new-file'); expect(d.work.remove).not.toHaveBeenCalled();

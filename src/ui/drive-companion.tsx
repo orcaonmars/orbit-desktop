@@ -1,6 +1,7 @@
 import * as en from './locales/en';
 import { message as uiText } from './locale';
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { FullAutoLabel } from './drive-full-auto';
 import { companionText, type DriveView } from '../drive-types';
 import { defaultAccent } from '../shared';
 import { Icon, Mark } from './visuals';
@@ -35,7 +36,7 @@ export function DrivePill({ view }: { view: DriveView }) {
     onPointerLeave: () => void window.orbit.driveCompanionHover(false, true) };
   return <section className={'drive-pill' + (paused ? ' paused' : '')} aria-label={uiText(en.drive)}>
     <Mark size={18}/>
-    <strong>{uiText(paused ? en.paused : en.drive_using_your_pc)}</strong>
+    <strong>{view.fullAuto ? <FullAutoLabel/> : uiText(paused ? en.paused : en.drive_using_your_pc)}</strong>
     <button type="button" {...buttons} aria-disabled={paused}
       onClick={() => { if (!paused) void window.orbit.driveControl('pause', id); }}>{uiText(en.pause)}</button>
     <button type="button" {...buttons} onClick={() => void window.orbit.driveStop()}>
@@ -65,6 +66,7 @@ export function DrivePanel({ view }: { view: DriveView }) {
     <header>
       <Mark size={18} orbiting={text.working}/>
       <strong>{text.title}</strong>
+      {view.fullAuto && <span className="drive-companion-badge"><FullAutoLabel/></span>}
       {view.preview && <span className="drive-companion-badge">{uiText(en.preview)}</span>}
       {/* A session that can send input has Pause and Stop in the pill. */}
       {text.working && (view.preview || id === undefined) && <button type="button" className="drive-companion-stop" aria-label={uiText(en.stop_drive)} {...buttons}
