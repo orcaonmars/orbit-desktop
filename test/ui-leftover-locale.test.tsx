@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Connection } from '../src/shared';
+import type { Connection, Project, Thread } from '../src/shared';
 import { relayTarget, type RelayRoute } from '../src/relay';
 import { chooseLanguage } from '../src/ui/locale';
+import { ArchivedChats } from '../src/ui/personal';
+import { ProjectPage } from '../src/ui/projects';
+import { speakable } from '../src/ui/speech';
 import { SummaryNotice } from '../src/ui/agent-panels';
 import { BranchArrows } from '../src/ui/message-actions';
 import RelaySettings from '../src/ui/relay-settings';
@@ -90,4 +93,21 @@ describe.each([
     expect(html).toContain('Demo read error');
     expect(html).toContain('收据 {0}.txt');
   });
+});
+
+it.each([['en', 'New chat', 'New task', 'Trip'], ['zh-CN', '新对话', '新建任务', 'Trip']] as const)('shows a chat without a name in %s', async (language, chat, task, own) => {
+  await useLanguage(language);
+  const chats = ['New chat', 'New task', 'Trip'].map((title, index): Thread => ({ id: String(index), title, mode: 'chat', created: 1, updated: 1, messages: [] }));
+  const project: Project = { id: 'p', name: 'Museum', color: 'stone', instructions: '', files: [], created: 1, updated: 1 };
+  for (const html of [renderToStaticMarkup(<ArchivedChats chats={chats} unarchive={noop as never} remove={noop}/>),
+    renderToStaticMarkup(<ProjectPage project={project} chats={chats} update={noop} openChat={noop} openFile={noop as never} deleteProject={noop as never}/>)]) {
+    for (const title of [chat, task, own]) expect(html).toContain('>' + title + '<');
+  }
+});
+
+it('reads aloud in Chinese what it leaves out', async () => {
+  await useLanguage('zh-CN');
+  const text = speakable('看这里：\n\n```js\n1\n```\n\n| a |\n|---|\n| b |');
+  expect(text).toContain('代码块已略过');
+  expect(text).toContain('表格已略过');
 });

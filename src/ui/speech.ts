@@ -1,3 +1,5 @@
+import * as en from './locales/en';
+import { message as uiText } from './locale';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
@@ -7,8 +9,8 @@ const parser = unified().use(remarkParse).use(remarkGfm);
 type SpeechNode = Root | RootContent | { type: 'listItem'; children: RootContent[] };
 
 function readNode(node: SpeechNode): string {
-  if (node.type === 'code') return 'code block omitted';
-  if (node.type === 'table') return 'table omitted';
+  if (node.type === 'code') return uiText(en.speech_code_omitted);
+  if (node.type === 'table') return uiText(en.speech_table_omitted);
   if (node.type === 'text' || node.type === 'inlineCode') return node.value;
   if (node.type === 'image' || node.type === 'imageReference') return node.alt ?? '';
   if (node.type === 'break') return ' ';

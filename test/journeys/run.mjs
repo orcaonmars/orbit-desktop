@@ -183,6 +183,22 @@ const journeys = {
     await visible(page.getByText(/Nothing answered at/).first());
     await visible(page.locator('#message-box'));
   },
+  'setup in Chinese starts with a Chinese message in a Chinese chat': async ({ page, provider }) => {
+    await connect(page, provider.url);
+    await button(page, 'Settings').click();
+    await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-CN');
+    await button(page, '重新运行设置向导').click();
+    await page.locator('[data-route="key"]').click();
+    await page.locator('[data-provider]').selectOption('custom');
+    await page.getByRole('textbox', { name: '基础 URL', exact: true }).fill(provider.url);
+    await page.getByRole('textbox', { name: '模型 ID', exact: true }).fill(model);
+    await button(page, '测试模型').click();
+    await button(page, '开始对话').click();
+    await page.waitForFunction(() => document.querySelector('#message-box')?.value.startsWith('帮我规划一个小项目'));
+    await page.locator('#message-box').fill('slow');
+    await button(page, '发送消息').click();
+    await visible(page.locator('.chat-history-title[aria-current]').getByText('新对话', { exact: true }));
+  },
 };
 
 await rm(results, { recursive: true, force: true });

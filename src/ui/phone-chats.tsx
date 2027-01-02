@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { interfaceLanguage, message as uiText } from './locale';
+import { chatTitle, interfaceLanguage, message as uiText } from './locale';
 import { Note } from './text';
 import { useEffect, useRef, useState } from 'react';
 import type { PhoneChat, Reply } from '../shared';
@@ -56,7 +56,7 @@ export function PhoneChats({ on, busy, change }: { on: boolean; busy: boolean; c
           const { checked } = event.target;
           setSaving(true);
           void load(() => window.orbit.phoneSyncChat(chat.id, checked)).finally(() => setSaving(false));
-        }}/>{chat.title}</label>
+        }}/>{chatTitle(chat.title)}</label>
         {chat.tooLong && <span className="muted">{uiText(en.phone_chats_problem_long)}</span>}</span>
         <span className="muted">{new Date(chat.updated).toLocaleDateString(interfaceLanguage() === 'zh-CN' ? 'zh-CN' : undefined)}</span></li>)}</ul>
       <p className="muted" role="status">{!list.found ? uiText(en.phone_chats_no_match) : list.found > list.chats.length ? uiText(en.phone_chats_more, list.chats.length, list.found) : ''}</p>
