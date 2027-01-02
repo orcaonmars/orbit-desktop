@@ -500,7 +500,15 @@ let phoneHost: PhoneHost | undefined;
 const phoneDriven = new Map<string, PhoneAction>();
 /** Tasks with Full access. Only this window sets it, it is never saved, and work the phone started still asks. */
 export const fullAccess = new Set<string>();
-const hasFullAccess = (thread: Thread) => fullAccess.has(thread.id) && !phoneDriven.has(thread.id);
+/** Tasks whose current run took a message the phone had queued, also when this window sent it or the work began here. */
+const phoneWords = new Set<string>();
+const forPhone = (thread: Thread) => phoneDriven.has(thread.id) || phoneWords.has(thread.id);
+const hasFullAccess = (thread: Thread) => fullAccess.has(thread.id) && !forPhone(thread);
+/** A waiting message leaves the queue for the chat. One from the phone makes the rest of the run ask. */
+export function takeQueued(thread: Thread, text: string) {
+  if (thread.queuedByPhone?.includes(text.trim())) phoneWords.add(thread.id);
+  takeFollowUp(thread, text);
+}
 /** Commands the owner allowed for a project. Work the phone started asks anyway. */
 export const grants = new Grants(tellAllowed);
 const allowedNow = (): Allowed => ({ grants: grants.list(), offers: Object.entries(state.editCounts ?? {}).filter(([, count]) => count === offerAfter).map(([id]) => id),
@@ -1350,7 +1358,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         }
         // Only Full access and a command the owner allowed for this project run unseen. A saved permission never does.
         const command = String(step.params.command);
-        const granted = () => !step.network && !phoneDriven.has(thread.id) && grantScope(command, step.risks) !== undefined && grants.use(thread.workspaceId, command);
+        const granted = () => !step.network && !forPhone(thread) && grantScope(command, step.risks) !== undefined && grants.use(thread.workspaceId, command);
         if (step.status === 'blocked') return 'refused';
         if (guard.review || !(policy === 'allow' ? runsUnseen(command, step.risks) : granted())) return 'stop';
         window?.webContents.send('orbit:command', { threadId: thread.id, delta: '', command: step.params.command });
@@ -1458,7 +1466,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         const additions = await taskWorkspace(thread).then(scope => mentionedText(scope, next)).catch(() => []);
         // It may have been taken back while its files were read.
         if (!signal.aborted && nextFollowUp(thread) === next) {
-          takeFollowUp(thread, next);
+          takeQueued(thread, next);
           appendTurn(thread, { id: randomUUID(), role: 'user', text: [next, ...additions].join('\n\n'), status: 'done' });
           thread.updated = Date.now();
           thread.finished = false;
@@ -1724,6 +1732,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
     writer.dispose();
     budget.dispose();
     streams.delete(thread.id);
+    phoneWords.delete(thread.id);
   }
   return thread;
 }
@@ -3906,7 +3915,7 @@ async function sendMessage(thread: Thread, input: unknown, value?: unknown, sour
     checkUploadBudget(uploadsForReply([...thread.messages, message], selected));
     if (!thread.messages.length) thread.title = (text.split(/\r?\n/)[0] || attachments[0]?.name || 'New chat').slice(0, 54);
     uploads.commit(attachments);
-    if (options?.fromQueue === true) takeFollowUp(thread, text); else sentByHand(thread, text);
+    if (options?.fromQueue === true) takeQueued(thread, text); else sentByHand(thread, text);
     appendTurn(thread, message);
     thread.updated = Date.now();
     thread.finished = false;
@@ -3916,7 +3925,7 @@ async function sendMessage(thread: Thread, input: unknown, value?: unknown, sour
       (state.relay.auto || options?.reviewRelay === true && options.fromQueue === undefined) && options?.uploadConfirmation === undefined && !attachments.length && !files.length
       ? relayAccess(thread) : undefined;
     return await respond(thread, connection, undefined, emitStream, undefined, { relay });
-  } finally { sending.delete(thread.id); }
+  } finally { sending.delete(thread.id); phoneWords.delete(thread.id); }
 }
 
 const contentTypes: Record<string, string> = {
