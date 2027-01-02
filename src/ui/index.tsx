@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedChatExportIssue, translatedIssue, translatedWatch } from './locale';
+import { chatTitle, localizedUploadReview, message as uiText, startLocale, subscribeLocale, translatedChatExportIssue, translatedIssue, translatedWatch } from './locale';
 import { rich } from './text';
 import { afterRelayEdit } from '../relay-edit';
 import type { RelayReceipt } from '../relay';
@@ -933,7 +933,7 @@ function App() {
       // Use the normal new-chat path to preserve drafts in other conversations.
       // The example is editable renderer state, not a message or a queued follow-up.
       const chat = await newThread('chat');
-      if (chat) setDraft('Help me plan a small project. Ask me three questions, then suggest a first step.');
+      if (chat) setDraft(uiText(en.first_message));
     }
     setSetup(false);
     setView(next ?? 'thread');
@@ -1031,7 +1031,7 @@ function App() {
     if (name === 'act') { if (planReady) await startAct(); else if (inTask && thread?.workspace) await changeMode('act'); else setStatus(uiText(en.mode_act_needs_folder)); return true; }
     if (name === 'controls') { if (thread || await newThread('chat')) setControlsOpen(true); return true; }
     if (name === 'status') {
-      setStatus([mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model || 'No model',
+      setStatus([mode === 'plan' && thread?.options?.plan || thread?.model || connection?.model || uiText(en.no_model_selected),
         thread?.usedTokens ? uiText(en.l10n_0_tokens_used, thread.usedTokens.toLocaleString()) : uiText(en.l10n_no_usage_reported),
         ...(thread ? chatTimes(thread) : []),
         connection?.contextTokens ? uiText(en.l10n_0_context_limit, connection.contextTokens.toLocaleString()) : ''].filter(Boolean).join(' · '));
@@ -1949,7 +1949,7 @@ function App() {
                 if (menu.contains(event.target as Node)) return;
                 event.preventDefault(); menu.open = true;
               }}>
-              <button className="chat-history-title" title={item.title} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => openChat(item.id)}>{item.title}</button>
+              <button className="chat-history-title" title={chatTitle(item.title)} aria-current={item.id === active && view === 'thread' ? 'page' : undefined} onClick={() => openChat(item.id)}>{chatTitle(item.title)}</button>
               <details className="thread-actions" name="chat-actions" onToggle={event => {
                 const target = event.currentTarget;
                 setChatMenu(previous => target.open ? target : previous === target ? undefined : previous);
@@ -2107,7 +2107,7 @@ function App() {
             : <div className="messages" role="log" aria-label={uiText(en.messages)} aria-relevant="additions"
               aria-busy={Boolean(visiblePending)} key={active} onContextMenu={openMessageMenu}
               data-photo-result={!visiblePending && visibleMessages.at(-1)?.photoBatch ? '' : undefined}>
-              <h1 className="visually-hidden">{thread?.title || uiText(en.chat)}</h1>
+              <h1 className="visually-hidden">{thread?.title ? chatTitle(thread.title) : uiText(en.chat)}</h1>
               {historyStart > 0 && <button type="button" className="secondary earlier-messages" onClick={showOlder}>{uiText(en.show_earlier_messages)}</button>}
               {paintedMessages.map(message => message.notice === 'summary'
                 ? <SummaryNotice key={message.id} text={message.text} originals={summarizedTo >= 0 && !visibleMessages[summarizedTo]!.notice ? { shown: originals, toggle: () => active && setHistory({ id: active, count: originals ? 60 : Math.max(historyCount, 120), originals: !originals }) } : undefined}/>

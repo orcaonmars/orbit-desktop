@@ -106,6 +106,11 @@ export function message(english: English, ...args: readonly unknown[]): string {
   return interpolate(language === 'zh-CN' ? chinese?.default[english] ?? english : english, args);
 }
 
+/** A chat or task without a name of its own is saved under its English one. */
+export function chatTitle(title: string): string {
+  return title === 'New chat' || title === 'New task' ? message(title) : title;
+}
+
 /** Match only our completed error templates; unknown provider diagnostics stay verbatim. */
 export function translatedIssue(original: string, provider = 'the model server'): string {
   return language === 'zh-CN' ? chinese?.localizeIssue(original, provider, interpolate) ?? original : original;

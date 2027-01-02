@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { chatTitle, message as uiText } from './locale';
 import { useRef, useState } from 'react';
 import { accentNames, projectColors, uploadAccept, type Attachment, type Project, type ProjectColor, type Thread } from '../shared';
 import { AttachmentList, prepareUpload } from './uploads';
@@ -93,7 +93,7 @@ export function ProjectPage({ project, chats, update, openChat, openFile, delete
     </section>
     <section className="setting-card">
       <div className="project-section"><h2>{uiText(en.chats)}</h2></div>
-      {chats.map(chat => <button type="button" className="sidebar-row" key={chat.id} onClick={() => openChat(chat.id)}>{chat.title}</button>)}
+      {chats.map(chat => <button type="button" className="sidebar-row" key={chat.id} onClick={() => openChat(chat.id)}>{chatTitle(chat.title)}</button>)}
       {!chats.length && <p className="muted">{uiText(en.no_chats_in_this_project_yet_choose_move_to)}</p>}
     </section>
   </section>;

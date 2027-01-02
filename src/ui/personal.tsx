@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { chatTitle, message as uiText } from './locale';
 import { useState } from 'react';
 import type { AppData, MemoryItem, PersonalSettings, Thread } from '../shared';
 import { Icon } from './visuals';
@@ -93,9 +93,9 @@ export function ArchivedChats({ chats, unarchive, remove }: {
     <h2 id="settings-archive">{uiText(en.archived_chats)}</h2></div>
     {busy && <p className="muted" role="status">{uiText(en.restoring_chat)}</p>}
     {error && <ErrorNote error={error}/>}
-    {chats.map(chat => <div className="archived-chat" key={chat.id}><span>{chat.title}</span>
-      <button type="button" className="secondary" aria-label={uiText(en.l10n_unarchive_chat_0, itemName(chat.title))} disabled={busy} onClick={() => void restore(chat)}>{uiText(en.unarchive)}</button>
-      <button type="button" className="secondary danger-text" aria-label={uiText(en.l10n_delete_chat_0, itemName(chat.title))} disabled={busy} onClick={() => remove(chat)}>{uiText(en.msg_delete)}</button>
+    {chats.map(chat => <div className="archived-chat" key={chat.id}><span>{chatTitle(chat.title)}</span>
+      <button type="button" className="secondary" aria-label={uiText(en.l10n_unarchive_chat_0, itemName(chatTitle(chat.title)))} disabled={busy} onClick={() => void restore(chat)}>{uiText(en.unarchive)}</button>
+      <button type="button" className="secondary danger-text" aria-label={uiText(en.l10n_delete_chat_0, itemName(chatTitle(chat.title)))} disabled={busy} onClick={() => remove(chat)}>{uiText(en.msg_delete)}</button>
     </div>)}
     {!chats.length && <p className="muted">{uiText(en.no_archived_chats_choose_archive_in_a_chat_s)}</p>}
   </section>;

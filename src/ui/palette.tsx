@@ -1,5 +1,5 @@
 import * as en from './locales/en';
-import { message as uiText } from './locale';
+import { chatTitle, message as uiText } from './locale';
 import { useEffect, useRef, useState } from 'react';
 import { chatSearch, resumeMatches, type ChatMatch } from './chat-search';
 import type { Thread } from '../shared';
@@ -32,7 +32,7 @@ export function Palette({ actions, chats, openChat, renameChat, close, resume }:
   const matches = onlySessions ? resumeMatches(chats, query) : chatSearch(chats, query);
   const commands = onlySessions ? [] : findActions(actions, query).map(({ item, alias }) => ({ ...item, alias }));
   const list: (PaletteAction & { id?: string; alias?: string; snippet?: ChatMatch['snippet'] })[] = [
-    ...matches.map(match => ({ id: match.id, label: match.title, icon: 'chat' as const, snippet: match.snippet,
+    ...matches.map(match => ({ id: match.id, label: chatTitle(match.title), icon: 'chat' as const, snippet: match.snippet,
       run: () => openChat(match), second: renameChat && { label: uiText(en.rename), run: () => renameChat(match.id) } })),
     ...commands,
   ];
