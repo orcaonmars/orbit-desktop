@@ -334,7 +334,7 @@ function Test-HostedInstall {
         New-Item -Path $old -ItemType Directory | Out-Null
         [IO.File]::WriteAllText((Join-Path $old '.orbit-install'), 'Orbit Desktop')
         [IO.File]::WriteAllText((Join-Path $old 'Orbit.exe'), 'previous')
-        New-Item -Path $oldKey | Out-Null
+        New-Item -Path $oldKey -Force | Out-Null
         Set-ItemProperty -LiteralPath $oldKey -Name InstallLocation -Value $old
         Invoke-Package $setup '/S'
         try {

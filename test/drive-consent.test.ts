@@ -154,7 +154,8 @@ it('plans in at most six lines that start with the app, for every mode', () => {
       expect(lines[0]).toContain('Excel');
       expect(lines[0]).toContain('Sort the list');
       expect(lines.join('\n')).not.toMatch(/\{\d\}/);
-      expect(lines.join('\n').includes('https://example.com')).toBe(mode !== 'semantic');
+      if (mode === 'semantic') expect(lines.join('\n')).not.toContain('https://example.com');
+      else expect(lines.join('\n')).toContain('https://example.com');
     }
   }
 });

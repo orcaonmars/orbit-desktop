@@ -153,7 +153,7 @@ it('mixes providers in one run, with each key sent only to its own provider', as
   const workers = requests.filter(item => item.body.tools).map(({ url, body }) => new URL(url).host + ' ' + body.model);
   expect(new Set(workers)).toEqual(new Set(['openrouter.ai openai/gpt-5-mini', '127.0.0.1:1234 local/reader-7b']));
   for (const { url, authorization, key } of requests) {
-    const own = url.includes('openrouter.ai') ? 'router' : url.includes('api.openai.com') ? 'openai' : undefined;
+    const { host } = new URL(url), own = host === 'openrouter.ai' ? 'router' : host === 'api.openai.com' ? 'openai' : undefined;
     const sent = (authorization ?? '') + (key ?? '');
     if (own) expect(sent).toContain('test-' + own); else expect(sent).not.toContain('test-');
   }

@@ -75,7 +75,7 @@ describe('settings sections', () => {
   it('lists every provider in the provider picker and every quick ask shortcut', () => {
     const html = render(defaultData());
     for (const spec of Object.values(presets)) expect(html).toContain('>' + spec.label + '</option>');
-    for (const key of quickKeys) expect(html).toMatch(new RegExp('<option(?: selected="")?>' + key.replace(/\+/g, '\\+') + '</option>'));
+    for (const key of quickKeys) expect(html).toMatch(new RegExp('<option(?: selected="")?>' + key.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&') + '</option>'));
     expect(selectedOption(html, 'Quick ask shortcut<select')).toBe(quickKeys[0]);
   });
 

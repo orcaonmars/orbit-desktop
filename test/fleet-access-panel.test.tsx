@@ -45,7 +45,7 @@ it('shows each worker of a lead run, who bills each model and what nobody knows'
   for (const part of ['US$2.00 for the whole run', 'near US$0.50', 'sets aside the most each reply can cost', 'the price of Ollama · reader before a reply, so its last reply can go past the cap', 'the price of OpenRouter · router before', 'may not learn the cost of Ollama · reader']) expect(cap).toContain(part);
   const models = row(shown, 'Models, and who bills them');
   for (const part of ['OpenAI · gpt-5-mini (Lead). OpenAI bills your API key.', 'devstral (Worker 1).', 'whichever of your 3 API keys', 'local-7b (Worker 2). No bill.', 'reader (No worker in this plan). Unknown.']) {
-    expect(models.replace(/ (?=[.(])/g, ' ').replace(/\s+/g, ' ').replaceAll(' .', '.')).toContain(part);
+    expect(models.replace(/\s+/g, ' ').replaceAll(' .', '.')).toContain(part);
   }
 });
 

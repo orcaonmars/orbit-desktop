@@ -138,6 +138,6 @@ describe('decks and workbooks in a reply', () => {
   it('are made on a page that loads nothing', () => {
     const { body, csp } = documentPage({ format: 'pptx', title: 'A', markdown: '</pre><script>a()</script>', words: { diagram: '', chart: '', formula: '' } }, ['let a']);
     expect(csp).toContain("default-src 'none'");
-    expect(body.match(/<script>/g)).toHaveLength(1);
+    expect(body.match(/<script\b/gi)).toHaveLength(1);
   });
 });
