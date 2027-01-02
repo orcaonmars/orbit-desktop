@@ -30,6 +30,7 @@ import { draftSlot } from '../draft-cache';
 import { createShellWindow } from './window-material';
 import { contextMenu, messageMenu, messageMenuRequest, pictureInAddress } from './context-menu';
 import { checkConversation, checkKeyboard, checkNarrowApproval, largeChat, measureLargeChat, namedButtons, waitFor } from './polish-fixture';
+import { setChatFlag } from './chat-flags';
 import { nextFollowUp, PhoneQueue, saveQueueChange, restoreFollowUps, returnFollowUp, sentByHand, takeFollowUp } from './follow-ups';
 import { restartNote, retryDelayMs } from '../continuity-status';
 import { countWork, runStep } from './run-step';
@@ -2440,12 +2441,8 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
     const thread = findThread(id);
     if (thread.temporary) throw new Error('This temporary chat will not be saved.');
     if (action !== 'pin' && replyBusy(thread)) throw new Error('Stop the current reply before moving or archiving this chat.');
-    if (action === 'pin' || action === 'archive') {
-      if (typeof value !== 'boolean') throw new Error('Choose on or off.');
-      if (action === 'pin') thread.pinned = value;
-      else thread.archived = value;
-      if (value) mcp?.endTask(thread.id);
-    } else if (action === 'project') {
+    if (action === 'pin' || action === 'archive') setChatFlag(thread, action, value, task => mcp?.endTask(task));
+    else if (action === 'project') {
       thread.projectId = value === null ? undefined : findProject(value).id;
     } else throw new Error('Choose a chat action.');
     await persist();
