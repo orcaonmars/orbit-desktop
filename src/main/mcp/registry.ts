@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { describeMcpServer, loadMcpConfig, type McpServerConfig, type McpSession, type McpTool, type McpToolResult } from './client';
 import { createMcpClient } from './http';
 import type { McpToolDescriptor } from './names';
+import { toolDigest } from './allowed';
 import type { McpOAuth } from './oauth';
 import { RunningServers, serverIdleMs, type ServerOwner } from './running';
 
@@ -17,6 +18,8 @@ export interface McpServerStatus {
   transport?: 'stdio' | 'http';
   /** Tool names from the last check, or undefined if the server has not been checked. */
   tools?: string[];
+  /** Tools that were always allowed and now say something else, so Orbit asks first again. Only right after a check. */
+  changed?: string[];
   error?: string;
   /** For an HTTP server that uses OAuth: whether it asked for a sign-in, or Orbit holds one. */
   signIn?: 'needed' | 'signed-in';
@@ -186,6 +189,7 @@ export class McpRegistry {
       tool: tool.name,
       description: tool.description ?? '',
       inputSchema: tool.inputSchema,
+      digest: toolDigest({ description: tool.description ?? '', inputSchema: tool.inputSchema }),
     })));
   }
 

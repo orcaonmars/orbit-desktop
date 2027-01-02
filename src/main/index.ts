@@ -154,7 +154,8 @@ import { enableDialog, listDialog, mergeDialog, pushDialog } from './github/dial
 import { GithubWorks } from './github/work';
 import { agentDialog, environmentDialog, leadApplyDialog, leadPullDialog, leadUndoDialog } from './fleet/lead-apply-dialog';
 import { fleetFixture } from './fleet/fixture';
-import { McpRegistry } from './mcp/registry';
+import { McpRegistry, type McpServerStatus } from './mcp/registry';
+import { recheckTools, rememberTool, toolPermission } from './mcp/allowed';
 import { createMcpClient } from './mcp/http';
 import { McpOAuth, safeEndpoint } from './mcp/oauth';
 import { DeskBridge, type BridgeStatus } from './bridge/server';
@@ -1186,7 +1187,7 @@ export async function respond(thread: Thread, connection: Connection, branch?: R
         return 'stop';
       }
       const external = mcpTool && reviewTool(mcpTool.tool, parseMcpArguments(step.params.arguments),
-        permissionFor({ policy: runtime.data.externalPolicy }, externalKey(mcpTool.server, mcpTool.tool, mcpTool.config)), thread.workspace);
+        toolPermission(runtime.data.externalPolicy, runtime.data.externalAllowed, mcpTool), thread.workspace);
       if (external?.risks.length) step.risks = external.risks;
       const policy = guard.permission(external ? external.permission : stepPermission(thread.options, step.name, Boolean(runtime.data.approveReads), hasFullAccess(thread)));
       try {
@@ -2870,6 +2871,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('externalPolicy', async (key, permission) => {
     const name = expectText(key, 512);
     if (!permissions.some(item => item === permission)) throw new Error('Choose a tool permission.');
+    const tools = mcp ? await mcp.discover().catch(() => []) : [];
     const policy = { ...state.externalPolicy };
     if (permission === 'ask') delete policy[name];
     else {
@@ -2877,6 +2879,7 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
       policy[name] = permission as typeof permissions[number];
     }
     state.externalPolicy = policy;
+    state.externalAllowed = rememberTool(state.externalAllowed, name, permission as typeof permissions[number], tools);
     await persist();
   });
   // Only the main window reaches this. Nothing a phone or a model can ask for leads here.
@@ -3463,8 +3466,18 @@ function handleIpc(leadDrafts: LeadDrafts, manualHistory: ManualFleetHistory, le
   channel('fleetConcurrency', value => requireFleet().setConcurrency(value));
   channel('mcpStatus', () => fixtureMode ? { servers: [{ name: 'Field guide', command: 'guide', tools: ['lookup', 'tides'] },
     { name: 'Team docs', command: 'https://docs.example.com/mcp', transport: 'http', signIn: 'needed', error: 'Team docs needs you to sign in. Choose Sign in in Settings, then approve Orbit in your browser.' }], problems: [] } : requireMcp().status());
-  channel('mcpCheck', (name, revision) => requireMcp().check(expectText(name, 40), expectText(revision, 64)));
-  channel('mcpSignIn', (name, revision) => requireMcp().signIn(expectText(name, 40), expectText(revision, 64)));
+  /** A server that was just checked may describe its tools differently than when the owner allowed them. */
+  async function recheck(server: McpServerStatus): Promise<McpServerStatus> {
+    const tools = (await requireMcp().discover()).filter(tool => tool.server === server.name);
+    const next = recheckTools(state.externalPolicy, state.externalAllowed, tools);
+    if (JSON.stringify(next.allowed) === JSON.stringify(state.externalAllowed ?? {}) && !next.changed.length) return server;
+    state.externalPolicy = next.policy;
+    state.externalAllowed = next.allowed;
+    await persist();
+    return next.changed.length ? { ...server, changed: next.changed } : server;
+  }
+  channel('mcpCheck', async (name, revision) => recheck(await requireMcp().check(expectText(name, 40), expectText(revision, 64))));
+  channel('mcpSignIn', async (name, revision) => recheck(await requireMcp().signIn(expectText(name, 40), expectText(revision, 64))));
   channel('mcpCancelSignIn', name => requireMcp().cancelSignIn(expectText(name, 40)));
   channel('mcpSignOut', name => requireMcp().signOut(expectText(name, 40)));
   channel('compact', (threadId, apart) => summarizeChat(findThread(threadId), apart === true));

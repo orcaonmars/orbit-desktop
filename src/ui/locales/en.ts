@@ -292,6 +292,7 @@ export const file = "File: {0}";
 export const files = "Files";
 export const files_and_folders = "Files and folders";
 export const finish_or_pause_your_work_before_restarting = "Finish or pause your work before restarting.";
+export const mcp_tools_changed = "Changed since you allowed them, so Orbit asks first again: {0}";
 export const finish_signing_in_to_in_your_browser_orbit_checks = "Finish signing in to {0} in your browser. Orbit checks the server when you come back.";
 export const finished = "Finished";
 export const first_choice = "First choice";

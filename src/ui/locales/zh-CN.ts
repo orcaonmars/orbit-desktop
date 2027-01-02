@@ -470,6 +470,7 @@ const catalog = {
   "Files": "文件",
   "Files and folders": "文件和文件夹",
   "Finish or pause your work before restarting.": "重启前请完成或暂停当前工作。",
+  "Changed since you allowed them, so Orbit asks first again: {0}": "以下工具在您允许后有了变化，因此 Orbit 会重新先询问：{0}",
   "Finish signing in to {0} in your browser. Orbit checks the server when you come back.": "请在浏览器中完成 {0} 登录。回到 Orbit 时会检查服务器。",
   "Finished": "已完成",
   "First choice": "首选",
