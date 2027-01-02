@@ -17,7 +17,8 @@ export class QuickWindow {
     if (this.window && !this.window.isDestroyed()) this.window.webContents.send('orbit:' + event, ...values);
   }
 
-  async show(origin: string, fixture: boolean) {
+  async show(origin: string, fixture: boolean, signal?: AbortSignal) {
+    if (signal?.aborted) return;
     if (!this.window) {
       const window = new BrowserWindow({
         width: 640, height: 72, frame: false, show: false, transparent: true, resizable: false,
@@ -42,7 +43,9 @@ export class QuickWindow {
     this.visibility.show();
     this.display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
     this.resize(this.height);
+    const opening = this.window;
     await this.loading;
+    if (signal?.aborted || this.window !== opening) return;
     if (!fixture) { this.window?.show(); this.window?.focus(); }
     this.emit('quickShown');
     return this.window;
