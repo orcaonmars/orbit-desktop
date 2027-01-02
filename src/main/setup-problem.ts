@@ -29,7 +29,7 @@ export const setupEnglish = {
   'setup.reachName': 'Orbit couldn’t find {0}. Check your connection and the address in Settings > Models.',
   'setup.reachProxy': 'A proxy on your network blocked the connection to {0}. Check your proxy settings, then try again.',
   'setup.reachExpired': 'Orbit couldn’t make a secure connection to {0} because its certificate has expired. Check the address in Settings > Models.',
-  'setup.reachUntrusted': 'Orbit couldn’t make a secure connection to {0} because its certificate isn’t trusted. Check the address in Settings > Models, and if your network inspects traffic, its certificate.',
+  'setup.reachUntrusted': 'Orbit couldn’t make a secure connection to {0} because its certificate isn’t trusted. Check the address in Settings > Models, or your network’s certificate.',
   'setup.stopped': 'Stopped.',
   'setup.credentialUnreadable': 'Orbit could not open this saved credential.',
   'setup.credentialLocked': 'Your system could not unlock this saved credential.',
