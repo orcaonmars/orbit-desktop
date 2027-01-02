@@ -37,7 +37,8 @@ export function reviewFullAuto(reading: Reading, action: Action, askEach: boolea
   // A new native complete-context proof is required to widen ordinary Full auto to other apps.
   // A differently cased reserved label or full-width Latin name is ambiguous. Reject it from the new path.
   // Nothing here identifies a program or grants a local exception; that requires the exact verified identity above.
-  if (reading.completeContext !== true || /^(?:notepad|calculator)$/i.test(reading.app)
+  const ambiguousLocalLabel = /^(?:notepad|calculator)$/i.test(reading.app.normalize('NFKD').replace(/[\p{M}\p{Cf}]/gu, '').trim());
+  if (reading.completeContext !== true || ambiguousLocalLabel
       || /[Ａ-Ｚａ-ｚ]/u.test(reading.app)) return locked;
   if (action.op === 'view' || (target && fullOrdinary(target, action)))
     return { ...step, level: 'run' as const, ask: false };

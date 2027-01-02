@@ -1072,5 +1072,61 @@
     "kind": "text field",
     "expected": "key",
     "op": "view"
+  },
+  {
+    "app": "Nótepad",
+    "kind": "text field",
+    "label": "Search",
+    "op": "type",
+    "expected": "key"
+  },
+  {
+    "app": "Nótepad",
+    "kind": "text field",
+    "label": "Search",
+    "op": "view",
+    "expected": "key"
+  },
+  {
+    "app": "Cálculator",
+    "kind": "text field",
+    "label": "Search",
+    "op": "type",
+    "expected": "key"
+  },
+  {
+    "app": "Cálculator",
+    "kind": "text field",
+    "label": "Search",
+    "op": "view",
+    "expected": "key"
+  },
+  {
+    "app": "ᴺᵒᵗᵉᵖᵃᵈ",
+    "kind": "text field",
+    "label": "Search",
+    "op": "type",
+    "expected": "key"
+  },
+  {
+    "app": "ᴺᵒᵗᵉᵖᵃᵈ",
+    "kind": "text field",
+    "label": "Search",
+    "op": "view",
+    "expected": "key"
+  },
+  {
+    "app": "Café Notes",
+    "kind": "text field",
+    "label": "Search",
+    "op": "type",
+    "expected": "run"
+  },
+  {
+    "app": "Café Notes",
+    "kind": "text field",
+    "label": "Search",
+    "op": "view",
+    "expected": "run"
   }
 ]

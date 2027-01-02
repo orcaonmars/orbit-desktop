@@ -249,8 +249,7 @@ internal static partial class Drive {
     }
     // Deny-only. Never transform a display label into a trusted program identity.
     static bool AmbiguousOrdinaryApp() {
-        return String.Equals(app, "Notepad", StringComparison.OrdinalIgnoreCase)
-            || String.Equals(app, "Calculator", StringComparison.OrdinalIgnoreCase)
+        return Regex.IsMatch(Bare(app ?? "").Trim(), @"^(?:notepad|calculator)\z", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
             || Regex.IsMatch(app ?? "", @"[Ａ-Ｚａ-ｚ]");
     }
     internal static int FullViewMinimum(int asked, List<Target> controls, bool completeContext, bool ordinaryFrame = true) {
