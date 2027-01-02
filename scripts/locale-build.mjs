@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 
 // Inline only named English message constants at their own call sites. An unopened
 // page therefore costs no English payload. The optional Chinese table is still lazy.

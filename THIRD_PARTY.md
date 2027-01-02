@@ -70,6 +70,8 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `@types/trusted-types@2.0.7` | MIT |
 | `@types/unist@2.0.11` | MIT |
 | `@types/unist@3.0.3` | MIT |
+| `@typescript/typescript-win32-x64@7.1.2` | Apache-2.0 |
+| `@typescript/typescript6@6.0.2` | Apache-2.0 |
 | `@ungap/structured-clone@1.4.0` | ISC |
 | `@visulima/yaml@2.0.0` | MIT |
 | `@vitest/mocker@5.1.2` | MIT |
@@ -281,7 +283,8 @@ Installed Windows npm dependencies. Exact versions come from package-lock.json.
 | `trim-lines@3.0.1` | MIT |
 | `trough@2.2.0` | MIT |
 | `tslib@2.8.1` | 0BSD |
-| `typescript@5.9.3` | Apache-2.0 |
+| `typescript@6.0.3` | Apache-2.0 |
+| `typescript@7.1.2` | Apache-2.0 |
 | `undici-types@7.24.6` | MIT |
 | `undici@7.30.2` | MIT |
 | `unified@11.0.5` | MIT |

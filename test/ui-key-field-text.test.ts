@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import ts from 'typescript';
+import ts from '@typescript/typescript6';
 import { expect, it } from 'vitest';
 
 // Text placed straight into JSX skips the Chinese catalog. Setup and Settings, where a provider
