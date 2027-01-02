@@ -1,6 +1,6 @@
 import * as en from './locales/en';
 import { CloudNote } from './cloud-note';
-import { asChoice, chooseLanguage, interfaceLanguage, interpolate, languageChoice, message as uiText, translatedIssue } from './locale';
+import { asChoice, chooseLanguage, interfaceLanguage, interpolate, languageChoice, message as uiText, translatedIssue, translatedSetupIssue } from './locale';
 import { Note } from './text';
 import { afterRelayEdit, relayRoute } from '../relay';
 import { useEffect, useRef, useState, type FormEvent, type UIEvent } from 'react';
@@ -12,7 +12,7 @@ import { rememberOpener } from './focus-return';
 import { openedForSection } from './settings-focus';
 import { ErrorNote } from './error-note';
 import { accentNames, defaultAccent, defaultContinuity, noticeSounds, presets, requiresProviderKey, readingFontNames, stallChoices, themeNames, zoomLevels, type Accent, type AppData,
-  type Connection, type ReadingFont, type Theme, type Thread, type Zoom } from '../shared';
+  type Connection, type ReadingFont, type SetupFailure, type Theme, type Thread, type Zoom } from '../shared';
 import { ArchivedChats, Memory, Personal } from './personal';
 import { ProfileSettings } from './profiles';
 import { Icon } from './visuals';
@@ -24,6 +24,7 @@ import { connectionTestMessage, connectionTestSuccess, shortcutMessage } from '.
 import { voiceHint } from './voice-input';
 import { DriveSettings } from './drive-settings';
 import { FullAutonomySetting } from './fleet-lead';
+import { SettingsAgent } from './settings-agent';
 import { FleetKeys, McpServers } from './fleet-keys';
 import { GrantList } from './grants';
 import { NeverRunSettings } from './never-run';
@@ -83,12 +84,18 @@ function draftConnection(kind: Connection['kind'] = 'lmstudio'): Connection {
 
 /** Heading ids of the settings sections, in page order, with their names in the section list. */
 export const settingsSections = [
-  ['settings-general', en.general], ['settings-connection', en.models],
+  ['settings-general', en.general], ['settings-agent', en.settings_agent_title], ['settings-connection', en.models],
   ['settings-keys', en.fleet_keys], ['settings-mcp', en.mcp_servers], ['drive-title', en.drive_for_windows],
   ['settings-approvals', en.workspace_approvals], ['settings-continuity', en.keep_work_going], ['settings-appearance', en.appearance],
   ['settings-profile', en.personal], ['settings-memory', en.memory], ['settings-profiles', en.profiles], ['settings-archive', en.archived_chats],
   ['settings-about', en.about_orbit],
 ] as const;
+
+/** Drive only works on Windows, so the list leaves it out elsewhere. */
+export const shownSections = (platform = typeof window === 'undefined' ? undefined : window.orbit?.platform) =>
+  settingsSections.filter(([id]) => id !== 'drive-title' || !platform || platform === 'win32');
+
+export const sourceCode = (version: string) => 'https://github.com/orcaonmars/orbit-desktop/tree/v' + version;
 
 export default function Settings({ data, voiceMissing, update, close, runSetup, unarchive, deleteChat, openWhatsNew, focusDrive, onDriveFocus }: {
   data: AppData; voiceMissing: boolean; update: (next: AppData | ((current: AppData) => AppData)) => void; close: () => void; runSetup: () => void;
@@ -96,6 +103,15 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   unarchive: (chat: Thread) => void | Promise<string | undefined>; deleteChat: (chat: Thread) => void; openWhatsNew?: () => void;
 }) {
   const calm = useSystemCalm();
+  // These two forms keep what is being typed, so they start over only when the settings agent changed what they show.
+  const latest = useRef(data);
+  latest.current = data;
+  const [outside, setOutside] = useState({ relay: 0, personal: 0 });
+  useEffect(() => window.orbit.onSettingsAgent(next => {
+    const moved = (key: 'relay' | 'personal') => Number(JSON.stringify(next[key]) !== JSON.stringify(latest.current[key]));
+    const relay = moved('relay'), personal = moved('personal');
+    if (relay || personal) setOutside(current => ({ relay: current.relay + relay, personal: current.personal + personal }));
+  }), []);
   useEffect(() => {
     if (!focusDrive) return;
     document.getElementById('drive-title')?.focus();
@@ -138,11 +154,17 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
     const provider = edit.kind === 'custom' ? edit.name.trim() || en.setup_your_server : presets[edit.kind].label;
     const displayProvider = edit.kind === 'custom' && !edit.name.trim() ? uiText(en.setup_your_server) : provider;
     const model = edit.model.trim();
-    const fail = (error: string) => { setBusy(false); setBad(true); setNotice(edit.kind === 'codex' ? error : localizedConnectionFailure(connectionTestMessage(error, provider, model, edit.kind !== 'ollama'), provider, model, displayProvider)); };
+    const fail = (failure: SetupFailure) => {
+      const { error } = failure;
+      setBusy(false); setBad(true);
+      const message = edit.kind === 'codex' ? error : connectionTestMessage(error, provider, model, edit.kind !== 'ollama');
+      // A message that Settings has no closer words for keeps the key it came with.
+      setNotice(message === error ? translatedSetupIssue(failure, provider) : localizedConnectionFailure(message, provider, model, displayProvider));
+    };
     const result = await checkDraft({ edit, key }, () => shown.current, window.orbit);
     if (result === 'changed') return setBusy(false);
     if (result.models) setModels(result.models);
-    if (!result.ok) return fail(result.error);
+    if (!result.ok) return fail(result);
     setBusy(false);
     setNotice(interfaceLanguage() === 'en' ? connectionTestSuccess(provider, model || undefined, result.models.length)
       : uiText(model ? en.settings_connection_answered : result.models.length ? en.settings_connection_listed_models : en.settings_connection_no_list, displayProvider, model));
@@ -196,7 +218,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
   function follow(event: UIEvent<HTMLElement>) {
     const top = event.currentTarget.getBoundingClientRect().top + 96;
     let found: string = settingsSections[0][0];
-    for (const [id] of settingsSections) {
+    for (const [id] of shownSections()) {
       const element = document.getElementById(id);
       if (element && element.getBoundingClientRect().top <= top) found = id;
     }
@@ -226,8 +248,9 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
       </div>}
       <div className="settings-layout">
       <nav className="settings-nav" aria-label={uiText(en.settings_sections)}>
-        {settingsSections.map(([id, label]) => <button type="button" key={id} aria-current={current === id ? 'true' : undefined}
-          onClick={() => jump(id)}>{uiText(label)}</button>)}
+        {/* On a narrow page the list scrolls sideways, and the browser takes one visible pixel of a button for enough. */}
+        {shownSections().map(([id, label]) => <button type="button" key={id} aria-current={current === id ? 'true' : undefined}
+          onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })} onClick={() => jump(id)}>{uiText(label)}</button>)}
       </nav>
       <div className="settings-sections">
       <section className="setting-card general-settings" role="group" aria-labelledby="settings-general">
@@ -262,6 +285,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         </div>
         {voiceMissing && <p className="muted">{uiText(voiceHint)}</p>}
       </section>
+      <SettingsAgent/>
       <section className="setting-card" role="group" aria-labelledby="settings-connection">
         <div className="section-label"><div><h2 id="settings-connection">{uiText(en.models)}</h2><p>{uiText(en.connect_to_a_model_you_already_use)}</p></div></div>
         <form id="connection-form" onSubmit={event => void save(event).catch(connectionFailed)} onChange={() => setNotice('')}>
@@ -300,7 +324,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
             {edit.kind !== 'codex' && <label>{uiText(en.agent_tool_protocol)}<select form="connection-form" aria-describedby="connection-advanced-note" value={edit.toolProtocol ?? 'native'} onChange={event => setEdit({ ...edit, toolProtocol: event.target.value as Connection['toolProtocol'] })}><option value="native">{uiText(en.native_tool_calling)}</option><option value="text">{uiText(en.text_block_fallback)}</option></select></label>}
             <p id="connection-advanced-note" className="muted wide">{uiText(en.connection_advanced_note)}</p>
           </div>
-          <RelaySettings key={JSON.stringify(data.connections.map(c => [c.id, c.url, c.name, c.model, c.contextTokens]))}
+          <RelaySettings key={outside.relay + JSON.stringify(data.connections.map(c => [c.id, c.url, c.name, c.model, c.contextTokens]))}
             active={data.activeConnection} connections={data.connections} saved={data.relay} disabled={busy} commit={async choice => {
               const result = await window.orbit.setRelay(choice);
               if (result.ok) update(current => ({ ...current, relay: result.value }));
@@ -424,12 +448,13 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
           </div>
         </Advanced>
       </section>
-      <Personal data={data} update={update}/>
+      <Personal key={outside.personal} data={data} update={update}/>
       <Memory data={data} update={update}/>
       <ProfileSettings/>
       <ArchivedChats chats={data.threads.filter(chat => chat.archived)} unarchive={unarchive} remove={deleteChat}/>
       <section className="setting-card about-orbit" role="group" aria-labelledby="settings-about">
         <div className="section-label"><div><h2 id="settings-about">{uiText(en.about_orbit)}</h2><p>{uiText(en.answers_can_be_wrong_double_check_anything_important)}</p></div></div>
+        {data.version && <p>Orbit Desktop {data.version}</p>}
         {data.updatable && <div className="settings-toggle">
           <label className="checkbox"><input type="checkbox" role="switch" checked={Boolean(data.checkUpdates)} onChange={event => {
             const value = event.target.checked;
@@ -445,6 +470,7 @@ export default function Settings({ data, voiceMissing, update, close, runSetup, 
         </div>
         {openWhatsNew && <button type="button" className="secondary whats-new-reopen" onClick={openWhatsNew}>{uiText(en.what_s_new)}</button>}
         <button type="button" className="secondary" onClick={() => void window.orbit.openPrivacy()}>{uiText(en.privacy)}</button>
+        {data.version && <button type="button" className="secondary" onClick={() => void window.orbit.openLink(sourceCode(data.version!))}>{uiText(en.source_code)}</button>}
         <OpenSourceLicenses/>
       </section>
       </div>

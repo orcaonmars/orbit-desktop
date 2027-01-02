@@ -83,14 +83,14 @@ describe('MCP registry edges', () => {
     await settings({ files: server });
     const fake = fakeStarter({ tools: ['echo'] });
     const registry = new McpRegistry(dir, fake.start);
-    await expect(registry.call('files', 'echo', {}, 'anything')).rejects.toThrow(/server changed/);
+    await expect(registry.call('files', 'echo', {}, 'anything', { task: 'task' })).rejects.toThrow(/server changed/);
     const { revision } = await registry.check('files');
-    await expect(registry.call('files', 'echo', {})).rejects.toThrow(/server changed/);
-    await expect(registry.call('files', 'other', {}, revision)).rejects.toThrow(/Check this server/);
-    await expect(registry.call('missing', 'echo', {}, revision)).rejects.toThrow(/not in the settings/);
-    expect(await registry.call('files', 'echo', { text: 'é' }, revision)).toEqual({ content: [{ type: 'text', text: 'ok' }] });
+    await expect(registry.call('files', 'echo', {}, undefined, { task: 'task' })).rejects.toThrow(/server changed/);
+    await expect(registry.call('files', 'other', {}, revision, { task: 'task' })).rejects.toThrow(/Check this server/);
+    await expect(registry.call('missing', 'echo', {}, revision, { task: 'task' })).rejects.toThrow(/not in the settings/);
+    expect(await registry.call('files', 'echo', { text: 'é' }, revision, { task: 'task' })).toEqual({ content: [{ type: 'text', text: 'ok' }] });
     expect(fake.log.at(-1)).toBe('call echo {"text":"é"}');
-    expect(fake.log.filter(line => line.startsWith('start'))).toEqual(['start files 15000', 'start files 120000']);
+    expect(fake.log.filter(line => line.startsWith('start'))).toEqual(['start files 90000', 'start files 120000']);
   });
 
   it('does not start a server for a call that was already stopped', async () => {
@@ -100,7 +100,7 @@ describe('MCP registry edges', () => {
     const { revision } = await registry.check('files');
     const controller = new AbortController();
     controller.abort();
-    await expect(registry.call('files', 'echo', {}, revision, controller.signal)).rejects.toThrow();
+    await expect(registry.call('files', 'echo', {}, revision, { task: 'task' }, controller.signal)).rejects.toThrow();
     expect(fake.log.filter(line => line.startsWith('start'))).toHaveLength(1);
   });
 

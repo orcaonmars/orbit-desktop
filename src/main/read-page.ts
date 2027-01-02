@@ -5,6 +5,7 @@ import { BlockList, isIP } from 'node:net';
 import { defaultTreeAdapter, parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { cleanPageText, isPrivateAddress, pageForModel } from './browse';
 import { publicPage } from './page-scope';
+import { isStandInAddress, realAddresses } from './site-address';
 
 export type PageReader = (url: string, signal: AbortSignal) => Promise<string>;
 const maxBytes = 512 * 1024;
@@ -83,7 +84,11 @@ async function readResponse(response: IncomingMessage, signal: AbortSignal) {
 
 /** One anonymous GET. Resolve once, validate all answers, then pin the connection with normal TLS host checks. */
 async function requestPage(url: URL, signal: AbortSignal): Promise<string> {
-  const addresses = await lookup(url.hostname + '.', { all: true });
+  let addresses = await lookup(url.hostname + '.', { all: true });
+  // Behind a VPN that hides where sites are, connect to the real address. It passes the same checks as any other.
+  if (addresses.some(item => isStandInAddress(item.address)) && addresses.every(item => isStandInAddress(item.address) || publicAddress(item.address))) {
+    addresses = (await realAddresses(url.hostname, signal)).map(address => ({ address, family: isIP(address) }));
+  }
   signal.throwIfAborted();
   if (!addresses.length || !addresses.every(item => publicAddress(item.address))) throw new Error(refused);
   const selected = addresses.find(item => item.family === 4) ?? addresses[0];

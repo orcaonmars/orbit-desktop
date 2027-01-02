@@ -40,7 +40,7 @@ module.exports = async ({ win, run, click, until, saved, profile, stage }) => {
   await until("document.activeElement.textContent === 'Cancel'", 'Cancel by default');
   assert.equal(await run("document.querySelector('.library-page').scrollWidth <= document.querySelector('.library-page').clientWidth + 1"), true);
   await run("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true,cancelable:true}))");
-  await until("document.activeElement.textContent === 'Choose JSON file'", 'focus restored');
+  await until("document.activeElement.textContent === 'Choose export'", 'focus restored');
   assert.equal((await saved()).threads.length, 0);
   await click('.history-picker .secondary');
   await until("!!document.querySelector('#history-counts')", 'new preview');

@@ -153,7 +153,7 @@ export class FleetStore {
     const destination = join(directory, name);
     const temp = `${destination}.${randomUUID()}.tmp`;
     try {
-      await writeFile(temp, contents, { encoding: 'utf8', flag: 'wx' });
+      await writeFile(temp, contents, { encoding: 'utf8', flag: 'wx', flush: true });
       // On Windows a backup or virus scanner can hold the file for a moment.
       for (let attempt = 0; ; attempt++) {
         try { await rename(temp, destination); break; } catch (error) {
@@ -320,6 +320,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     ...(reviewAfterPage ? { reviewAfterPage: true as const } : {}),
     ...(readPage ? { readPage } : {}),
     ...(approval ? { approval } : {}),
+    ...(waiting && Number.isSafeInteger(task.otherCalls) && task.otherCalls! > 0 && task.otherCalls! < 100 ? { otherCalls: task.otherCalls } : {}),
     maxTurns: Math.min(Math.max(count(task.maxTurns) || 40, 1), 200),
     ...(count(task.turnGrant) > 0 ? { turnGrant: Math.min(count(task.turnGrant), 200) } : {}),
     ...budgetOf(task),
@@ -335,6 +336,7 @@ export function sanitizeTask(value: unknown): FleetTask | undefined {
     pendingNudge: uncertain ? interruptionNudge : text(task.pendingNudge, 8200),
     ...notes(task.guidance, steerLimits.pending, 'guidance'),
     ...notes(task.steered, steerLimits.kept, 'steered'),
+    ...(typeof task.reference === 'string' && task.reference ? { reference: task.reference.slice(0, fleetLimits.maxReference) } : {}),
     ...(Array.isArray(task.edited) ? { edited: task.edited.filter((path): path is string => typeof path === 'string' && path.length <= 1024).slice(0, editedKept) } : {}),
     ...(question.trim() ? { question, questionRevision: typeof task.questionRevision === 'string' &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(task.questionRevision)

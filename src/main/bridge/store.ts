@@ -20,7 +20,10 @@ export function parseBridgeConfig(text: string): BridgeConfig {
   config.tailnet = data.tailnet === true;
   config.fleetAccess = data.fleetAccess === true;
   config.approveResults = data.approveResults === true;
+  config.approveSettings = data.approveSettings === true;
+  config.approvePulls = data.approvePulls === true;
   config.chatSync = data.chatSync === true;
+  config.models = data.models === true;
   if (Number.isInteger(data.port) && (data.port as number) >= 1024 && (data.port as number) <= 65535) config.port = data.port as number;
   for (const raw of Array.isArray(data.folders) ? data.folders.slice(0, 20) : []) {
     const item = raw as Record<string, unknown>;
@@ -61,7 +64,7 @@ export async function saveBridgeConfig(directory: string, config: BridgeConfig) 
   const destination = join(directory, fileName);
   const temp = destination + '.' + randomUUID() + '.tmp';
   try {
-    await writeFile(temp, JSON.stringify(config, null, 1), { flag: 'wx' });
+    await writeFile(temp, JSON.stringify(config, null, 1), { flag: 'wx', flush: true });
     await rename(temp, destination);
   } finally { await rm(temp, { force: true }); }
 }

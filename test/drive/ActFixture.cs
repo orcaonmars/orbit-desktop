@@ -37,6 +37,9 @@ internal static partial class Drive {
             Entry("Terminal", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"), Entry("Command Prompt", @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\cmd.exe"),
             Entry("Shell", @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe"), Entry("Help", "https://example.invalid/help"),
             Entry("Manual", @"C:\Program Files\Tool\manual.pdf"), Entry("Twice", @"C:\one\twice.exe"), Entry("Twice", @"C:\two\twice.exe") };
+        Check(SameOpenedTarget(@"C:\Apps\Editor.exe", @"c:\apps\EDITOR.EXE"));
+        Check(!SameOpenedTarget(@"C:\Apps\Editor.exe", @"C:\Other\Editor.exe"));
+        Check(!SameOpenedTarget("Package!Editor", "Package!Other") && !SameOpenedTarget("Package!Editor", null));
         Check(StartEntry("calculator", menu) == "Microsoft.WindowsCalculator_8wekyb3d8bbwe!App");
         Check(StartEntry("chrome.exe", menu) == menu[1].Value && StartEntry("Google Chrome", menu) == menu[1].Value);
         foreach (string name in new [] { "Calc", "Terminal", "Command Prompt", "cmd.exe", "Shell", "Help", "Manual", "Twice", "Missing" }) Check(StartEntry(name, menu) == null);

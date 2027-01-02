@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fleetLimits, type FleetKey, type FleetSchedule, type FleetSnapshot, type FleetTask } from '../src/fleet-types';
 import { Fleet, fleetTaskStatus, formatBudget, planHandoffState } from '../src/ui/fleet';
 import type { PlanAssistantHandoff } from '../src/ui/fleet-plan';
@@ -36,6 +36,7 @@ function render(state: Partial<Record<StateName, unknown>>, browsePages?: boolea
   finally { seeds.values.clear(); seeds.next = 0; }
 }
 
+beforeEach(() => vi.stubGlobal('navigator', { language: 'en-GB' }));
 afterEach(() => { seeds.values.clear(); seeds.next = 0; });
 
 const key = (id: string, state: FleetKey['state'], extra: Partial<FleetKey> = {}): FleetKey => ({
@@ -384,10 +385,10 @@ describe('fleet totals', () => {
     expect(html).not.toContain('Loading tasks…');
   });
 
-  it('is a list of four tabs, with New task as the one main button', () => {
+  it('is a list of five tabs, with New task as the one main button', () => {
     const html = render({ snapshot: snapshot(), section: 'plan' });
     expect([...html.matchAll(/role="tab" id="fleet-tab-(\w+)"[^>]*>([^<]*)</g)].map(match => [match[1], match[2]])).toEqual([
-      ['tasks', 'Tasks'], ['lead', 'Lead'], ['plan', 'Plan'], ['schedules', 'Schedules']]);
+      ['tasks', 'Tasks'], ['lead', 'Lead'], ['plan', 'Plan'], ['schedules', 'Schedules'], ['pulls', 'Pull requests']]);
     expect(html).toContain('data-fleet="plan" aria-selected="true" aria-controls="fleet-panel" tabindex="0"');
     expect(count(html, 'aria-selected="true"')).toBe(1);
     expect(count(html, 'tabindex="0"')).toBe(1);
@@ -722,6 +723,14 @@ describe('fleet schedules', () => {
 
   it('explains an empty list', () => {
     expect(render({ section: 'schedules', snapshot: snapshot() })).toContain('No schedules yet. Choose New task, pick how often it repeats, then choose Save schedule.');
+  });
+
+  it('shows the repeat and the next run on the same clock', () => {
+    vi.stubGlobal('navigator', { language: 'en-US' });
+    try {
+      const html = render({ section: 'schedules', now, snapshot: snapshot({ schedules: [schedule()] }) }).replace(/\u202f/g, ' ');
+      expect(html).toContain('Every day at 9:00 AM · Next run Mon 9:00 AM');
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('shows the repeat, next run, last run and history', () => {

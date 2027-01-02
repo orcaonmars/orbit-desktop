@@ -2,9 +2,11 @@ import type { Message, TaskSummary } from '../shared';
 
 export type { TaskSummary };
 
-/** A rough count that errs high: about four characters per token for English and code. */
+const wide = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/g;
+/** A rough count that errs high: about four characters per token for English and code, and one for each Chinese, Japanese or Korean character. */
 export function estimateTokens(text: string) {
-  return Math.ceil(text.length / 3.6);
+  const full = text.match(wide)?.length ?? 0;
+  return Math.ceil((text.length - full) / 3.6 + full);
 }
 
 export function estimateContext(system: string, turns: readonly Pick<Message, 'text'>[]) {
@@ -21,7 +23,7 @@ export const summaryTurnId = 'orbit-summary';
 
 /** Messages the model still sees after a summary: the summary, then everything after the cut. */
 export function contextTurns(messages: readonly Message[], summary?: TaskSummary): Message[] {
-  // Exclude passive cards before estimating tokens or taking the last 48 provider turns.
+  // Exclude passive cards before estimating tokens or choosing the turns that fit.
   const cut = summary ? messages.findIndex(message => message.id === summary.upTo) : -1;
   if (!summary || cut < 0) return messages.filter(message => !message.displayOnly);
   const rest = messages.slice(cut + 1).filter(message => !message.displayOnly);
