@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { Server, type ListenOptions } from 'node:net';
 import { DeskBridge, defaultBridgeConfig, insideFolder, type BridgeConfig, type BridgeFolder } from '../src/main/bridge/server';
 import { DeskClient } from '../src/main/bridge/client';
 import { PhoneHost, type HostDeps } from '../src/main/bridge/host';
@@ -59,13 +60,13 @@ afterEach(async () => {
   for (const bridge of bridges.splice(0)) await bridge.close();
 });
 
-async function setup(config: Partial<BridgeConfig> = {}, now?: () => number) {
+async function setup(config: Partial<BridgeConfig> = {}, now?: () => number, listen: { bind?: string } = { bind: '127.0.0.1' }) {
   const desk = fakeDesk();
   const identity = generateKeyPair();
   const saved: BridgeConfig[] = [];
   const logs: string[] = [];
   const bridge = new DeskBridge({
-    identity, host: desk.host, bind: '127.0.0.1', addresses: () => ['192.168.1.20', '100.100.1.2', '8.8.8.8'],
+    identity, host: desk.host, ...listen, addresses: () => ['192.168.1.20', '100.100.1.2', '8.8.8.8'],
     config: { ...defaultBridgeConfig(), enabled: true, port: 0, folders: [{ id: 'site', name: 'site', path: shared }], ...config },
     save: async value => { saved.push(value); }, log: entry => logs.push(JSON.stringify(entry)), ...(now ? { now } : {}),
   });
@@ -433,6 +434,25 @@ describe('network policy', () => {
     expect(insideFolder('/work/site-evil', '/work/site', false)).toBe(false);
     expect(insideFolder('/work/site/../private', '/work/site', false)).toBe(false);
     expect(insideFolder('C:\\Work\\SITE\\src', 'c:\\work\\site', true)).toBe(process.platform === 'win32');
+  });
+
+  it('lets a phone in when the PC has IPv6 turned off', async () => {
+    const listen = Server.prototype.listen, tried: unknown[] = [];
+    const spy = vi.spyOn(Server.prototype, 'listen').mockImplementation(function (this: Server, options: ListenOptions, done: () => void) {
+      tried.push(options.host);
+      if (options.host === '::') {
+        process.nextTick(() => this.emit('error', Object.assign(new Error('listen EAFNOSUPPORT'), { code: 'EAFNOSUPPORT' })));
+        return this;
+      }
+      return listen.call(this, { ...options, host: '127.0.0.1' }, done);
+    } as never);
+    try {
+      const current = await setup({}, undefined, {});
+      expect(tried).toEqual(['::', '0.0.0.0']);
+      expect(current.bridge.status()).toMatchObject({ listening: true });
+      expect(current.bridge.status().error).toBeUndefined();
+      expect((await pairPhone(current)).welcome.error).toBeUndefined();
+    } finally { spy.mockRestore(); }
   });
 
   it('turns off and on, and lists only LAN addresses unless Tailscale is allowed', async () => {
