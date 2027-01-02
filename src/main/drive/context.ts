@@ -15,12 +15,12 @@ export function windowData({ app, controls, view }: Reading) {
 // The provider's attachment adapter can use this one image for this turn only.
 // No disk-backed uploads, host tools, search, or conversation history.
 export function screenTurn(reading: Reading, connection: Connection, key: string | undefined,
-  signal: AbortSignal, instructions: string, onDelta: (text: string) => void = () => {}) {
+  signal: AbortSignal, instructions: string, onDelta: (text: string) => void = () => {}, userData = '') {
   signal.throwIfAborted();
   const { frame } = reading;
   const message: Message = {
     id: 'drive', role: 'user',
-    text: windowData(reading),
+    text: windowData(reading) + userData,
   };
   let reader: UploadReader | undefined;
   if (frame) {

@@ -7,6 +7,7 @@ import { groupChats } from '../src/ui/groups';
 import { HistoryReview } from '../src/main/history-review';
 import { historyImportBytes, readHistoryExport } from '../src/main/history-import';
 import { readPickedHistory } from '../src/main/history-file';
+import { crc32 } from '../src/main/zip';
 import type { AppData } from '../src/shared';
 
 vi.mock('electron', () => ({ safeStorage: {} }));
@@ -38,14 +39,53 @@ it('reads just a regular selected file, refuses links, non-files, oversized or u
   await symlink(folder, join(root, 'alias'), 'junction');
   await expect(readPickedHistory(join(root, 'alias', 'conversations-01.json'), [])).rejects.toThrow('Orbit couldn’t read');
   for (const name of ['profile.json', 'conversations.zip', 'conversations.json']) {
-    await expect(readPickedHistory(join(root, name), [])).rejects.toThrow(/^Choose conversations|^Orbit couldn’t read that file/);
+    await expect(readPickedHistory(join(root, name), [])).rejects.toThrow(/^Choose the zip|^Orbit couldn’t read that file/);
   }
-  await expect(readPickedHistory('conversations.json', [])).rejects.toThrow('Choose conversations');
+  await expect(readPickedHistory('conversations.json', [])).rejects.toThrow('Choose the zip');
   await truncate(file, historyImportBytes + 1);
   await expect(readPickedHistory(file, [])).rejects.toThrow('128 MB');
   await writeFile(file, source);
   await link(file, join(root, 'conversations.json'));
   await expect(readPickedHistory(file, [])).rejects.toThrow('Orbit couldn’t read');
+}));
+
+/** Stored entries only, which is all a reader needs to be tested against. */
+function zip(files: Record<string, string>) {
+  const parts: Buffer[] = [], directory: Buffer[] = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const data = Buffer.from(text), label = Buffer.from(name);
+    const local = Buffer.alloc(30), entry = Buffer.alloc(46);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt32LE(crc32(data), 14); local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22); local.writeUInt16LE(label.length, 26);
+    entry.writeUInt32LE(0x02014b50, 0); entry.writeUInt32LE(crc32(data), 16); entry.writeUInt32LE(data.length, 20);
+    entry.writeUInt32LE(data.length, 24); entry.writeUInt16LE(label.length, 28); entry.writeUInt32LE(offset, 42);
+    parts.push(local, label, data); directory.push(entry, label);
+    offset += 30 + label.length + data.length;
+  }
+  const end = Buffer.alloc(22), size = directory.reduce((sum, part) => sum + part.length, 0);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10);
+  end.writeUInt32LE(size, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, ...directory, end]);
+}
+
+it('reads the downloaded zip and its numbered parts, and nothing else inside it', () => directory(async root => {
+  const other = source.toString().replace('"demo"', '"second"');
+  const file = join(root, 'data-2026-12-31.zip');
+  await writeFile(file, zip({ 'users.json': 'not json', 'conversations.json': source.toString() }));
+  expect((await readPickedHistory(file, [])).chats.map(chat => chat.title)).toEqual(['Local notes']);
+  await writeFile(file, zip({ 'conversations-000.json': source.toString(), 'conversations-001.json': `[${other.slice(1, -1)},${source.toString().slice(1, -1)}]` }));
+  expect(await readPickedHistory(file, [])).toMatchObject({ chats: [{}, {}], duplicates: 1 });
+  for (const broken of [zip({ 'users.json': '[]' }), zip({ 'folder/conversations.json': '[]' }), Buffer.from('PK')]) {
+    await writeFile(file, broken);
+    await expect(readPickedHistory(file, [])).rejects.toThrow('can’t read chats from this file');
+  }
+  const large = zip({ 'conversations.json': source.toString() });
+  large.writeUInt32LE(128_000_001, large.indexOf(Buffer.from([0x50, 0x4b, 1, 2])) + 24);
+  await writeFile(file, large);
+  await expect(readPickedHistory(file, [])).rejects.toThrow('over 128 MB');
+  await truncate(file, 256_000_001);
+  await expect(readPickedHistory(file, [])).rejects.toThrow('256 MB');
 }));
 
 it('returns counts only; a delayed read, canceled or replaced preview or replay can never save', async () => {

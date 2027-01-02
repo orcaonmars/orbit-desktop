@@ -3,6 +3,8 @@ export interface DriveRequest {
   mode: 'dry' | 'guide' | 'ask' | 'drive' | 'semantic';
   goal: string;
   vision: boolean;
+  /** Only an explicitly started, local Settings session may request this. */
+  fullAuto?: true;
   speakGuide?: boolean;
   useNotes?: boolean;
   /** Stop when the owner says "stop". Uses the microphone on this PC until the session ends. */
@@ -19,8 +21,9 @@ export interface DriveApps {
   never: string[];
 }
 
-/** An app the owner let Drive use for two hours. */
-export interface DriveGrant { app: string; exe: string; until: number }
+/** What the owner read before "Allow for 2 hours": who gets the control names, and whether pictures, input without F8, Full auto and listening were part of it. */
+export interface DriveScope { to: string; picture: boolean; acts: boolean; automatic: boolean; full: boolean; fullPolicy?: 2; listen: boolean }
+export interface DriveGrant { app: string; exe: string; until: number; scope: DriveScope }
 
 export type DriveSetup = {
   desktop: 'unchecked' | 'ready' | 'unavailable' | 'unsupported';
@@ -54,7 +57,7 @@ export interface DriveDraft { name: string; goal: string }
 
 /** One thing Orbit did in an app. Names a control, never what was typed. */
 export interface DriveAction {
-  op: 'click' | 'type' | 'press' | 'scroll' | 'wait' | 'view';
+  op: 'click' | 'type' | 'press' | 'scroll' | 'wait' | 'view' | 'keys';
   target: string;
   detail?: string;
   failed?: true;
@@ -75,6 +78,7 @@ export interface DriveShot {
 export interface DriveView {
   state: 'reading' | 'planning' | 'paused' | 'guiding' | 'confirm' | 'countdown' | 'running' | 'finished' | 'stopped';
   app: string;
+  fullAuto?: true;
   guide?: boolean;
   /** Only the companion may return this short-lived control version. It never approves input. */
   controlId?: number;
@@ -91,8 +95,8 @@ export interface DriveView {
   marks?: string[];
   steps: string[];
   message: string;
-  /** What is left of a live session: this step, the most steps, and whole minutes. */
-  budget?: { step: number; steps: number; minutes: number };
+  /** What is left of a live session: the current step and the remaining whole minutes. */
+  budget?: { step: number; minutes: number; label?: string };
   /** How long the countdown runs before the step does. */
   seconds?: number;
 }
@@ -114,6 +118,6 @@ export function companionText(view: DriveView) {
     hint: ended ? '' : view.state === 'guiding' ? 'Move or press Esc to dismiss. Guide never clicks.' : view.state === 'paused' ? ''
       : view.state === 'confirm' ? 'F8 allows it once. Esc twice stops.' : view.state === 'countdown' ? 'F8 runs it now. Esc cancels.' : 'Move to pause. Esc twice to stop.',
     working: !ended,
-    budget: view.budget && !ended ? `Step ${view.budget.step} of ${view.budget.steps}, ${view.budget.minutes} min left` : '',
+    budget: view.budget && !ended ? view.budget.label ?? `Step ${view.budget.step}, ${view.budget.minutes} min left` : '',
   };
 }

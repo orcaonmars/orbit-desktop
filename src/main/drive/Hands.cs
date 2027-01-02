@@ -99,7 +99,7 @@ internal static partial class Drive {
         ClearGuideVoice();
         ThreadPool.QueueUserWorkItem(delegate {
             Show(T("Paused"));
-            Emit(new { paused = true });
+            Send("paused", "", null, false);
         });
     }
     // Hook callbacks run on the indicator thread. Never wait on the worker or a pipe here.
@@ -118,14 +118,19 @@ internal static partial class Drive {
             Require(GetForegroundWindow() == window);
             paused = false;
         });
-        Ready();
-        Show(T("Screen on"));
-        Require(!paused);
-        Emit(new { resumed = true }, true);
+        try {
+            Ready();
+            Show(T("Screen on"));
+            Require(!paused);
+            Send("resumed");
+        } catch {
+            // The owner moved the mouse or pressed a key meanwhile. That pause has its own notice.
+            if (!paused) throw;
+        }
     }
     static void Show(string text) {
         indicator.Invoke((Action)delegate {
-            indicator.Status.Text = "Orbit Drive   /   " + (paused ? T("Paused") : text);
+            indicator.Status.Text = "Orbit Drive   /   " + (fullMode ? T("Full auto") + "   /   " : "") + (paused ? T("Paused") : text);
             indicator.Refresh();
         });
     }
@@ -160,6 +165,7 @@ internal static partial class Drive {
         Show(T("Screen on"));
     }
     static void Consent(int level, string text) {
+        Require(level >= Run && level <= Key);
         if (level == Key) Review(text);
         else if (level == Count) Countdown(text);
     }
@@ -274,15 +280,34 @@ internal static partial class Drive {
         else ((SelectionItemPattern)pattern).Select();
         snapshot = null;
         Require(!paused);
-        Emit(new { executed = true, reviewMs = action - reviewed, actionMs = Clock.ElapsedMilliseconds - action }, true);
+        SendResult(true, action - reviewed, Clock.ElapsedMilliseconds - action);
+    }
+    // A local reviewer can raise a view step to a countdown, so all three levels are valid here too.
+    internal static Match ViewLine(string line) { return Regex.Match(line, @"^(ask|count|auto) view ([a-z-]{1,20})\z"); }
+    internal static Match ChordLine(string line) { return Regex.Match(line, @"^(ask|count|auto) keys ([A-Za-z0-9+]{1,24})\z"); }
+    internal static string StepLine(Request request) {
+        return (request.Minimum == "run" ? "auto " : request.Minimum == "count" ? "count " : "ask ") + request.Text;
+    }
+    // The prompt is small: a long text by its start, its end and its length.
+    internal static string ShortText(string arg) {
+        return arg.Length <= 122 ? arg : arg.Substring(0, 71) + " ... " + arg.Substring(arg.Length - 31) + " (" + (arg.Length - 2) + ")";
     }
     static void Execute(string line) {
-        Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 128);
-        var view = Regex.Match(line, @"^(ask|auto) view ([a-z-]{1,20})\z");
-        if (view.Success) { ExecuteView(view.Groups[1].Value == "ask" ? Key : Run, view.Groups[2].Value); return; }
+        Require(!semanticOnly && !preview && !guideOnly && snapshot != null && !paused && line.Length <= 1110);
+        var view = ViewLine(line);
+        if (view.Success) { ExecuteView(AppMinimum(view.Groups[1].Value), view.Groups[2].Value); return; }
+        var chord = ChordLine(line);
+        if (chord.Success) {
+            var keys = Chord(chord.Groups[2].Value);
+            Require(keys != null);
+            AppMinimum(chord.Groups[1].Value);
+            // F8 whatever the other side asked for.
+            PressKeys(Key, keys, chord.Groups[2].Value.Replace("+", " + "));
+            return;
+        }
         var m = Regex.Match(line, @"^(ask|count|auto) (click|type|press|scroll|wait) ([1-9]\d{0,3})(?: (.+))?\z");
         Require(m.Success);
-        int asked = m.Groups[1].Value == "ask" ? Key : m.Groups[1].Value == "count" ? Count : Run;
+        int asked = AppMinimum(m.Groups[1].Value);
         string op = m.Groups[2].Value, arg = m.Groups[4].Value;
         int id = Int32.Parse(m.Groups[3].Value);
         var items = Inspect();
@@ -302,10 +327,10 @@ internal static partial class Drive {
             var item = items[id - 1];
             bool editor = Editor(item) && item.focused;
             Require((op == "click" && arg == "") || (op == "scroll" && Regex.IsMatch(arg, @"^-?[1-5]\z")) || (editor && (
-                (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,?!'()-]{1,64}\"\\z"))
+                (op == "type" && Regex.IsMatch(arg, "^\"[a-zA-Z0-9 .,:;%?!'()-]{1,1000}\"\\z"))
                 || (op == "press" && Navigation.ContainsKey(arg)))));
             long began = Clock.ElapsedMilliseconds;
-            Consent(Math.Max(asked, Level(op, item, arg)), op + " #" + id + " " + item.kind + " " + item.label + " " + arg);
+            Consent(fullMode ? FullTargetMinimum(asked, op, item, arg, items, !pictured && items.VerifiedProgram && VerifiedLocalProgram(), items.Complete, ordinaryFrame) : BasicTargetMinimum(asked, op, item, arg), op + " #" + id + " " + item.kind + " " + item.label + " " + ShortText(arg));
             reviewMs = Clock.ElapsedMilliseconds - began;
             actionAt = Clock.ElapsedMilliseconds;
             if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
@@ -318,24 +343,28 @@ internal static partial class Drive {
         shape = Shape(items);
         snapshot = null;
         Require(!paused);
-        Emit(new { executed = true, reviewMs, actionMs = Clock.ElapsedMilliseconds - actionAt }, true);
+        SendResult(true, reviewMs, Clock.ElapsedMilliseconds - actionAt);
     }
     static void ExecuteView(int asked, string name) {
-        var keys = ViewKeys(name, exe);
-        if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
+        PressKeys(asked, ViewKeys(name, exe), name.Replace('-', ' '), true);
+    }
+    static void PressKeys(int asked, ushort[] keys, string name, bool view = false) {
+        var items = Inspect();
+        if (Fingerprint(items) != snapshot) { Changed(); return; }
+        if (fullMode && view) asked = FullViewMinimum(asked, items, items.Complete, ordinaryFrame);
         long began = Clock.ElapsedMilliseconds;
-        Consent(asked, name.Replace('-', ' '));
+        Consent(asked, name);
         long action = Clock.ElapsedMilliseconds;
-        if (asked != Run && Fingerprint(Inspect()) != snapshot) { Changed(); return; }
+        if (Fingerprint(Inspect()) != snapshot) { Changed(); return; }
         PressView(keys);
         snapshot = shape = null;
         Require(!paused);
-        Emit(new { executed = true, reviewMs = action - began, actionMs = Clock.ElapsedMilliseconds - action }, true);
+        SendResult(true, action - began, Clock.ElapsedMilliseconds - action);
     }
     // The window no longer matches the reading, so nothing was sent. Orbit reads it again and plans from that.
     static void Changed() {
         snapshot = shape = null;
-        Emit(new { changed = true }, true);
+        SendResult(false, 0, 0);
     }
     // The controls of the step that just ran, whichever of them has focus now.
     static string shape;
@@ -357,6 +386,6 @@ internal static partial class Drive {
             snapshot = Fingerprint(items);
             for (int i = 0; i < items.Count; i++) if (items[i].focused) focus = i + 1;
         }
-        Emit(new { same, focus }, true);
+        Send("same", ",\"frame\":" + frameId + ",\"same\":" + Flag(same) + ",\"focus\":" + focus);
     }
 }

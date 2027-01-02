@@ -9,7 +9,7 @@ it('lists every shipped package from the notices file once, and leaves out test 
   const rows = licenseRows(notices);
   const keys = rows.map(row => row.name + '@' + row.version);
   expect(new Set(keys).size).toBe(keys.length);
-  expect(rows).toContainEqual({ name: 'katex', version: '0.19.1', license: 'MIT' });
+  expect(rows).toContainEqual({ name: 'katex', version: '0.19.4', license: 'MIT' });
   expect(rows).toContainEqual({ name: '@fontsource/commit-mono', version: '5.3.1', license: 'OFL-1.1' });
   expect(rows.every(row => row.license.length > 0 && !row.license.includes('|'))).toBe(true);
   const tableRows = new Set(notices.split(/^Test data\b/m)[0].match(/^\| `[^`]+` \|/gm));
@@ -29,7 +29,7 @@ it('opens the package list as a dialog', () => {
   expect(html).toContain('role="dialog"');
   expect(html).toContain('Open source licenses');
   expect(html).toContain('katex 0.19.1');
-  expect(html).toContain('Apache License 2.0');
+  expect(html).toContain('GNU Affero General Public License 3.0 (AGPL-3.0)');
 });
 
 it('starts closed, as a button', () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cancelOllamaPull, ollamaStatus, pullOllama } from '../src/main/ollama-setup';
+import { EventEmitter } from 'node:events';
+import { cancelOllamaPull, ollamaStatus, pullOllama, startOllama } from '../src/main/ollama-setup';
 import { recommendedOllamaModel as model, type OllamaProgress } from '../src/shared';
 import { ollamaDownloadUrl } from '../src/ollama-download';
 import { openOllamaDownload } from '../src/ui/ollama-setup';
@@ -17,6 +18,35 @@ function feed(lines: unknown[]) {
 }
 
 describe('Ollama setup', () => {
+  const find = async () => ({ executable: process.execPath, prefix: [] });
+  const program = () => Object.assign(new EventEmitter(), { unref: vi.fn() });
+
+  it('starts the installed program once, with the owner’s own Ollama settings, and waits for its answer', async () => {
+    vi.stubEnv('OLLAMA_MODELS', 'D:\\models'); vi.stubEnv('DEMO_API_KEY', 'not-a-real-key');
+    try {
+      let asked = 0;
+      const child = program(), run = vi.fn((..._input: unknown[]) => child);
+      const answer = async () => { if (++asked < 3) throw new Error('offline'); return tags(model); };
+      const both = [startOllama(answer, find, run as never), startOllama(answer, find, run as never)];
+      expect(await Promise.all(both)).toEqual(Array(2).fill({ state: 'running', models: [model] }));
+      expect(run).toHaveBeenCalledTimes(1);
+      const [file, args, options] = run.mock.calls[0] as [string, string[], { env: NodeJS.ProcessEnv }];
+      expect([file, args]).toEqual([process.execPath, ['serve']]);
+      expect(options.env.OLLAMA_MODELS).toBe('D:\\models');
+      expect(options.env).not.toHaveProperty('DEMO_API_KEY');
+      expect(child.unref).toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
+  it('runs nothing when Ollama answers or is missing, and says so when it ends at once', async () => {
+    const child = program(), run = vi.fn(() => { setImmediate(() => child.emit('exit', 1)); return child; });
+    expect(await startOllama(async () => tags('small'), find, run as never)).toEqual({ state: 'running', models: ['small'] });
+    expect(await startOllama(offline, async () => undefined, run as never)).toEqual({ state: 'missing', models: [] });
+    expect(run).not.toHaveBeenCalled();
+    await expect(startOllama(offline, find, run as never)).rejects.toThrow('couldn’t start Ollama');
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('bounds a model list before parsing and discards control characters from names', async () => {
     const cancel = vi.fn();
     const body = new ReadableStream<Uint8Array>({
@@ -63,7 +93,7 @@ describe('Ollama setup', () => {
       }
       expect(init?.method).toBe('POST');
       expect(url).toBe('http://127.0.0.1:11434/api/pull');
-      expect(JSON.parse(String(init?.body))).toEqual({ model: 'llama3.2:3b', stream: true });
+      expect(JSON.parse(String(init?.body))).toEqual({ model, stream: true });
       return feed([
         { status: 'pulling manifest…' },
         { status: 'pulling', digest: 'a', completed: 2, total: 8 },
