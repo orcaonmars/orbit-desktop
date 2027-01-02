@@ -2690,6 +2690,7 @@ export const queue_send_now_keys = "Send now during a reply";
 export const queue_send_now = "Send now";
 export const queue_title = "Waiting messages";
 export const queue_hint = "Enter queues a message. {0} sends it now.";
+export const queue_other_chat = "Another chat is still working. You can send here when it’s done.";
 export const queue_waiting = "{0} waiting";
 export const queue_less = "Show less";
 export const queue_not_sent = "Not sent";
