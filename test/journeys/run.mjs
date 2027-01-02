@@ -112,6 +112,26 @@ const journeys = {
     assert.equal(await readFile(join(folder, 'notes.txt'), 'utf8'), 'old\n');
   },
 
+  'a failed save keeps Orbit open and is made good later': async ({ app, page, provider, reopen }) => {
+    await connect(page, provider.url);
+    await app.evaluate(() => {
+      const files = process.getBuiltinModule('node:fs/promises');
+      globalThis.journey.write = files.writeFile;
+      files.writeFile = async () => { throw Object.assign(new Error('The disk is full.'), { code: 'ENOSPC' }); };
+    });
+    await page.locator('#message-box').fill('words that are not on the disk yet');
+    while (!(await app.evaluate(() => globalThis.journey.asked)).some(message => message.includes('the disk is full'))) await page.waitForTimeout(50);
+    // The warning asks the person to keep Orbit open, so its only button must not close it.
+    await page.waitForTimeout(500);
+    assert.equal(page.isClosed(), false, 'The warning closed Orbit');
+    await app.evaluate(() => { process.getBuiltinModule('node:fs/promises').writeFile = globalThis.journey.write; });
+    await page.locator('#message-box').press('End');
+    await page.locator('#message-box').pressSequentially('!');
+    page = (await reopen()).page;
+    await page.locator('.chat-history-title').filter({ hasText: 'New chat' }).click();
+    await page.waitForFunction(() => document.querySelector('#message-box')?.value === 'words that are not on the disk yet!');
+  },
+
   'a saved prompt and a setting are kept': async ({ page, provider, reopen }) => {
     await connect(page, provider.url);
     await button(page, 'Library').click();
