@@ -16,19 +16,19 @@
 
 <a href="docs/screenshots/showcase/fleet.png"><img width="100%" alt="已完成的 Fleet 运行：两个模型完成了两项任务，2.00 美元上限用了 0.31 美元，结果在单独的分支上" src="docs/screenshots/showcase/fleet.png"></a>
 
-Orbit Desktop 是适用于 Windows 和 Linux 的开源应用。给它一个目标：主导模型规划任务，其他模型在项目的独立副本中完成，只有在你应用结果时，你的分支才会改变。你也可以只用来聊天。没有 Orbit 账号，也没有遥测。
+Orbit Desktop 是适用于 Windows 和 Linux 的开源应用。给它一个目标：主导模型规划任务，其他模型在项目的独立副本中完成，只有在你应用结果时，你的分支才会改变。你也可以只用来聊天。没有 Orbit 账号，也没有遥测；还可以用自己电脑上的模型[免费试一个 Fleet 目标（英文）](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free)。
 
 ## 下载
 
 获取适用于 64 位电脑的[最新版本](https://github.com/orcaonmars/orbit-desktop/releases/latest)。在 Windows 上，运行 **Orbit-Setup**，或解压 **Orbit-Portable** 并打开 `Orbit.exe`。在 Debian 或 Ubuntu 上，安装 `.deb` 软件包；[任务暂时不能在 Linux 上运行命令](docs/NATIVE-PACKAGES.md#commands)。如果 Windows 显示警告，请看[安装指南（英文）](INSTALL-WINDOWS.md)。
 
-想确认文件由本仓库构建，可以用 [GitHub CLI](https://cli.github.com) 运行 `gh attestation verify <file> -R orcaonmars/orbit-desktop`。[其他校验方法（英文）](SECURITY.md#verify-a-download) · [代码签名政策（英文）](docs/CODE-SIGNING-POLICY.md)
+想确认文件由本仓库构建，可以用 [GitHub CLI](https://cli.github.com) 运行 `gh attestation verify <file> -R orcaonmars/orbit-desktop`。其他校验方法见[安全说明（英文）](SECURITY.md#verify-a-download)，签名方式见[代码签名政策（英文）](docs/CODE-SIGNING-POLICY.md)。
 
 ## 可以做什么
 
 - **把一个目标分给多个模型。** 开始之前，由你批准[计划](docs/screenshots/showcase/goal-plan.png)和费用上限。
 - **保护你的分支。** 查看并测试结果，再应用。之后用一次提交就能撤销。
-- [配对 Orbit 安卓版（英文）](docs/PAIRING.md)，选择**在手机上跟进**，接收正在运行的任务的进度通知。
+- **把进度发到手机。** [配对 Orbit 安卓版（英文）](docs/PAIRING.md)，在运行中的任务上选择**在手机上跟进**。
 - **使用你已有的智能体程序**，例如 [Gemini CLI、OpenCode 或 Copilot CLI（英文）](docs/USER-GUIDE.md#use-an-agent-you-already-have)。
 - **一次读取数百张截图。** 点击回答中的 **photo 37**，就能[打开那张照片](docs/brand/photo-fares.gif)。需要[支持的模型（英文）](docs/PHOTO-BATCHES.md#capability-check)。
 - **使用你选择的模型。** 使用[多家服务商（英文）](docs/PROVIDERS.md)的密钥，用 ChatGPT 登录，或运行 [LM Studio 或 Ollama（英文）](docs/OLLAMA.md)，不需要密钥。
@@ -37,8 +37,6 @@ Orbit Desktop 是适用于 Windows 和 Linux 的开源应用。给它一个目�
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/media/fleet-run.png"><img width="100%" src="docs/media/fleet-run.gif" alt="一次 Fleet 运行，从目标到完成：计划、两个并行的任务、检查，以及查看改动"></picture>
 
 *画面来自真实应用，项目为示例，运行过程为模拟，省略了部分等待时间。* [较长的视频](docs/media/fleet-run.mp4)
-
-你可以用自己电脑上的模型[免费试一个 Fleet 目标（英文）](docs/GETTING-STARTED.md#try-a-fleet-goal-for-free)。
 
 ## 截图
 
